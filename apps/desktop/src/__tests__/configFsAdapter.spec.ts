@@ -1,0 +1,67 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BRAND_COLORS, DEFAULT_SECTION_SEPARATOR, createDefaultUserConfig } from '@cadenze/shared';
+import { updateUserConfig } from '../application/use-cases/user/updateUserConfig';
+import { AppStateFsAdapter } from '../infrastructure/fs-adapters/appStateFsAdapter';
+import { ConfigFsAdapter } from '../infrastructure/fs-adapters/configFsAdapter';
+
+describe('ConfigFsAdapter & UserConfig use-cases', () => {
+  const tempDirs: string[] = [];
+
+  afterEach(async () => {
+    await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  });
+
+  it('persists and reads .cadenze/config.json atomically with brand defaults', async () => {
+    const vaultRoot = await mkdtemp(path.join(os.tmpdir(), 'cadenze-cfg-'));
+    tempDirs.push(vaultRoot);
+
+    const adapter = new ConfigFsAdapter();
+    expect(await adapter.readConfig(vaultRoot)).toBeNull();
+
+    const defaults = createDefaultUserConfig({ username: 'Gabriel', onboardingCompleted: true });
+    await adapter.writeConfig(vaultRoot, defaults);
+
+    const readBack = await adapter.readConfig(vaultRoot);
+    expect(readBack).not.toBeNull();
+    expect(readBack?.accentColor).toBe(BRAND_COLORS.accentDefault);
+    expect(readBack?.language).toBe('es');
+    expect(readBack?.sectionSeparator).toBe(DEFAULT_SECTION_SEPARATOR);
+  });
+
+  it('updates user preferences partially and rejects invalid accent colors', async () => {
+    const stateDir = await mkdtemp(path.join(os.tmpdir(), 'cadenze-state-'));
+    const vaultRoot = await mkdtemp(path.join(os.tmpdir(), 'cadenze-vault-'));
+    tempDirs.push(stateDir, vaultRoot);
+
+    const appStatePort = new AppStateFsAdapter(stateDir);
+    const configPort = new ConfigFsAdapter();
+    await appStatePort.writeState({ activeVaultPath: vaultRoot });
+    await configPort.writeConfig(
+      vaultRoot,
+      createDefaultUserConfig({ username: 'Gabriel', onboardingCompleted: true }),
+    );
+
+    const updated = await updateUserConfig(
+      {
+        username: 'Gabo',
+        language: 'en',
+        accentColor: '#6BBF9B',
+        sectionSeparator: '---',
+      },
+      appStatePort,
+      configPort,
+    );
+
+    expect(updated.username).toBe('Gabo');
+    expect(updated.language).toBe('en');
+    expect(updated.accentColor).toBe('#6BBF9B');
+    expect(updated.sectionSeparator).toBe('---');
+
+    await expect(
+      updateUserConfig({ accentColor: 'not-a-hex' }, appStatePort, configPort),
+    ).rejects.toThrow();
+  });
+});

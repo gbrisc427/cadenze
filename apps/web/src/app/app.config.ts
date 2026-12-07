@@ -2,6 +2,10 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideRouter, withHashLocation } from '@angular/router';
 import { APP_GATEWAY } from './core/gateways/app.gateway';
 import { DesktopIpcAppGateway } from './core/gateways/desktop-ipc-app.gateway';
+import { USER_CONFIG_GATEWAY } from './core/gateways/user-config.gateway';
+import { DesktopIpcUserConfigGateway } from './core/gateways/desktop-ipc-user-config.gateway';
+import { VAULT_GATEWAY } from './core/gateways/vault.gateway';
+import { DesktopIpcVaultGateway } from './core/gateways/desktop-ipc-vault.gateway';
 import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
@@ -9,5 +13,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withHashLocation()),
     { provide: APP_GATEWAY, useClass: DesktopIpcAppGateway },
+    { provide: VAULT_GATEWAY, useClass: DesktopIpcVaultGateway },
+    { provide: USER_CONFIG_GATEWAY, useClass: DesktopIpcUserConfigGateway },
   ],
 };

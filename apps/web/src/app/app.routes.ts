@@ -1,14 +1,15 @@
 import { Routes } from '@angular/router';
-import { WelcomeComponent } from './features/welcome/welcome.component';
-import { DashboardComponent } from './features/dashboard/dashboard.component';
+import { vaultGuard } from './core/guards/vault.guard';
 import { AnalyticsComponent } from './features/analytics/analytics.component';
+import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { SettingsComponent } from './features/settings/settings.component';
+import { WelcomeComponent } from './features/welcome/welcome.component';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', redirectTo: 'welcome' },
+  { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   { path: 'welcome', component: WelcomeComponent },
-  { path: 'dashboard', component: DashboardComponent },
-  { path: 'analytics', component: AnalyticsComponent },
-  { path: 'settings', component: SettingsComponent },
-  { path: '**', redirectTo: 'welcome' },
+  { path: 'dashboard', component: DashboardComponent, canActivate: [vaultGuard] },
+  { path: 'analytics', component: AnalyticsComponent, canActivate: [vaultGuard] },
+  { path: 'settings', component: SettingsComponent, canActivate: [vaultGuard] },
+  { path: '**', redirectTo: 'dashboard' },
 ];

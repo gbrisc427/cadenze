@@ -10,6 +10,10 @@ Este documento es la referencia obligatoria para cualquier agente de IA o desarr
 > Ningún agente tiene permitido ejecutar comandos `git` (`git init`, `git status`, `git add`, `git commit`, `git push`, `git pull`, `git checkout`, `git branch`, etc.) ni herramientas que invoquen `git` por debajo (al usar CLI generators como Angular CLI, pasar siempre `--skip-git`).
 >
 > Cuando una tarea requiera acciones de control de versiones (commits, creación de ramas, tags o push), **indica al usuario los comandos exactos** para que los ejecute manualmente.
+>
+> **MENSAJE DE COMMIT OBLIGATORIO TRAS CADA FEATURE O TAREA:**
+> Al finalizar cada feature, corrección o tarea completada, el agente **debe proporcionar siempre el texto del commit propuesto** listo para copiar y usar, utilizando obligatoriamente prefijos convencionales (`feature:`, `fix:`, `chore:`, `refactor:`, `docs:`, `test:`, `style:`, `ci:`). Ejemplo:
+> `feature: add continuous markdown journal editor with 5s debounce`
 
 ---
 

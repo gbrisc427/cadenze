@@ -3,6 +3,7 @@ export * from './ipc/channels';
 export * from './ipc/cadenze-api';
 export * from './schemas/app.schema';
 export * from './schemas/user-config.schema';
+export * from './schemas/vault.schema';
 export * from './schemas/journal.schema';
 export * from './schemas/habit.schema';
 export * from './schemas/state.schema';

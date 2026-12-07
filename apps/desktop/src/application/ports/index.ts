@@ -1,14 +1,28 @@
-import type { JournalDayPayload, UserConfig } from '@cadenze/shared';
+import type {
+  AppState,
+  JournalDayPayload,
+  UserConfig,
+} from '@cadenze/shared';
+
+export interface AppStatePort {
+  readState(): Promise<AppState>;
+  writeState(state: AppState): Promise<void>;
+}
 
 export interface VaultPort {
   selectVaultDirectory(): Promise<string | null>;
-  getActiveVaultPath(): Promise<string | null>;
+  directoryExists(dirPath: string): Promise<boolean>;
   ensureVaultStructure(vaultRoot: string): Promise<void>;
+  hasConfigFile(vaultRoot: string): Promise<boolean>;
 }
 
 export interface ConfigPort {
-  readConfig(vaultRoot: string): Promise<UserConfig>;
+  readConfig(vaultRoot: string): Promise<UserConfig | null>;
   writeConfig(vaultRoot: string, config: UserConfig): Promise<void>;
+}
+
+export interface OnboardingSeedPort {
+  seedInitialData(vaultRoot: string, config: UserConfig, now?: Date): Promise<void>;
 }
 
 export interface JournalStoragePort {
