@@ -1,0 +1,30 @@
+appId: com.cadenze.desktop
+productName: CADENZE
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - package.json
+  - from: ../web/dist/cadenze-web/browser
+    to: web
+    filter:
+      - "**/*"
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.png
+  identity: null
+  target:
+    - dmg
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

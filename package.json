@@ -1,0 +1,33 @@
+{
+  "name": "cadenze",
+  "version": "0.1.0-beta.0",
+  "private": true,
+  "description": "CADENZE — Sistema de telemetría y gestión personal integral (BETA v0.1 Desktop Local)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gbrisc427/cadenze.git"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run build:shared && concurrently -k -n WEB,DESKTOP -c cyan,magenta \"npm run dev --workspace=@cadenze/web\" \"wait-on http://localhost:4200 && npm run dev --workspace=@cadenze/desktop\"",
+    "build:shared": "npm run build --workspace=@cadenze/shared",
+    "build:web": "npm run build --workspace=@cadenze/web",
+    "build:desktop": "npm run build --workspace=@cadenze/desktop",
+    "build": "npm run build:shared && npm run build:web && npm run build:desktop",
+    "typecheck": "npm run typecheck --workspace=@cadenze/shared && npm run typecheck --workspace=@cadenze/web && npm run typecheck --workspace=@cadenze/desktop",
+    "test": "npm run test --workspace=@cadenze/desktop",
+    "package:mac": "npm run build && npm run package:mac --workspace=@cadenze/desktop",
+    "package:win": "npm run build && npm run package:win --workspace=@cadenze/desktop"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2",
+    "wait-on": "^8.0.3"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}
