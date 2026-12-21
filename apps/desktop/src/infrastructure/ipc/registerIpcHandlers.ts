@@ -1,6 +1,13 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import {
   DateKeySchema,
+  HabitCreateRequestSchema,
+  HabitDayLogsRequestSchema,
+  HabitIdRequestSchema,
+  HabitListRequestSchema,
+  HabitLogDayRequestSchema,
+  HabitMonthlyStatsRequestSchema,
+  HabitUpdateRequestSchema,
   IPC_CHANNELS,
   JournalAddSectionRequestSchema,
   JournalDeleteSectionRequestSchema,
@@ -8,11 +15,26 @@ import {
   JournalExportZipRequestSchema,
   JournalSaveRequestSchema,
   JournalSearchRequestSchema,
+  StateCreateRequestSchema,
+  StateDayLogsRequestSchema,
+  StateHistoryRequestSchema,
+  StateIdRequestSchema,
+  StateListRequestSchema,
+  StateLogDayRequestSchema,
+  StateUpdateRequestSchema,
   UserConfigUpdateSchema,
   VaultCreateRequestSchema,
   VaultPathRequestSchema,
 } from '@cadenze/shared';
 import { getAppHealth } from '../../application/use-cases/getAppHealth';
+import { archiveHabit } from '../../application/use-cases/habit/archiveHabit';
+import { createHabit } from '../../application/use-cases/habit/createHabit';
+import { deleteHabit } from '../../application/use-cases/habit/deleteHabit';
+import { getHabitDayLogs } from '../../application/use-cases/habit/getHabitDayLogs';
+import { getHabitMonthlyStats } from '../../application/use-cases/habit/getHabitMonthlyStats';
+import { listHabits } from '../../application/use-cases/habit/listHabits';
+import { logHabitDay } from '../../application/use-cases/habit/logHabitDay';
+import { updateHabit } from '../../application/use-cases/habit/updateHabit';
 import { addJournalSection } from '../../application/use-cases/journal/addJournalSection';
 import { deleteJournalSection } from '../../application/use-cases/journal/deleteJournalSection';
 import { exportJournalMd } from '../../application/use-cases/journal/exportJournalMd';
@@ -23,6 +45,14 @@ import { listReferenceables } from '../../application/use-cases/journal/listRefe
 import { saveJournalDay } from '../../application/use-cases/journal/saveJournalDay';
 import { searchJournal } from '../../application/use-cases/journal/searchJournal';
 import { getUserConfig } from '../../application/use-cases/user/getUserConfig';
+import { archiveState } from '../../application/use-cases/state/archiveState';
+import { createState } from '../../application/use-cases/state/createState';
+import { deleteState } from '../../application/use-cases/state/deleteState';
+import { getStateDayLogs } from '../../application/use-cases/state/getStateDayLogs';
+import { getStateHistory } from '../../application/use-cases/state/getStateHistory';
+import { listStates } from '../../application/use-cases/state/listStates';
+import { logStateDay } from '../../application/use-cases/state/logStateDay';
+import { updateState } from '../../application/use-cases/state/updateState';
 import { updateUserConfig } from '../../application/use-cases/user/updateUserConfig';
 import { createVault } from '../../application/use-cases/vault/createVault';
 import { getVaultStatus } from '../../application/use-cases/vault/getVaultStatus';
@@ -31,8 +61,10 @@ import { relocateVault } from '../../application/use-cases/vault/relocateVault';
 import { AppStateFsAdapter } from '../fs-adapters/appStateFsAdapter';
 import { ConfigFsAdapter } from '../fs-adapters/configFsAdapter';
 import { FileExportFsAdapter } from '../fs-adapters/fileExportFsAdapter';
+import { HabitFsAdapter } from '../fs-adapters/habitFsAdapter';
 import { JournalFsAdapter } from '../fs-adapters/journalFsAdapter';
 import { OnboardingSeedFsAdapter } from '../fs-adapters/onboardingSeedFsAdapter';
+import { StateFsAdapter } from '../fs-adapters/stateFsAdapter';
 import { VaultFsAdapter } from '../fs-adapters/vaultFsAdapter';
 
 /**
@@ -56,6 +88,8 @@ export function registerIpcHandlers(): void {
   const configPort = new ConfigFsAdapter();
   const onboardingSeedPort = new OnboardingSeedFsAdapter();
   const journalStorage = new JournalFsAdapter();
+  const habitRepo = new HabitFsAdapter();
+  const stateRepo = new StateFsAdapter();
   const exportDialog = new FileExportFsAdapter();
 
   const channelsToReset = [
@@ -76,6 +110,22 @@ export function registerIpcHandlers(): void {
     IPC_CHANNELS.JOURNAL_EXPORT_MD,
     IPC_CHANNELS.JOURNAL_EXPORT_ZIP,
     IPC_CHANNELS.JOURNAL_LIST_REFERENCEABLES,
+    IPC_CHANNELS.HABIT_LIST,
+    IPC_CHANNELS.HABIT_CREATE,
+    IPC_CHANNELS.HABIT_UPDATE,
+    IPC_CHANNELS.HABIT_ARCHIVE,
+    IPC_CHANNELS.HABIT_DELETE,
+    IPC_CHANNELS.HABIT_LOG_DAY,
+    IPC_CHANNELS.HABIT_GET_DAY_LOGS,
+    IPC_CHANNELS.HABIT_GET_MONTHLY_STATS,
+    IPC_CHANNELS.STATE_LIST,
+    IPC_CHANNELS.STATE_CREATE,
+    IPC_CHANNELS.STATE_UPDATE,
+    IPC_CHANNELS.STATE_ARCHIVE,
+    IPC_CHANNELS.STATE_DELETE,
+    IPC_CHANNELS.STATE_LOG_DAY,
+    IPC_CHANNELS.STATE_GET_DAY_LOGS,
+    IPC_CHANNELS.STATE_GET_HISTORY,
   ];
   for (const channel of channelsToReset) {
     ipcMain.removeHandler(channel);
@@ -178,5 +228,85 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle(IPC_CHANNELS.JOURNAL_LIST_REFERENCEABLES, async () => {
     return listReferenceables(appStatePort, journalStorage);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.HABIT_LIST, async (_event, rawPayload) => {
+    const payload = HabitListRequestSchema.parse(rawPayload ?? {});
+    return listHabits(payload, appStatePort, habitRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.HABIT_CREATE, async (_event, rawPayload) => {
+    const payload = HabitCreateRequestSchema.parse(rawPayload);
+    return createHabit(payload, appStatePort, habitRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.HABIT_UPDATE, async (_event, rawPayload) => {
+    const payload = HabitUpdateRequestSchema.parse(rawPayload);
+    return updateHabit(payload, appStatePort, habitRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.HABIT_ARCHIVE, async (_event, rawPayload) => {
+    const payload = HabitIdRequestSchema.parse(rawPayload);
+    return archiveHabit(payload, appStatePort, habitRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.HABIT_DELETE, async (_event, rawPayload) => {
+    const payload = HabitIdRequestSchema.parse(rawPayload);
+    return deleteHabit(payload, appStatePort, habitRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.HABIT_LOG_DAY, async (_event, rawPayload) => {
+    const payload = HabitLogDayRequestSchema.parse(rawPayload);
+    return logHabitDay(payload, appStatePort, habitRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.HABIT_GET_DAY_LOGS, async (_event, rawPayload) => {
+    const payload = HabitDayLogsRequestSchema.parse(rawPayload);
+    return getHabitDayLogs(payload, appStatePort, habitRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.HABIT_GET_MONTHLY_STATS, async (_event, rawPayload) => {
+    const payload = HabitMonthlyStatsRequestSchema.parse(rawPayload);
+    return getHabitMonthlyStats(payload, appStatePort, habitRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STATE_LIST, async (_event, rawPayload) => {
+    const payload = StateListRequestSchema.parse(rawPayload ?? {});
+    return listStates(payload, appStatePort, stateRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STATE_CREATE, async (_event, rawPayload) => {
+    const payload = StateCreateRequestSchema.parse(rawPayload);
+    return createState(payload, appStatePort, stateRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STATE_UPDATE, async (_event, rawPayload) => {
+    const payload = StateUpdateRequestSchema.parse(rawPayload);
+    return updateState(payload, appStatePort, stateRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STATE_ARCHIVE, async (_event, rawPayload) => {
+    const payload = StateIdRequestSchema.parse(rawPayload);
+    return archiveState(payload, appStatePort, stateRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STATE_DELETE, async (_event, rawPayload) => {
+    const payload = StateIdRequestSchema.parse(rawPayload);
+    return deleteState(payload, appStatePort, stateRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STATE_LOG_DAY, async (_event, rawPayload) => {
+    const payload = StateLogDayRequestSchema.parse(rawPayload);
+    return logStateDay(payload, appStatePort, stateRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STATE_GET_DAY_LOGS, async (_event, rawPayload) => {
+    const payload = StateDayLogsRequestSchema.parse(rawPayload);
+    return getStateDayLogs(payload, appStatePort, stateRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.STATE_GET_HISTORY, async (_event, rawPayload) => {
+    const payload = StateHistoryRequestSchema.parse(rawPayload);
+    return getStateHistory(payload, appStatePort, stateRepo);
   });
 }

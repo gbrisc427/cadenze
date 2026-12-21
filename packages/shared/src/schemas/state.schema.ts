@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DateKeySchema, MonthKeySchema } from './journal.schema';
 
 export const StateDefinitionSchema = z.object({
   id: z.string().uuid(),
@@ -19,5 +20,98 @@ export const StateDayEntrySchema = z.object({
   value: z.number().nullable(),
 });
 
+export const StateMonthlyStatsSchema = z.object({
+  recordedDays: z.number().int().nonnegative(),
+  average: z.number().nullable(),
+  min: z.number().nullable(),
+  max: z.number().nullable(),
+});
+
+export const StateBucketRecordSchema = z.object({
+  entries: z.array(StateDayEntrySchema),
+  monthlyStats: StateMonthlyStatsSchema,
+});
+
+export const StateMonthlyBucketSchema = z.object({
+  month: MonthKeySchema,
+  states: z.record(z.string().uuid(), StateBucketRecordSchema),
+});
+
+export const StateListRequestSchema = z.object({
+  includeArchived: z.boolean().optional(),
+});
+
+export const StateCreateRequestSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  minScale: z.number(),
+  maxScale: z.number(),
+  unit: z.string().trim().max(24).optional(),
+});
+
+export const StateUpdateRequestSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().trim().min(1).max(100).optional(),
+  minScale: z.number().optional(),
+  maxScale: z.number().optional(),
+  unit: z.string().trim().max(24).nullable().optional(),
+  archived: z.boolean().optional(),
+});
+
+export const StateIdRequestSchema = z.object({
+  id: z.string().uuid(),
+});
+
+export const StateLogDayRequestSchema = z.object({
+  stateId: z.string().uuid(),
+  date: DateKeySchema,
+  value: z.number().nullable(),
+});
+
+export const StateDayItemSchema = z.object({
+  state: StateDefinitionSchema,
+  entry: StateDayEntrySchema.nullable(),
+  monthlyStats: StateMonthlyStatsSchema,
+});
+
+export const StateDayLogsRequestSchema = z.object({
+  date: DateKeySchema,
+});
+
+export const StateDayLogsResultSchema = z.object({
+  date: DateKeySchema,
+  month: MonthKeySchema,
+  items: z.array(StateDayItemSchema),
+});
+
+export const StateHistoryPointSchema = z.object({
+  date: DateKeySchema,
+  value: z.number().nullable(),
+});
+
+export const StateHistoryRequestSchema = z.object({
+  stateId: z.string().uuid(),
+  months: z.array(MonthKeySchema).optional(),
+});
+
+export const StateHistoryResultSchema = z.object({
+  state: StateDefinitionSchema,
+  points: z.array(StateHistoryPointSchema),
+  summary: StateMonthlyStatsSchema,
+});
+
 export type StateDefinition = z.infer<typeof StateDefinitionSchema>;
 export type StateDayEntry = z.infer<typeof StateDayEntrySchema>;
+export type StateMonthlyStats = z.infer<typeof StateMonthlyStatsSchema>;
+export type StateBucketRecord = z.infer<typeof StateBucketRecordSchema>;
+export type StateMonthlyBucket = z.infer<typeof StateMonthlyBucketSchema>;
+export type StateListRequest = z.infer<typeof StateListRequestSchema>;
+export type StateCreateRequest = z.infer<typeof StateCreateRequestSchema>;
+export type StateUpdateRequest = z.infer<typeof StateUpdateRequestSchema>;
+export type StateIdRequest = z.infer<typeof StateIdRequestSchema>;
+export type StateLogDayRequest = z.infer<typeof StateLogDayRequestSchema>;
+export type StateDayItem = z.infer<typeof StateDayItemSchema>;
+export type StateDayLogsRequest = z.infer<typeof StateDayLogsRequestSchema>;
+export type StateDayLogsResult = z.infer<typeof StateDayLogsResultSchema>;
+export type StateHistoryPoint = z.infer<typeof StateHistoryPointSchema>;
+export type StateHistoryRequest = z.infer<typeof StateHistoryRequestSchema>;
+export type StateHistoryResult = z.infer<typeof StateHistoryResultSchema>;

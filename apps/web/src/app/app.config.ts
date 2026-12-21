@@ -2,8 +2,12 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideRouter, withHashLocation } from '@angular/router';
 import { APP_GATEWAY } from './core/gateways/app.gateway';
 import { DesktopIpcAppGateway } from './core/gateways/desktop-ipc-app.gateway';
+import { HABIT_GATEWAY } from './core/gateways/habit.gateway';
+import { DesktopIpcHabitGateway } from './core/gateways/desktop-ipc-habit.gateway';
 import { JOURNAL_GATEWAY } from './core/gateways/journal.gateway';
 import { DesktopIpcJournalGateway } from './core/gateways/desktop-ipc-journal.gateway';
+import { STATE_GATEWAY } from './core/gateways/state.gateway';
+import { DesktopIpcStateGateway } from './core/gateways/desktop-ipc-state.gateway';
 import { USER_CONFIG_GATEWAY } from './core/gateways/user-config.gateway';
 import { DesktopIpcUserConfigGateway } from './core/gateways/desktop-ipc-user-config.gateway';
 import { VAULT_GATEWAY } from './core/gateways/vault.gateway';
@@ -18,5 +22,7 @@ export const appConfig: ApplicationConfig = {
     { provide: VAULT_GATEWAY, useClass: DesktopIpcVaultGateway },
     { provide: USER_CONFIG_GATEWAY, useClass: DesktopIpcUserConfigGateway },
     { provide: JOURNAL_GATEWAY, useClass: DesktopIpcJournalGateway },
+    { provide: HABIT_GATEWAY, useClass: DesktopIpcHabitGateway },
+    { provide: STATE_GATEWAY, useClass: DesktopIpcStateGateway },
   ],
 };

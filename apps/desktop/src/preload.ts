@@ -1,6 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
   CadenzeApi,
+  HabitCreateRequest,
+  HabitDayLogsRequest,
+  HabitIdRequest,
+  HabitListRequest,
+  HabitLogDayRequest,
+  HabitMonthlyStatsRequest,
+  HabitUpdateRequest,
   IpcChannel,
   JournalAddSectionRequest,
   JournalDeleteSectionRequest,
@@ -8,6 +15,13 @@ import type {
   JournalExportZipRequest,
   JournalSaveRequest,
   JournalSearchRequest,
+  StateCreateRequest,
+  StateDayLogsRequest,
+  StateHistoryRequest,
+  StateIdRequest,
+  StateListRequest,
+  StateLogDayRequest,
+  StateUpdateRequest,
   UserConfigUpdate,
   VaultCreateRequest,
   VaultPathRequest,
@@ -35,6 +49,22 @@ const CHANNELS = {
   JOURNAL_EXPORT_MD: 'journal:exportMd',
   JOURNAL_EXPORT_ZIP: 'journal:exportZip',
   JOURNAL_LIST_REFERENCEABLES: 'journal:listReferenceables',
+  HABIT_LIST: 'habit:list',
+  HABIT_CREATE: 'habit:create',
+  HABIT_UPDATE: 'habit:update',
+  HABIT_ARCHIVE: 'habit:archive',
+  HABIT_DELETE: 'habit:delete',
+  HABIT_LOG_DAY: 'habit:logDay',
+  HABIT_GET_DAY_LOGS: 'habit:getDayLogs',
+  HABIT_GET_MONTHLY_STATS: 'habit:getMonthlyStats',
+  STATE_LIST: 'state:list',
+  STATE_CREATE: 'state:create',
+  STATE_UPDATE: 'state:update',
+  STATE_ARCHIVE: 'state:archive',
+  STATE_DELETE: 'state:delete',
+  STATE_LOG_DAY: 'state:logDay',
+  STATE_GET_DAY_LOGS: 'state:getDayLogs',
+  STATE_GET_HISTORY: 'state:getHistory',
 } as const satisfies Record<string, IpcChannel>;
 
 const api: CadenzeApi = {
@@ -70,6 +100,42 @@ const api: CadenzeApi = {
     exportZip: (payload: JournalExportZipRequest) =>
       ipcRenderer.invoke(CHANNELS.JOURNAL_EXPORT_ZIP, payload),
     listReferenceables: () => ipcRenderer.invoke(CHANNELS.JOURNAL_LIST_REFERENCEABLES),
+  },
+  habits: {
+    list: (payload?: HabitListRequest) =>
+      ipcRenderer.invoke(CHANNELS.HABIT_LIST, payload),
+    create: (payload: HabitCreateRequest) =>
+      ipcRenderer.invoke(CHANNELS.HABIT_CREATE, payload),
+    update: (payload: HabitUpdateRequest) =>
+      ipcRenderer.invoke(CHANNELS.HABIT_UPDATE, payload),
+    archive: (payload: HabitIdRequest) =>
+      ipcRenderer.invoke(CHANNELS.HABIT_ARCHIVE, payload),
+    delete: (payload: HabitIdRequest) =>
+      ipcRenderer.invoke(CHANNELS.HABIT_DELETE, payload),
+    logDay: (payload: HabitLogDayRequest) =>
+      ipcRenderer.invoke(CHANNELS.HABIT_LOG_DAY, payload),
+    getDayLogs: (payload: HabitDayLogsRequest) =>
+      ipcRenderer.invoke(CHANNELS.HABIT_GET_DAY_LOGS, payload),
+    getMonthlyStats: (payload: HabitMonthlyStatsRequest) =>
+      ipcRenderer.invoke(CHANNELS.HABIT_GET_MONTHLY_STATS, payload),
+  },
+  states: {
+    list: (payload?: StateListRequest) =>
+      ipcRenderer.invoke(CHANNELS.STATE_LIST, payload),
+    create: (payload: StateCreateRequest) =>
+      ipcRenderer.invoke(CHANNELS.STATE_CREATE, payload),
+    update: (payload: StateUpdateRequest) =>
+      ipcRenderer.invoke(CHANNELS.STATE_UPDATE, payload),
+    archive: (payload: StateIdRequest) =>
+      ipcRenderer.invoke(CHANNELS.STATE_ARCHIVE, payload),
+    delete: (payload: StateIdRequest) =>
+      ipcRenderer.invoke(CHANNELS.STATE_DELETE, payload),
+    logDay: (payload: StateLogDayRequest) =>
+      ipcRenderer.invoke(CHANNELS.STATE_LOG_DAY, payload),
+    getDayLogs: (payload: StateDayLogsRequest) =>
+      ipcRenderer.invoke(CHANNELS.STATE_GET_DAY_LOGS, payload),
+    getHistory: (payload: StateHistoryRequest) =>
+      ipcRenderer.invoke(CHANNELS.STATE_GET_HISTORY, payload),
   },
 };
 

@@ -148,6 +148,17 @@ type PendingAction =
               {{ i18n.t().journal.exportZipAll }}
             </option>
           </select>
+
+          @if (rightPanelCollapsed()) {
+            <button
+              type="button"
+              (click)="toggleRightPanel.emit()"
+              [title]="i18n.t().habits.togglePanel"
+              class="cursor-pointer rounded-md px-2 py-1 font-mono text-[11px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--accent-color)]"
+            >
+              {{ i18n.t().habits.title }}
+            </button>
+          }
         </div>
       </header>
 
@@ -279,9 +290,11 @@ export class JournalEditorComponent implements OnInit, OnDestroy {
   readonly date = input.required<string>();
   readonly todayDate = input.required<string>();
   readonly sidebarCollapsed = input<boolean>(false);
+  readonly rightPanelCollapsed = input<boolean>(false);
 
   readonly datesChanged = output<void>();
   readonly toggleSidebar = output<void>();
+  readonly toggleRightPanel = output<void>();
 
   @ViewChildren('blockTextarea') private blockTextareas?: QueryList<ElementRef<HTMLTextAreaElement>>;
 

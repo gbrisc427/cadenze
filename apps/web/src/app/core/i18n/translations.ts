@@ -88,6 +88,61 @@ export interface TranslationDictionary {
     noPastEntries: string;
     vaultLabel: string;
   };
+  habits: {
+    title: string;
+    newHabit: string;
+    editHabit: string;
+    empty: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    modalityLabel: string;
+    booleanOption: string;
+    discreteOption: string;
+    recurrenceLabel: string;
+    dailyOption: string;
+    weeklyOption: string;
+    monthlyOption: string;
+    thresholdLabel: string;
+    unitLabel: string;
+    unitPlaceholder: string;
+    save: string;
+    cancel: string;
+    deleteTitle: string;
+    deleteBody: string;
+    archiveAction: string;
+    deleteForeverAction: string;
+    archivedLabel: string;
+    restoreAction: string;
+    streakLabel: string;
+    togglePanel: string;
+    futureError: string;
+  };
+  states: {
+    title: string;
+    newState: string;
+    editState: string;
+    empty: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    minScaleLabel: string;
+    maxScaleLabel: string;
+    unitLabel: string;
+    unitPlaceholder: string;
+    omitAction: string;
+    omittedBadge: string;
+    avgLabel: string;
+    save: string;
+    cancel: string;
+    deleteTitle: string;
+    deleteBody: string;
+    archiveAction: string;
+    deleteForeverAction: string;
+    archivedLabel: string;
+    restoreAction: string;
+    futureError: string;
+    scaleError: string;
+    rangeError: string;
+  };
   placeholders: {
     dashboardTitle: string;
     dashboardDesc: string;
@@ -185,6 +240,61 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       noPastEntries: 'Aún no hay entradas guardadas.',
       vaultLabel: 'Bóveda',
     },
+    habits: {
+      title: 'Hábitos',
+      newHabit: 'Nuevo hábito',
+      editHabit: 'Editar hábito',
+      empty: 'No hay hábitos activos. Crea el primero con +.',
+      nameLabel: 'Nombre',
+      namePlaceholder: 'Ej. Lectura técnica',
+      modalityLabel: 'Modalidad',
+      booleanOption: 'Booleano (Sí/No)',
+      discreteOption: 'Discreto (Cantidad)',
+      recurrenceLabel: 'Recurrencia',
+      dailyOption: 'Diaria',
+      weeklyOption: 'Semanal',
+      monthlyOption: 'Mensual',
+      thresholdLabel: 'Umbral mínimo',
+      unitLabel: 'Unidad (opcional)',
+      unitPlaceholder: 'Ej. pág, vasos',
+      save: 'Guardar',
+      cancel: 'Cancelar',
+      deleteTitle: '¿Archivar o borrar hábito?',
+      deleteBody: 'Archivar lo oculta del panel diario conservando sus analíticas pasadas. Borrar elimina también todos sus registros mensuales.',
+      archiveAction: 'Archivar',
+      deleteForeverAction: 'Borrar definitivamente',
+      archivedLabel: 'Archivados',
+      restoreAction: 'Restaurar',
+      streakLabel: 'racha',
+      togglePanel: 'Mostrar u ocultar hábitos',
+      futureError: 'No se pueden registrar hábitos en fechas futuras.',
+    },
+    states: {
+      title: 'Estados',
+      newState: 'Nuevo estado',
+      editState: 'Editar estado',
+      empty: 'No hay estados activos. Crea el primero con +.',
+      nameLabel: 'Nombre',
+      namePlaceholder: 'Ej. Energía, Estrés, Peso',
+      minScaleLabel: 'Escala mín.',
+      maxScaleLabel: 'Escala máx.',
+      unitLabel: 'Unidad (opcional)',
+      unitPlaceholder: 'Ej. /10, kg',
+      omitAction: 'Omitir',
+      omittedBadge: 'Omitido',
+      avgLabel: 'Media',
+      save: 'Guardar',
+      cancel: 'Cancelar',
+      deleteTitle: '¿Archivar o borrar estado?',
+      deleteBody: 'Archivar lo oculta del panel diario conservando sus históricos. Borrar elimina también todos sus registros mensuales.',
+      archiveAction: 'Archivar',
+      deleteForeverAction: 'Borrar definitivamente',
+      archivedLabel: 'Archivados',
+      restoreAction: 'Restaurar',
+      futureError: 'No se pueden registrar estados en fechas futuras.',
+      scaleError: 'La escala mínima debe ser menor que la máxima.',
+      rangeError: 'El valor debe estar dentro de la escala configurada.',
+    },
     placeholders: {
       dashboardTitle: 'Hub Diario',
       dashboardDesc: 'Editor continuo de journaling, hábitos del día, estados y metas activas.',
@@ -279,6 +389,61 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       noResults: 'No matches found.',
       noPastEntries: 'No entries saved yet.',
       vaultLabel: 'Vault',
+    },
+    habits: {
+      title: 'Habits',
+      newHabit: 'New habit',
+      editHabit: 'Edit habit',
+      empty: 'No active habits yet. Create your first one with +.',
+      nameLabel: 'Name',
+      namePlaceholder: 'e.g. Technical reading',
+      modalityLabel: 'Modality',
+      booleanOption: 'Boolean (Done/Not done)',
+      discreteOption: 'Discrete (Count)',
+      recurrenceLabel: 'Recurrence',
+      dailyOption: 'Daily',
+      weeklyOption: 'Weekly',
+      monthlyOption: 'Monthly',
+      thresholdLabel: 'Minimum threshold',
+      unitLabel: 'Unit (optional)',
+      unitPlaceholder: 'e.g. pages, cups',
+      save: 'Save',
+      cancel: 'Cancel',
+      deleteTitle: 'Archive or delete habit?',
+      deleteBody: 'Archiving hides it from the daily panel while preserving historical analytics. Deleting permanently removes all monthly logs.',
+      archiveAction: 'Archive',
+      deleteForeverAction: 'Delete permanently',
+      archivedLabel: 'Archived',
+      restoreAction: 'Restore',
+      streakLabel: 'streak',
+      togglePanel: 'Toggle habits panel',
+      futureError: 'Cannot log habits on future dates.',
+    },
+    states: {
+      title: 'States',
+      newState: 'New state',
+      editState: 'Edit state',
+      empty: 'No active states yet. Create your first one with +.',
+      nameLabel: 'Name',
+      namePlaceholder: 'e.g. Energy, Stress, Weight',
+      minScaleLabel: 'Min scale',
+      maxScaleLabel: 'Max scale',
+      unitLabel: 'Unit (optional)',
+      unitPlaceholder: 'e.g. /10, kg',
+      omitAction: 'Omit',
+      omittedBadge: 'Omitted',
+      avgLabel: 'Avg',
+      save: 'Save',
+      cancel: 'Cancel',
+      deleteTitle: 'Archive or delete state?',
+      deleteBody: 'Archiving hides it from the daily panel while preserving historical data. Deleting permanently removes all monthly logs.',
+      archiveAction: 'Archive',
+      deleteForeverAction: 'Delete permanently',
+      archivedLabel: 'Archived',
+      restoreAction: 'Restore',
+      futureError: 'Cannot log states on future dates.',
+      scaleError: 'Minimum scale must be less than maximum scale.',
+      rangeError: 'Value must be inside the configured scale.',
     },
     placeholders: {
       dashboardTitle: 'Daily Hub',

@@ -1,5 +1,17 @@
 import type { AppPingResponse } from '../schemas/app.schema';
 import type {
+  HabitCreateRequest,
+  HabitDayLogsRequest,
+  HabitDayLogsResult,
+  HabitDefinition,
+  HabitIdRequest,
+  HabitListRequest,
+  HabitLogDayRequest,
+  HabitMonthlyStats,
+  HabitMonthlyStatsRequest,
+  HabitUpdateRequest,
+} from '../schemas/habit.schema';
+import type {
   JournalAddSectionRequest,
   JournalDayResult,
   JournalDeleteSectionRequest,
@@ -11,6 +23,18 @@ import type {
   JournalSearchRequest,
   ReferenceableEntity,
 } from '../schemas/journal.schema';
+import type {
+  StateCreateRequest,
+  StateDayLogsRequest,
+  StateDayLogsResult,
+  StateDefinition,
+  StateHistoryRequest,
+  StateHistoryResult,
+  StateIdRequest,
+  StateListRequest,
+  StateLogDayRequest,
+  StateUpdateRequest,
+} from '../schemas/state.schema';
 import type { UserConfig, UserConfigUpdate } from '../schemas/user-config.schema';
 import type {
   VaultCreateRequest,
@@ -46,5 +70,25 @@ export interface CadenzeApi {
     exportMd: (payload: JournalExportMdRequest) => Promise<JournalExportResult>;
     exportZip: (payload: JournalExportZipRequest) => Promise<JournalExportResult>;
     listReferenceables: () => Promise<ReferenceableEntity[]>;
+  };
+  habits: {
+    list: (payload?: HabitListRequest) => Promise<HabitDefinition[]>;
+    create: (payload: HabitCreateRequest) => Promise<HabitDefinition>;
+    update: (payload: HabitUpdateRequest) => Promise<HabitDefinition>;
+    archive: (payload: HabitIdRequest) => Promise<HabitDefinition>;
+    delete: (payload: HabitIdRequest) => Promise<void>;
+    logDay: (payload: HabitLogDayRequest) => Promise<HabitDayLogsResult>;
+    getDayLogs: (payload: HabitDayLogsRequest) => Promise<HabitDayLogsResult>;
+    getMonthlyStats: (payload: HabitMonthlyStatsRequest) => Promise<HabitMonthlyStats>;
+  };
+  states: {
+    list: (payload?: StateListRequest) => Promise<StateDefinition[]>;
+    create: (payload: StateCreateRequest) => Promise<StateDefinition>;
+    update: (payload: StateUpdateRequest) => Promise<StateDefinition>;
+    archive: (payload: StateIdRequest) => Promise<StateDefinition>;
+    delete: (payload: StateIdRequest) => Promise<void>;
+    logDay: (payload: StateLogDayRequest) => Promise<StateDayLogsResult>;
+    getDayLogs: (payload: StateDayLogsRequest) => Promise<StateDayLogsResult>;
+    getHistory: (payload: StateHistoryRequest) => Promise<StateHistoryResult>;
   };
 }
