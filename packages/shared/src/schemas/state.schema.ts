@@ -6,6 +6,7 @@ export const StateDefinitionSchema = z.object({
   name: z.string().min(1).max(100),
   minScale: z.number(),
   maxScale: z.number(),
+  decimalPlaces: z.number().int().min(0).max(4).default(0),
   unit: z.string().max(24).optional(),
   archived: z.boolean().default(false),
   createdAt: z.string().datetime(),
@@ -45,6 +46,7 @@ export const StateCreateRequestSchema = z.object({
   name: z.string().trim().min(1).max(100),
   minScale: z.number(),
   maxScale: z.number(),
+  decimalPlaces: z.number().int().min(0).max(4).default(0),
   unit: z.string().trim().max(24).optional(),
 });
 
@@ -53,6 +55,7 @@ export const StateUpdateRequestSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   minScale: z.number().optional(),
   maxScale: z.number().optional(),
+  decimalPlaces: z.number().int().min(0).max(4).optional(),
   unit: z.string().trim().max(24).nullable().optional(),
   archived: z.boolean().optional(),
 });

@@ -126,6 +126,8 @@ export interface TranslationDictionary {
     namePlaceholder: string;
     minScaleLabel: string;
     maxScaleLabel: string;
+    allowDecimalsLabel: string;
+    decimalPlacesLabel: string;
     unitLabel: string;
     unitPlaceholder: string;
     omitAction: string;
@@ -278,6 +280,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       namePlaceholder: 'Ej. Energía, Estrés, Peso',
       minScaleLabel: 'Escala mín.',
       maxScaleLabel: 'Escala máx.',
+      allowDecimalsLabel: 'Permitir decimales',
+      decimalPlacesLabel: 'Cantidad de decimales',
       unitLabel: 'Unidad (opcional)',
       unitPlaceholder: 'Ej. /10, kg',
       omitAction: 'Omitir',
@@ -428,6 +432,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       namePlaceholder: 'e.g. Energy, Stress, Weight',
       minScaleLabel: 'Min scale',
       maxScaleLabel: 'Max scale',
+      allowDecimalsLabel: 'Allow decimals',
+      decimalPlacesLabel: 'Decimal places',
       unitLabel: 'Unit (optional)',
       unitPlaceholder: 'e.g. /10, kg',
       omitAction: 'Omit',

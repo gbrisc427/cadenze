@@ -13,6 +13,15 @@ export function emptyStateMonthlyStats(): StateMonthlyStats {
   };
 }
 
+/**
+ * Redondea un numero a la cantidad indicada de decimales (0..4) evitando ruido IEEE 754.
+ */
+export function roundToDecimalPlaces(value: number, decimalPlaces: number): number {
+  const places = Math.max(0, Math.min(4, Math.trunc(decimalPlaces)));
+  const factor = 10 ** places;
+  return Math.round(value * factor) / factor;
+}
+
 export function assertStateScaleValid(minScale: number, maxScale: number): void {
   if (!Number.isFinite(minScale) || !Number.isFinite(maxScale) || minScale >= maxScale) {
     throw new Error(`INVALID_STATE_SCALE: [${minScale}, ${maxScale}]`);
@@ -51,6 +60,7 @@ export function assertStateValueInScale(
  */
 export function computeMonthlyStateStats(
   entries: ReadonlyArray<{ value: number | null }>,
+  decimalPlaces = 0,
 ): StateMonthlyStats {
   const realValues: number[] = [];
   for (const entry of entries) {
@@ -63,12 +73,13 @@ export function computeMonthlyStateStats(
     return emptyStateMonthlyStats();
   }
 
+  const avgDecimals = Math.max(1, Math.min(4, decimalPlaces));
   const sum = realValues.reduce((acc, current) => acc + current, 0);
   return {
     recordedDays: realValues.length,
-    average: Math.round((sum / realValues.length) * 100) / 100,
-    min: Math.min(...realValues),
-    max: Math.max(...realValues),
+    average: roundToDecimalPlaces(sum / realValues.length, avgDecimals),
+    min: roundToDecimalPlaces(Math.min(...realValues), decimalPlaces),
+    max: roundToDecimalPlaces(Math.max(...realValues), decimalPlaces),
   };
 }
 
@@ -80,10 +91,13 @@ export function upsertStateBucketEntry(
 ): StateMonthlyBucket {
   assertStateValueInScale(state, value);
 
+  const places = state.decimalPlaces ?? 0;
+  const normalizedValue = value === null ? null : roundToDecimalPlaces(value, places);
+
   const existingRecord = bucket.states[state.id];
   const filtered = (existingRecord?.entries ?? []).filter((entry) => entry.day !== day);
-  const nextEntries = [...filtered, { day, value }].sort((a, b) => a.day - b.day);
-  const nextStats = computeMonthlyStateStats(nextEntries);
+  const nextEntries = [...filtered, { day, value: normalizedValue }].sort((a, b) => a.day - b.day);
+  const nextStats = computeMonthlyStateStats(nextEntries, places);
 
   return {
     month: bucket.month,

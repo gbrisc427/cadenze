@@ -17,6 +17,7 @@ describe('StatePanelComponent (Nivel 3 — null vs 0)', () => {
         name: 'Estrés',
         minScale: 0,
         maxScale: 10,
+        decimalPlaces: 0,
         unit: '/10',
         archived: false,
         createdAt: '2026-12-01T08:00:00.000Z',
@@ -59,6 +60,7 @@ describe('StatePanelComponent (Nivel 3 — null vs 0)', () => {
         const created: StateDefinition = {
           id: '22222222-2222-4222-8222-222222222222',
           ...req,
+          decimalPlaces: req.decimalPlaces ?? 0,
           archived: false,
           createdAt: '2026-12-21T10:00:00.000Z',
         };
@@ -152,6 +154,7 @@ describe('StatePanelComponent (Nivel 3 — null vs 0)', () => {
     const nameInput = fixture.nativeElement.querySelector('[data-testid="state-form-name"]') as HTMLInputElement;
     const minInput = fixture.nativeElement.querySelector('[data-testid="state-form-min"]') as HTMLInputElement;
     const maxInput = fixture.nativeElement.querySelector('[data-testid="state-form-max"]') as HTMLInputElement;
+    const allowDecimalsCheckbox = fixture.nativeElement.querySelector('[data-testid="state-form-allow-decimals"]') as HTMLInputElement;
     const submitBtn = fixture.nativeElement.querySelector('[data-testid="state-form-submit"]') as HTMLButtonElement;
 
     nameInput.value = 'Peso';
@@ -160,6 +163,13 @@ describe('StatePanelComponent (Nivel 3 — null vs 0)', () => {
     minInput.dispatchEvent(new Event('input'));
     maxInput.value = '90,5';
     maxInput.dispatchEvent(new Event('input'));
+    allowDecimalsCheckbox.checked = true;
+    allowDecimalsCheckbox.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    const decimalsInput = fixture.nativeElement.querySelector('[data-testid="state-form-decimals"]') as HTMLInputElement;
+    decimalsInput.value = '2';
+    decimalsInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
     submitBtn.click();
@@ -168,13 +178,18 @@ describe('StatePanelComponent (Nivel 3 — null vs 0)', () => {
 
     expect(component.formError()).toBeNull();
     expect(component.formModalOpen()).toBe(false);
-    expect(states.some((s) => s.name === 'Peso' && s.maxScale === 90.5)).toBe(true);
+    expect(states.some((s) => s.name === 'Peso' && s.maxScale === 90.5 && s.decimalPlaces === 2)).toBe(true);
+
+    // Verificar step="1" para estado entero y step="0.01" para 2 decimales
+    const sliders = fixture.nativeElement.querySelectorAll('[data-testid="state-range-input"]');
+    expect((sliders[0] as HTMLInputElement).getAttribute('step')).toBe('1');
+    expect((sliders[1] as HTMLInputElement).getAttribute('step')).toBe('0.01');
 
     // Simular error IPC: el modal debe permanecer abierto mostrando el error
     const gateway = TestBed.inject(STATE_GATEWAY);
     vi.spyOn(gateway, 'create').mockRejectedValueOnce(new Error('ELECTRON_RESTART_REQUIRED'));
     component.openCreateModal();
-    await component.onSaveState({ name: 'Fallo', minScale: 0, maxScale: 10 });
+    await component.onSaveState({ name: 'Fallo', minScale: 0, maxScale: 10, decimalPlaces: 0 });
     fixture.detectChanges();
 
     expect(component.formModalOpen()).toBe(true);

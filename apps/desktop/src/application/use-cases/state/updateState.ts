@@ -31,6 +31,7 @@ export async function updateState(
     name: request.name ?? current.name,
     minScale: nextMin,
     maxScale: nextMax,
+    decimalPlaces: request.decimalPlaces ?? current.decimalPlaces,
     unit:
       request.unit === null ? undefined : request.unit !== undefined ? request.unit : current.unit,
     archived: request.archived ?? current.archived,

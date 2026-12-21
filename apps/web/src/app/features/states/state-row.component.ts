@@ -27,7 +27,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
               </span>
             } @else {
               <span class="shrink-0 font-mono text-xs font-semibold text-[var(--accent-color)]">
-                {{ currentValue() }}@if (item().state.unit) {<span class="text-[10px] font-normal text-[var(--text-muted)]">{{ item().state.unit }}</span>}
+                {{ formatValue(currentValue()) }}@if (item().state.unit) {<span class="text-[10px] font-normal text-[var(--text-muted)]">{{ item().state.unit }}</span>}
               </span>
             }
           </div>
@@ -35,9 +35,10 @@ import { I18nService } from '../../core/i18n/i18n.service';
           <div class="mt-2 flex items-center gap-1.5">
             <input
               type="range"
+              data-testid="state-range-input"
               [min]="item().state.minScale"
               [max]="item().state.maxScale"
-              step="any"
+              [step]="step()"
               [ngModel]="sliderValue()"
               (ngModelChange)="onNumericChange($event)"
               class="h-1 flex-1 cursor-pointer accent-[var(--accent-color)]"
@@ -47,8 +48,8 @@ import { I18nService } from '../../core/i18n/i18n.service';
               data-testid="state-value-input"
               [min]="item().state.minScale"
               [max]="item().state.maxScale"
-              step="any"
-              [ngModel]="isOmitted() ? '' : currentValue()"
+              [step]="step()"
+              [ngModel]="isOmitted() ? '' : formatValue(currentValue())"
               (ngModelChange)="onNumericChange($event)"
               placeholder="—"
               class="w-12 rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-center font-mono text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
@@ -91,11 +92,11 @@ import { I18nService } from '../../core/i18n/i18n.service';
       <div class="mt-1.5 flex items-center justify-between font-mono text-[10px] text-[var(--text-muted)]">
         <span>
           {{ i18n.t().states.avgLabel }}
-          {{ item().monthlyStats.average !== null ? item().monthlyStats.average : '—' }}
+          {{ item().monthlyStats.average !== null ? formatAverage(item().monthlyStats.average) : '—' }}
         </span>
         <span>
           @if (item().monthlyStats.recordedDays > 0) {
-            {{ item().monthlyStats.min }}–{{ item().monthlyStats.max }} · {{ item().monthlyStats.recordedDays }}d
+            {{ formatValue(item().monthlyStats.min) }}–{{ formatValue(item().monthlyStats.max) }} · {{ item().monthlyStats.recordedDays }}d
           } @else {
             0d
           }
@@ -112,6 +113,11 @@ export class StateRowComponent {
   readonly edit = output<void>();
   readonly remove = output<void>();
 
+  readonly decimalPlaces = computed(() =>
+    Math.max(0, Math.min(4, this.item().state.decimalPlaces ?? 0)),
+  );
+  readonly step = computed(() => 1 / 10 ** this.decimalPlaces());
+
   readonly isOmitted = computed(
     () => this.item().entry === null || this.item().entry?.value === null,
   );
@@ -121,13 +127,30 @@ export class StateRowComponent {
     return val !== null ? val : this.item().state.minScale;
   });
 
+  formatValue(value: number | null): string {
+    if (value === null) return '—';
+    const places = this.decimalPlaces();
+    const factor = 10 ** places;
+    const rounded = Math.round(value * factor) / factor;
+    return String(rounded);
+  }
+
+  formatAverage(value: number | null): string {
+    if (value === null) return '—';
+    const places = Math.max(1, this.decimalPlaces());
+    const factor = 10 ** places;
+    return String(Math.round(value * factor) / factor);
+  }
+
   onNumericChange(raw: number | string | null): void {
     if (raw === '' || raw === null || raw === undefined) {
       this.changeValue.emit(null);
       return;
     }
-    const parsed = Number(raw);
+    const parsed = Number(String(raw).replace(',', '.'));
     if (Number.isNaN(parsed)) return;
-    this.changeValue.emit(parsed);
+
+    const factor = 10 ** this.decimalPlaces();
+    this.changeValue.emit(Math.round(parsed * factor) / factor);
   }
 }

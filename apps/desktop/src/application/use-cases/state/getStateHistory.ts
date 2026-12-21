@@ -39,6 +39,6 @@ export async function getStateHistory(
   return {
     state,
     points,
-    summary: computeMonthlyStateStats(points),
+    summary: computeMonthlyStateStats(points, state.decimalPlaces),
   };
 }

@@ -46,6 +46,7 @@ export class DesktopIpcStateGateway implements StateGateway {
       name: payload.name,
       minScale: payload.minScale,
       maxScale: payload.maxScale,
+      decimalPlaces: payload.decimalPlaces ?? 0,
       unit: payload.unit,
       archived: false,
       createdAt: new Date().toISOString(),
@@ -67,6 +68,7 @@ export class DesktopIpcStateGateway implements StateGateway {
       name: payload.name ?? current.name,
       minScale: payload.minScale ?? current.minScale,
       maxScale: payload.maxScale ?? current.maxScale,
+      decimalPlaces: payload.decimalPlaces ?? current.decimalPlaces,
       unit: payload.unit === null ? undefined : (payload.unit ?? current.unit),
       archived: payload.archived ?? current.archived,
     };

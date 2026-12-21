@@ -185,6 +185,7 @@ export class StatePanelComponent implements OnInit {
           name: payload.name,
           minScale: payload.minScale,
           maxScale: payload.maxScale,
+          decimalPlaces: payload.decimalPlaces,
           unit: payload.unit ?? null,
         });
       } else {
@@ -192,6 +193,7 @@ export class StatePanelComponent implements OnInit {
           name: payload.name,
           minScale: payload.minScale,
           maxScale: payload.maxScale,
+          decimalPlaces: payload.decimalPlaces,
           unit: payload.unit,
         });
       }

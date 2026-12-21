@@ -5,6 +5,8 @@ import {
   assertStateScaleValid,
   assertStateValueInScale,
   computeMonthlyStateStats,
+  roundToDecimalPlaces,
+  upsertStateBucketEntry,
 } from '../domain/state/stateRules';
 
 describe('stateRules (Nivel 1 — TF-I4-01, TF-I4-02)', () => {
@@ -13,6 +15,7 @@ describe('stateRules (Nivel 1 — TF-I4-01, TF-I4-02)', () => {
     name: 'Energía',
     minScale: 0,
     maxScale: 10,
+    decimalPlaces: 0,
     unit: '/10',
     archived: false,
     createdAt: '2026-12-01T08:00:00.000Z',
@@ -41,6 +44,31 @@ describe('stateRules (Nivel 1 — TF-I4-01, TF-I4-02)', () => {
       min: null,
       max: null,
     });
+  });
+
+  it('rounds values according to decimalPlaces to avoid floating-point noise', () => {
+    expect(roundToDecimalPlaces(7.40030420353982, 0)).toBe(7);
+    expect(roundToDecimalPlaces(7.40030420353982, 1)).toBe(7.4);
+    expect(roundToDecimalPlaces(7.4567, 2)).toBe(7.46);
+
+    const bucket0 = upsertStateBucketEntry(
+      { month: '2026-12', states: {} },
+      energyState,
+      21,
+      7.40030420353982,
+    );
+    expect(bucket0.states[energyState.id]?.entries[0]?.value).toBe(7);
+
+    const oneDecimalState: StateDefinition = { ...energyState, decimalPlaces: 1 };
+    const bucket1 = upsertStateBucketEntry(
+      { month: '2026-12', states: {} },
+      oneDecimalState,
+      21,
+      7.40030420353982,
+    );
+    expect(bucket1.states[energyState.id]?.entries[0]?.value).toBe(7.4);
+    expect(bucket1.states[energyState.id]?.monthlyStats.min).toBe(7.4);
+    expect(bucket1.states[energyState.id]?.monthlyStats.max).toBe(7.4);
   });
 
   it('blocks future log dates', () => {

@@ -31,7 +31,9 @@ export async function getStateDayLogs(
     const entries = bucket?.states[state.id]?.entries ?? [];
     const entry = entries.find((item) => item.day === day) ?? null;
     const monthlyStats =
-      entries.length > 0 ? computeMonthlyStateStats(entries) : emptyStateMonthlyStats();
+      entries.length > 0
+        ? computeMonthlyStateStats(entries, state.decimalPlaces)
+        : emptyStateMonthlyStats();
 
     return { state, entry, monthlyStats };
   });

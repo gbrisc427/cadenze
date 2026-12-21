@@ -26,6 +26,7 @@ export async function createState(
     name: request.name,
     minScale: request.minScale,
     maxScale: request.maxScale,
+    decimalPlaces: request.decimalPlaces,
     unit: request.unit || undefined,
     archived: false,
     createdAt: now.toISOString(),
