@@ -1,4 +1,4 @@
-import { app, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import {
   IPC_CHANNELS,
   UserConfigUpdateSchema,
@@ -23,9 +23,13 @@ import { VaultFsAdapter } from '../fs-adapters/vaultFsAdapter';
 export function registerIpcHandlers(): void {
   const appStatePort = new AppStateFsAdapter(app.getPath('userData'));
   const vaultPort = new VaultFsAdapter(async () => {
-    const result = await dialog.showOpenDialog({
+    const options: Electron.OpenDialogOptions = {
       properties: ['openDirectory', 'createDirectory'],
-    });
+    };
+    const focusedWindow = BrowserWindow.getFocusedWindow();
+    const result = focusedWindow
+      ? await dialog.showOpenDialog(focusedWindow, options)
+      : await dialog.showOpenDialog(options);
     if (result.canceled || result.filePaths.length === 0) {
       return null;
     }

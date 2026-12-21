@@ -1,0 +1,38 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { IPC_CHANNELS } from '@cadenze/shared';
+
+describe('preload sandbox compatibility', () => {
+  const preloadPath = path.resolve(__dirname, '../preload.ts');
+
+  it('does not contain runtime imports outside electron', async () => {
+    const source = await readFile(preloadPath, 'utf8');
+    const runtimeImportRegex = /^\s*import\s+(?!type\b).*?\sfrom\s+['"]([^'"]+)['"]/gm;
+
+    const runtimeSpecifiers: string[] = [];
+    for (const match of source.matchAll(runtimeImportRegex)) {
+      if (match[1]) {
+        runtimeSpecifiers.push(match[1]);
+      }
+    }
+
+    expect(runtimeSpecifiers).toEqual(['electron']);
+    expect(source).not.toMatch(/require\s*\(\s*['"](?!electron['"])/);
+  });
+
+  it('declares only channels defined in @cadenze/shared IPC_CHANNELS', async () => {
+    const source = await readFile(preloadPath, 'utf8');
+    const channelsBlockMatch = source.match(/const CHANNELS = \{([\s\S]*?)\} as const/);
+    expect(channelsBlockMatch).not.toBeNull();
+
+    const block = channelsBlockMatch?.[1] ?? '';
+    const entryRegex = /^\s*([A-Z0-9_]+):\s*'([^']+)'/gm;
+    const entries = [...block.matchAll(entryRegex)];
+
+    expect(entries.length).toBeGreaterThan(0);
+    for (const [, key, value] of entries) {
+      expect(IPC_CHANNELS[key as keyof typeof IPC_CHANNELS]).toBe(value);
+    }
+  });
+});
