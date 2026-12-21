@@ -17,8 +17,8 @@
     "build:web": "npm run build --workspace=@cadenze/web",
     "build:desktop": "npm run build --workspace=@cadenze/desktop",
     "build": "npm run build:shared && npm run build:web && npm run build:desktop",
-    "typecheck": "npm run typecheck --workspace=@cadenze/shared && npm run typecheck --workspace=@cadenze/web && npm run typecheck --workspace=@cadenze/desktop",
-    "test": "npm run test --workspace=@cadenze/desktop",
+    "typecheck": "npm run build:shared && npm run typecheck --workspace=@cadenze/shared && npm run typecheck --workspace=@cadenze/web && npm run typecheck --workspace=@cadenze/desktop",
+    "test": "npm run build:shared && npm run test --workspace=@cadenze/desktop && npm run test --workspace=@cadenze/web -- --watch=false",
     "package:mac": "npm run build && npm run package:mac --workspace=@cadenze/desktop",
     "package:win": "npm run build && npm run package:win --workspace=@cadenze/desktop"
   },
