@@ -1,5 +1,4 @@
-import { Component, OnInit, inject, input, output } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import type {
   HabitDefinition,
   HabitModality,
@@ -19,16 +18,16 @@ export interface HabitFormPayload {
 @Component({
   selector: 'app-habit-form-modal',
   standalone: true,
-  imports: [FormsModule],
   template: `
     <div
       class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
       (click)="cancel.emit()"
     >
       <form
+        novalidate
         class="w-full max-w-md space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-2xl"
         (click)="$event.stopPropagation()"
-        (ngSubmit)="onSubmit()"
+        (submit)="$event.preventDefault(); onSubmit()"
       >
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
           {{ habit() ? i18n.t().habits.editHabit : i18n.t().habits.newHabit }}
@@ -38,9 +37,8 @@ export interface HabitFormPayload {
           <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.nameLabel }}</span>
           <input
             type="text"
-            [(ngModel)]="name"
-            name="habitName"
-            required
+            [value]="name()"
+            (input)="name.set(readValue($event))"
             [placeholder]="i18n.t().habits.namePlaceholder"
             class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
           />
@@ -50,8 +48,8 @@ export interface HabitFormPayload {
           <label class="block space-y-1">
             <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.modalityLabel }}</span>
             <select
-              [(ngModel)]="modality"
-              name="habitModality"
+              [value]="modality()"
+              (change)="setModality(readValue($event))"
               class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
             >
               <option value="BOOLEAN">{{ i18n.t().habits.booleanOption }}</option>
@@ -62,8 +60,8 @@ export interface HabitFormPayload {
           <label class="block space-y-1">
             <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.recurrenceLabel }}</span>
             <select
-              [(ngModel)]="recurrence"
-              name="habitRecurrence"
+              [value]="recurrence()"
+              (change)="setRecurrence(readValue($event))"
               class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
             >
               <option value="DAILY">{{ i18n.t().habits.dailyOption }}</option>
@@ -73,15 +71,15 @@ export interface HabitFormPayload {
           </label>
         </div>
 
-        @if (modality === 'DISCRETE') {
+        @if (modality() === 'DISCRETE') {
           <div class="grid grid-cols-2 gap-3">
             <label class="block space-y-1">
               <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.thresholdLabel }}</span>
               <input
                 type="number"
                 min="1"
-                [(ngModel)]="targetThreshold"
-                name="habitThreshold"
+                [value]="targetThreshold()"
+                (input)="targetThreshold.set(readValue($event))"
                 class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
               />
             </label>
@@ -90,13 +88,17 @@ export interface HabitFormPayload {
               <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.unitLabel }}</span>
               <input
                 type="text"
-                [(ngModel)]="unit"
-                name="habitUnit"
+                [value]="unit()"
+                (input)="unit.set(readValue($event))"
                 [placeholder]="i18n.t().habits.unitPlaceholder"
                 class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
               />
             </label>
           </div>
+        }
+
+        @if (error() || externalError()) {
+          <p class="text-[11px] text-red-300">{{ error() || externalError() }}</p>
         }
 
         <div class="flex items-center justify-end gap-2 pt-2">
@@ -109,8 +111,9 @@ export interface HabitFormPayload {
           </button>
           <button
             type="submit"
+            [disabled]="saving()"
             style="background-color: var(--accent-color); color: var(--bg-primary)"
-            class="cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold hover:opacity-90"
+            class="cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold hover:opacity-90 disabled:opacity-50"
           >
             {{ i18n.t().habits.save }}
           </button>
@@ -122,37 +125,65 @@ export interface HabitFormPayload {
 export class HabitFormModalComponent implements OnInit {
   readonly i18n = inject(I18nService);
   readonly habit = input<HabitDefinition | null>(null);
+  readonly saving = input<boolean>(false);
+  readonly externalError = input<string | null>(null);
   readonly save = output<HabitFormPayload>();
   readonly cancel = output<void>();
 
-  name = '';
-  modality: HabitModality = 'BOOLEAN';
-  recurrence: HabitRecurrence = 'DAILY';
-  targetThreshold = 1;
-  unit = '';
+  readonly error = signal<string | null>(null);
+  readonly name = signal('');
+  readonly modality = signal<HabitModality>('BOOLEAN');
+  readonly recurrence = signal<HabitRecurrence>('DAILY');
+  readonly targetThreshold = signal('1');
+  readonly unit = signal('');
 
   ngOnInit(): void {
     const existing = this.habit();
     if (existing) {
-      this.name = existing.name;
-      this.modality = existing.modality;
-      this.recurrence = existing.recurrence;
-      this.targetThreshold = existing.targetThreshold;
-      this.unit = existing.unit ?? '';
+      this.name.set(existing.name);
+      this.modality.set(existing.modality);
+      this.recurrence.set(existing.recurrence);
+      this.targetThreshold.set(String(existing.targetThreshold));
+      this.unit.set(existing.unit ?? '');
     }
   }
 
-  onSubmit(): void {
-    const trimmedName = this.name.trim();
-    if (!trimmedName) return;
+  readValue(event: Event): string {
+    return (event.target as HTMLInputElement | HTMLSelectElement).value;
+  }
 
+  setModality(value: string): void {
+    this.modality.set(value === 'DISCRETE' ? 'DISCRETE' : 'BOOLEAN');
+  }
+
+  setRecurrence(value: string): void {
+    if (value === 'WEEKLY' || value === 'MONTHLY') {
+      this.recurrence.set(value);
+      return;
+    }
+    this.recurrence.set('DAILY');
+  }
+
+  onSubmit(): void {
+    const trimmedName = this.name().trim();
+    if (!trimmedName) {
+      this.error.set(
+        this.i18n.language() === 'en'
+          ? 'Please enter a name for the habit.'
+          : 'Introduce un nombre para el hábito.',
+      );
+      return;
+    }
+
+    this.error.set(null);
     this.save.emit({
       id: this.habit()?.id,
       name: trimmedName,
-      modality: this.modality,
-      recurrence: this.recurrence,
-      targetThreshold: this.modality === 'BOOLEAN' ? 1 : Math.max(1, Number(this.targetThreshold) || 1),
-      unit: this.modality === 'DISCRETE' && this.unit.trim() ? this.unit.trim() : undefined,
+      modality: this.modality(),
+      recurrence: this.recurrence(),
+      targetThreshold:
+        this.modality() === 'BOOLEAN' ? 1 : Math.max(1, Number(this.targetThreshold()) || 1),
+      unit: this.modality() === 'DISCRETE' && this.unit().trim() ? this.unit().trim() : undefined,
     });
   }
 }

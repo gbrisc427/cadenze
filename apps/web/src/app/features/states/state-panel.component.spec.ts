@@ -136,4 +136,48 @@ describe('StatePanelComponent (Nivel 3 — null vs 0)', () => {
     await component.onDeleteStateForever(states[0]!.id);
     expect(deleteSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('opens create modal, submits new state via DOM and surfaces gateway errors visibly', async () => {
+    const fixture = TestBed.createComponent(StatePanelComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('date', '2026-12-21');
+    fixture.componentRef.setInput('todayDate', '2026-12-21');
+    await component.ngOnInit();
+    fixture.detectChanges();
+
+    const addBtn = fixture.nativeElement.querySelector('[data-testid="state-add-btn"]') as HTMLButtonElement;
+    addBtn.click();
+    fixture.detectChanges();
+
+    const nameInput = fixture.nativeElement.querySelector('[data-testid="state-form-name"]') as HTMLInputElement;
+    const minInput = fixture.nativeElement.querySelector('[data-testid="state-form-min"]') as HTMLInputElement;
+    const maxInput = fixture.nativeElement.querySelector('[data-testid="state-form-max"]') as HTMLInputElement;
+    const submitBtn = fixture.nativeElement.querySelector('[data-testid="state-form-submit"]') as HTMLButtonElement;
+
+    nameInput.value = 'Peso';
+    nameInput.dispatchEvent(new Event('input'));
+    minInput.value = '50';
+    minInput.dispatchEvent(new Event('input'));
+    maxInput.value = '90,5';
+    maxInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    submitBtn.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+
+    expect(component.formError()).toBeNull();
+    expect(component.formModalOpen()).toBe(false);
+    expect(states.some((s) => s.name === 'Peso' && s.maxScale === 90.5)).toBe(true);
+
+    // Simular error IPC: el modal debe permanecer abierto mostrando el error
+    const gateway = TestBed.inject(STATE_GATEWAY);
+    vi.spyOn(gateway, 'create').mockRejectedValueOnce(new Error('ELECTRON_RESTART_REQUIRED'));
+    component.openCreateModal();
+    await component.onSaveState({ name: 'Fallo', minScale: 0, maxScale: 10 });
+    fixture.detectChanges();
+
+    expect(component.formModalOpen()).toBe(true);
+    expect(component.formError()).toContain('ELECTRON_RESTART_REQUIRED');
+  });
 });

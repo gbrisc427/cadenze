@@ -1,5 +1,4 @@
 import { Component, OnInit, inject, input, output, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import type { StateDefinition } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 
@@ -14,7 +13,6 @@ export interface StateFormPayload {
 @Component({
   selector: 'app-state-form-modal',
   standalone: true,
-  imports: [FormsModule],
   template: `
     <div
       data-testid="state-form-modal"
@@ -25,7 +23,7 @@ export interface StateFormPayload {
         novalidate
         class="w-full max-w-md space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-2xl"
         (click)="$event.stopPropagation()"
-        (ngSubmit)="onSubmit()"
+        (submit)="$event.preventDefault(); onSubmit()"
       >
         <h3 class="text-sm font-semibold text-[var(--text-primary)]">
           {{ state() ? i18n.t().states.editState : i18n.t().states.newState }}
@@ -36,8 +34,8 @@ export interface StateFormPayload {
           <input
             type="text"
             data-testid="state-form-name"
-            [(ngModel)]="name"
-            name="stateName"
+            [value]="name()"
+            (input)="name.set(readInputValue($event))"
             [placeholder]="i18n.t().states.namePlaceholder"
             class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
           />
@@ -50,8 +48,8 @@ export interface StateFormPayload {
               type="text"
               inputmode="decimal"
               data-testid="state-form-min"
-              [(ngModel)]="minScale"
-              name="stateMinScale"
+              [value]="minScale()"
+              (input)="minScale.set(readInputValue($event))"
               class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
             />
           </label>
@@ -62,8 +60,8 @@ export interface StateFormPayload {
               type="text"
               inputmode="decimal"
               data-testid="state-form-max"
-              [(ngModel)]="maxScale"
-              name="stateMaxScale"
+              [value]="maxScale()"
+              (input)="maxScale.set(readInputValue($event))"
               class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
             />
           </label>
@@ -74,8 +72,8 @@ export interface StateFormPayload {
           <input
             type="text"
             data-testid="state-form-unit"
-            [(ngModel)]="unit"
-            name="stateUnit"
+            [value]="unit()"
+            (input)="unit.set(readInputValue($event))"
             [placeholder]="i18n.t().states.unitPlaceholder"
             class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
           />
@@ -119,24 +117,27 @@ export class StateFormModalComponent implements OnInit {
   readonly cancel = output<void>();
 
   readonly error = signal<string | null>(null);
-
-  name = '';
-  minScale: string | number = '0';
-  maxScale: string | number = '10';
-  unit = '';
+  readonly name = signal('');
+  readonly minScale = signal('0');
+  readonly maxScale = signal('10');
+  readonly unit = signal('');
 
   ngOnInit(): void {
     const existing = this.state();
     if (existing) {
-      this.name = existing.name;
-      this.minScale = String(existing.minScale);
-      this.maxScale = String(existing.maxScale);
-      this.unit = existing.unit ?? '';
+      this.name.set(existing.name);
+      this.minScale.set(String(existing.minScale));
+      this.maxScale.set(String(existing.maxScale));
+      this.unit.set(existing.unit ?? '');
     }
   }
 
+  readInputValue(event: Event): string {
+    return (event.target as HTMLInputElement).value;
+  }
+
   onSubmit(): void {
-    const trimmed = this.name.trim();
+    const trimmed = this.name().trim();
     if (!trimmed) {
       this.error.set(
         this.i18n.language() === 'en'
@@ -146,8 +147,8 @@ export class StateFormModalComponent implements OnInit {
       return;
     }
 
-    const minVal = this.parseDecimal(this.minScale);
-    const maxVal = this.parseDecimal(this.maxScale);
+    const minVal = this.parseDecimal(this.minScale());
+    const maxVal = this.parseDecimal(this.maxScale());
     if (!Number.isFinite(minVal) || !Number.isFinite(maxVal) || minVal >= maxVal) {
       this.error.set(this.i18n.t().states.scaleError);
       return;
@@ -159,12 +160,12 @@ export class StateFormModalComponent implements OnInit {
       name: trimmed,
       minScale: minVal,
       maxScale: maxVal,
-      unit: this.unit.trim() || undefined,
+      unit: this.unit().trim() || undefined,
     });
   }
 
-  private parseDecimal(raw: string | number): number {
-    const normalized = String(raw ?? '').trim().replace(',', '.');
+  private parseDecimal(raw: string): number {
+    const normalized = raw.trim().replace(',', '.');
     if (normalized === '') return Number.NaN;
     return Number(normalized);
   }

@@ -135,6 +135,8 @@ import { HabitRowComponent } from './habit-row.component';
     @if (formModalOpen()) {
       <app-habit-form-modal
         [habit]="editingHabit()"
+        [saving]="formSaving()"
+        [externalError]="formError()"
         (save)="onSaveHabit($event)"
         (cancel)="closeFormModal()"
       />
@@ -169,6 +171,8 @@ export class HabitPanelComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
 
   readonly formModalOpen = signal(false);
+  readonly formSaving = signal(false);
+  readonly formError = signal<string | null>(null);
   readonly editingHabit = signal<HabitDefinition | null>(null);
   readonly pendingDeleteHabit = signal<HabitDefinition | null>(null);
 
@@ -203,42 +207,54 @@ export class HabitPanelComponent implements OnInit {
 
   openCreateModal(): void {
     this.editingHabit.set(null);
+    this.formError.set(null);
     this.formModalOpen.set(true);
   }
 
   openEditModal(habit: HabitDefinition): void {
     this.editingHabit.set(habit);
+    this.formError.set(null);
     this.formModalOpen.set(true);
   }
 
   closeFormModal(): void {
     this.formModalOpen.set(false);
+    this.formError.set(null);
     this.editingHabit.set(null);
   }
 
   async onSaveHabit(payload: HabitFormPayload): Promise<void> {
-    if (payload.id) {
-      await this.habitGateway.update({
-        id: payload.id,
-        name: payload.name,
-        modality: payload.modality,
-        recurrence: payload.recurrence,
-        targetThreshold: payload.targetThreshold,
-        unit: payload.unit ?? null,
-      });
-    } else {
-      await this.habitGateway.create({
-        name: payload.name,
-        modality: payload.modality,
-        recurrence: payload.recurrence,
-        targetThreshold: payload.targetThreshold,
-        unit: payload.unit,
-      });
-    }
+    this.formSaving.set(true);
+    this.formError.set(null);
+    try {
+      if (payload.id) {
+        await this.habitGateway.update({
+          id: payload.id,
+          name: payload.name,
+          modality: payload.modality,
+          recurrence: payload.recurrence,
+          targetThreshold: payload.targetThreshold,
+          unit: payload.unit ?? null,
+        });
+      } else {
+        await this.habitGateway.create({
+          name: payload.name,
+          modality: payload.modality,
+          recurrence: payload.recurrence,
+          targetThreshold: payload.targetThreshold,
+          unit: payload.unit,
+        });
+      }
 
-    this.closeFormModal();
-    await this.reloadAll();
-    this.catalogChanged.emit();
+      this.closeFormModal();
+      await this.reloadAll();
+      this.catalogChanged.emit();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Error al guardar el hábito.';
+      this.formError.set(message);
+    } finally {
+      this.formSaving.set(false);
+    }
   }
 
   async onLogBoolean(habitId: string, completed: boolean): Promise<void> {
