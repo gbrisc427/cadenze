@@ -1,4 +1,16 @@
 import type { AppPingResponse } from '../schemas/app.schema';
+import type {
+  JournalAddSectionRequest,
+  JournalDayResult,
+  JournalDeleteSectionRequest,
+  JournalExportMdRequest,
+  JournalExportResult,
+  JournalExportZipRequest,
+  JournalSaveRequest,
+  JournalSearchHit,
+  JournalSearchRequest,
+  ReferenceableEntity,
+} from '../schemas/journal.schema';
 import type { UserConfig, UserConfigUpdate } from '../schemas/user-config.schema';
 import type {
   VaultCreateRequest,
@@ -23,5 +35,16 @@ export interface CadenzeApi {
   config: {
     get: () => Promise<UserConfig>;
     update: (payload: UserConfigUpdate) => Promise<UserConfig>;
+  };
+  journal: {
+    getDay: (date: string) => Promise<JournalDayResult>;
+    saveDay: (payload: JournalSaveRequest) => Promise<JournalDayResult>;
+    addSection: (payload: JournalAddSectionRequest) => Promise<JournalDayResult>;
+    deleteSection: (payload: JournalDeleteSectionRequest) => Promise<JournalDayResult>;
+    listDates: () => Promise<string[]>;
+    search: (payload: JournalSearchRequest) => Promise<JournalSearchHit[]>;
+    exportMd: (payload: JournalExportMdRequest) => Promise<JournalExportResult>;
+    exportZip: (payload: JournalExportZipRequest) => Promise<JournalExportResult>;
+    listReferenceables: () => Promise<ReferenceableEntity[]>;
   };
 }

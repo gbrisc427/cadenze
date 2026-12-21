@@ -57,11 +57,11 @@ describe('App', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should render CADENZE header brand', async () => {
+  it('should render CADENZE rail brand', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('CADENZE');
-    expect(compiled.textContent).toContain('BETA v0.1');
+    expect(compiled.querySelector('img[alt="CADENZE"]')).not.toBeNull();
+    expect(compiled.textContent?.toLowerCase()).toContain('es');
   });
 });

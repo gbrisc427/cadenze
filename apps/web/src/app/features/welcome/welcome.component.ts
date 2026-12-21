@@ -11,6 +11,7 @@ import { VaultStoreService } from '../../core/services/vault-store.service';
   standalone: true,
   imports: [FormsModule],
   template: `
+    <div class="h-full overflow-y-auto px-6 py-8">
     <section class="mx-auto flex max-w-2xl flex-col items-center gap-6 py-10 text-center">
       <img src="logo.svg" alt="CADENZE" class="h-20 w-20" />
 
@@ -108,6 +109,7 @@ import { VaultStoreService } from '../../core/services/vault-store.service';
         {{ i18n.t().welcome.vaultHint }}
       </p>
     </section>
+    </div>
   `,
 })
 export class WelcomeComponent implements OnInit {

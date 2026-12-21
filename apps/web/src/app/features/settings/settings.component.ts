@@ -14,6 +14,7 @@ import { VaultStoreService } from '../../core/services/vault-store.service';
   standalone: true,
   imports: [FormsModule],
   template: `
+    <div class="h-full overflow-y-auto px-6 py-8">
     <section class="mx-auto max-w-3xl space-y-6 pb-10">
       <header class="flex items-start justify-between gap-4">
         <div>
@@ -232,6 +233,7 @@ import { VaultStoreService } from '../../core/services/vault-store.service';
         }
       </div>
     </section>
+    </div>
   `,
 })
 export class SettingsComponent implements OnInit {

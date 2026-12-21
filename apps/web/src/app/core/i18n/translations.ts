@@ -46,6 +46,48 @@ export interface TranslationDictionary {
     confirmBtn: string;
     cancelBtn: string;
   };
+  journal: {
+    title: string;
+    today: string;
+    journalsLabel: string;
+    addSection: string;
+    deleteSection: string;
+    editorPlaceholder: string;
+    emptyDayHint: string;
+    refactoredNotice: string;
+    readOnlyBadge: string;
+    unlockedPastBadge: string;
+    pastModalTitle: string;
+    pastModalBody: string;
+    pastModalConfirm: string;
+    pastModalCancel: string;
+    toggleSidebar: string;
+    statusSaved: string;
+    statusDirty: string;
+    statusSaving: string;
+    statusError: string;
+    sizeLimitError: string;
+    sectionsCountLabel: string;
+    wordsCountLabel: string;
+    charsCountLabel: string;
+    insertRefPlaceholder: string;
+    noRefsAvailable: string;
+    exportBtn: string;
+    exportMd: string;
+    exportZipWeek: string;
+    exportZipMonth: string;
+    exportZipYear: string;
+    exportZipAll: string;
+    exportedNotice: string;
+    searchPlaceholder: string;
+    modeAll: string;
+    modeHeading: string;
+    modeTag: string;
+    modeText: string;
+    noResults: string;
+    noPastEntries: string;
+    vaultLabel: string;
+  };
   placeholders: {
     dashboardTitle: string;
     dashboardDesc: string;
@@ -58,7 +100,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
   es: {
     nav: {
       welcome: 'Inicio',
-      dashboard: 'Panel Diario',
+      dashboard: 'Diario',
       analytics: 'Analítica',
       settings: 'Ajustes',
     },
@@ -101,6 +143,48 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       confirmBtn: 'Confirmar y recargar',
       cancelBtn: 'Cancelar',
     },
+    journal: {
+      title: 'Diario',
+      today: 'Hoy',
+      journalsLabel: 'Diarios',
+      addSection: '+ Sección',
+      deleteSection: 'Eliminar sección',
+      editorPlaceholder: 'Escribe en Markdown...',
+      emptyDayHint: 'Pulsa aquí o en "+ Sección" para empezar a escribir hoy...',
+      refactoredNotice: 'Se suprimió texto externo por encima del primer separador.',
+      readOnlyBadge: 'Solo lectura',
+      unlockedPastBadge: 'Edición autorizada',
+      pastModalTitle: 'Editar diario anterior',
+      pastModalBody: 'Este diario pertenece a un día pasado y está protegido en modo solo lectura para preservar tu historial. ¿Deseas desbloquearlo para editarlo durante esta sesión?',
+      pastModalConfirm: 'Permitir edición',
+      pastModalCancel: 'Cancelar',
+      toggleSidebar: 'Mostrar u ocultar diarios',
+      statusSaved: 'Guardado',
+      statusDirty: 'Pendiente',
+      statusSaving: 'Guardando...',
+      statusError: 'Error',
+      sizeLimitError: 'El diario supera el límite máximo de 2 MB.',
+      sectionsCountLabel: 'secciones',
+      wordsCountLabel: 'palabras',
+      charsCountLabel: 'caracteres',
+      insertRefPlaceholder: 'Vincular',
+      noRefsAvailable: 'Sin vínculos',
+      exportBtn: 'Exportar',
+      exportMd: 'Este día (.md)',
+      exportZipWeek: 'Semana (.zip)',
+      exportZipMonth: 'Mes (.zip)',
+      exportZipYear: 'Año (.zip)',
+      exportZipAll: 'Todo (.zip)',
+      exportedNotice: 'Exportado',
+      searchPlaceholder: 'Buscar diario...',
+      modeAll: 'Todos',
+      modeHeading: 'Título',
+      modeTag: '#Tag',
+      modeText: 'Texto',
+      noResults: 'Sin coincidencias.',
+      noPastEntries: 'Aún no hay entradas guardadas.',
+      vaultLabel: 'Bóveda',
+    },
     placeholders: {
       dashboardTitle: 'Hub Diario',
       dashboardDesc: 'Editor continuo de journaling, hábitos del día, estados y metas activas.',
@@ -111,7 +195,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
   en: {
     nav: {
       welcome: 'Welcome',
-      dashboard: 'Dashboard',
+      dashboard: 'Journal',
       analytics: 'Analytics',
       settings: 'Settings',
     },
@@ -153,6 +237,48 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       relocateConfirmTitle: 'Confirm switching active vault to this folder?',
       confirmBtn: 'Confirm & reload',
       cancelBtn: 'Cancel',
+    },
+    journal: {
+      title: 'Journal',
+      today: 'Today',
+      journalsLabel: 'Journals',
+      addSection: '+ Section',
+      deleteSection: 'Delete section',
+      editorPlaceholder: 'Write in Markdown...',
+      emptyDayHint: 'Click here or "+ Section" to start writing today...',
+      refactoredNotice: 'External text above the first separator was removed.',
+      readOnlyBadge: 'Read-only',
+      unlockedPastBadge: 'Unlocked',
+      pastModalTitle: 'Edit past journal',
+      pastModalBody: 'This journal belongs to a previous day and is locked in read-only mode to preserve your history. Do you want to unlock it for editing during this session?',
+      pastModalConfirm: 'Allow editing',
+      pastModalCancel: 'Cancel',
+      toggleSidebar: 'Toggle journals sidebar',
+      statusSaved: 'Saved',
+      statusDirty: 'Pending',
+      statusSaving: 'Saving...',
+      statusError: 'Error',
+      sizeLimitError: 'Journal exceeds the 2 MB maximum limit.',
+      sectionsCountLabel: 'sections',
+      wordsCountLabel: 'words',
+      charsCountLabel: 'chars',
+      insertRefPlaceholder: 'Link',
+      noRefsAvailable: 'No links',
+      exportBtn: 'Export',
+      exportMd: 'This day (.md)',
+      exportZipWeek: 'Week (.zip)',
+      exportZipMonth: 'Month (.zip)',
+      exportZipYear: 'Year (.zip)',
+      exportZipAll: 'All (.zip)',
+      exportedNotice: 'Exported',
+      searchPlaceholder: 'Search journal...',
+      modeAll: 'All',
+      modeHeading: 'Heading',
+      modeTag: '#Tag',
+      modeText: 'Text',
+      noResults: 'No matches found.',
+      noPastEntries: 'No entries saved yet.',
+      vaultLabel: 'Vault',
     },
     placeholders: {
       dashboardTitle: 'Daily Hub',

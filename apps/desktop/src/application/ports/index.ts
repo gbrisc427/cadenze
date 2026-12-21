@@ -1,6 +1,7 @@
 import type {
   AppState,
-  JournalDayPayload,
+  JournalMonthlyIndex,
+  ReferenceableEntity,
   UserConfig,
 } from '@cadenze/shared';
 
@@ -26,8 +27,22 @@ export interface OnboardingSeedPort {
 }
 
 export interface JournalStoragePort {
-  readDay(vaultRoot: string, date: string): Promise<JournalDayPayload | null>;
-  writeDay(vaultRoot: string, payload: JournalDayPayload): Promise<void>;
+  readRawDay(vaultRoot: string, date: string): Promise<string | null>;
+  writeRawDay(vaultRoot: string, date: string, rawMarkdown: string): Promise<void>;
+  listJournalDates(vaultRoot: string): Promise<string[]>;
+  readMonthlyIndex(vaultRoot: string, month: string): Promise<JournalMonthlyIndex | null>;
+  writeMonthlyIndex(vaultRoot: string, index: JournalMonthlyIndex): Promise<void>;
+  readReferenceableCatalogs(vaultRoot: string): Promise<ReferenceableEntity[]>;
+}
+
+export interface SaveFileDialogOptions {
+  defaultPath: string;
+  filters: Array<{ name: string; extensions: string[] }>;
+}
+
+export interface FileExportDialogPort {
+  saveFileDialog(options: SaveFileDialogOptions): Promise<string | null>;
+  writeExportFile(outputPath: string, data: string | Buffer): Promise<void>;
 }
 
 export interface TelemetryRepositoryPort {
