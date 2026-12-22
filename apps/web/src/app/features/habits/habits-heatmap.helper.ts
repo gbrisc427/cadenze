@@ -173,8 +173,8 @@ function buildCompletedByDateMap(
 
 /**
  * Builds the fixed 1-year (365-slot, 53x7) collective heatmap across all active habits.
- * First square is the earliest active habit creation date (clamped to the last 365 days),
- * and any day after `todayDate` is marked invisible (`visible: false`).
+ * First square is the earliest date across active habits' creation dates and real logged
+ * entries (clamped to the last 365 days), and any day after `todayDate` is marked invisible.
  */
 export function buildCollectiveHeatmap(
   habits: ReadonlyArray<HabitDefinition>,
@@ -185,18 +185,25 @@ export function buildCollectiveHeatmap(
   const activeHabits = habits.filter((h) => !h.archived);
   const totalActive = activeHabits.length;
 
-  let earliestCreated = todayDate;
-  if (totalActive > 0) {
-    earliestCreated = activeHabits
-      .map((h) => h.createdAt.slice(0, 10))
-      .reduce((min, curr) => (curr < min ? curr : min), todayDate);
-    if (earliestCreated > todayDate) {
-      earliestCreated = todayDate;
+  let earliestDate = todayDate;
+  for (const habit of activeHabits) {
+    const createdDate = habit.createdAt.slice(0, 10);
+    if (createdDate < earliestDate) {
+      earliestDate = createdDate;
     }
+    const summary = analyticsMap.get(habit.id);
+    for (const entry of summary?.allEntries ?? []) {
+      if ((entry.completed || entry.value > 0) && entry.date < earliestDate) {
+        earliestDate = entry.date;
+      }
+    }
+  }
+  if (earliestDate > todayDate) {
+    earliestDate = todayDate;
   }
 
   const minWindowStart = addDaysUtc(todayDate, -364);
-  const gridStart = earliestCreated < minWindowStart ? minWindowStart : earliestCreated;
+  const gridStart = earliestDate < minWindowStart ? minWindowStart : earliestDate;
   const gridEnd = addDaysUtc(gridStart, 364);
 
   const completedByDate = buildCompletedByDateMap(activeHabits, analyticsMap);

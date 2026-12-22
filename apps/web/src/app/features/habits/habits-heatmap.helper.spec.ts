@@ -65,6 +65,18 @@ describe('habits-heatmap.helper', () => {
     expect(data.cells.filter((c) => c.visible)).toHaveLength(4);
   });
 
+  it('starts from the earliest retroactive logged entry even if the active habit was created today', () => {
+    const today = '2026-12-22';
+    const habit = makeHabit('h1', '2026-12-22T09:00:00.000Z');
+    const map = new Map<string, HabitAnalyticsSummary>([
+      [habit.id, makeSummary(habit, ['2026-12-15'])],
+    ]);
+
+    const data = buildCollectiveHeatmap([habit], map, today, 'es');
+    expect(data.startDate).toBe('2026-12-15');
+    expect(data.cells.filter((c) => c.visible)).toHaveLength(8);
+  });
+
   it('quantizes completion percentages into 5 levels (0..4)', () => {
     expect(computeCollectiveLevel(0)).toBe(0);
     expect(computeCollectiveLevel(25)).toBe(1);
