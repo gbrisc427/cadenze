@@ -5,6 +5,7 @@ import {
   DEFAULT_ANALYTICS_DASHBOARD_CONFIG,
 } from './analytics.schema';
 import { HabitGlobalHeatmapFilterSchema } from './habit.schema';
+import { StateGlobalChartFilterSchema } from './state.schema';
 
 export const LanguageSchema = z.enum(['es', 'en']);
 export type Language = z.infer<typeof LanguageSchema>;
@@ -20,6 +21,7 @@ export const UserConfigSchema = z.object({
   onboardingCompleted: z.boolean().default(false),
   analyticsDashboard: AnalyticsDashboardConfigSchema.default(DEFAULT_ANALYTICS_DASHBOARD_CONFIG),
   habitsHeatmapFilter: HabitGlobalHeatmapFilterSchema.default('WEEK'),
+  statesChartFilter: StateGlobalChartFilterSchema.default('MONTH'),
   updatedAt: z.string().datetime(),
 });
 
@@ -30,6 +32,7 @@ export const UserConfigUpdateSchema = z.object({
   sectionSeparator: z.string().min(1).max(120).optional(),
   analyticsDashboard: AnalyticsDashboardConfigSchema.optional(),
   habitsHeatmapFilter: HabitGlobalHeatmapFilterSchema.optional(),
+  statesChartFilter: StateGlobalChartFilterSchema.optional(),
 });
 
 export type UserConfig = z.infer<typeof UserConfigSchema>;

@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, input, output, signal } from '@angular/core';
-import type { StateDefinition } from '@cadenze/shared';
+import type { StateChartRange, StateDefinition } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 
 export interface StateFormPayload {
@@ -9,6 +9,7 @@ export interface StateFormPayload {
   maxScale: number;
   decimalPlaces: number;
   unit?: string;
+  chartRange?: StateChartRange;
 }
 
 @Component({
@@ -224,6 +225,22 @@ export interface StateFormPayload {
             />
           </label>
 
+          @if (state()) {
+            <label class="block space-y-1">
+              <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().states.chartRangeLabel }}</span>
+              <select
+                data-testid="state-chart-range-select"
+                [value]="chartRange()"
+                (change)="setChartRange(readInputValue($event))"
+                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+              >
+                <option value="WEEK">{{ i18n.t().states.rangeWeek }}</option>
+                <option value="MONTH">{{ i18n.t().states.rangeMonth }}</option>
+                <option value="YEAR">{{ i18n.t().states.rangeYear }}</option>
+              </select>
+            </label>
+          }
+
           @if (error() || externalError()) {
             <p
               data-testid="state-form-error"
@@ -273,6 +290,7 @@ export class StateFormModalComponent implements OnInit {
   readonly allowDecimals = signal(false);
   readonly decimalPlaces = signal('1');
   readonly unit = signal('');
+  readonly chartRange = signal<StateChartRange>('MONTH');
 
   ngOnInit(): void {
     const existing = this.state();
@@ -284,6 +302,7 @@ export class StateFormModalComponent implements OnInit {
       this.allowDecimals.set(existingDecimals > 0);
       this.decimalPlaces.set(String(existingDecimals > 0 ? existingDecimals : 1));
       this.unit.set(existing.unit ?? '');
+      this.chartRange.set(existing.chartRange ?? 'MONTH');
     }
   }
 
@@ -297,6 +316,14 @@ export class StateFormModalComponent implements OnInit {
     if (checked && Number(this.decimalPlaces()) < 1) {
       this.decimalPlaces.set('1');
     }
+  }
+
+  setChartRange(value: string): void {
+    if (value === 'WEEK' || value === 'YEAR') {
+      this.chartRange.set(value);
+      return;
+    }
+    this.chartRange.set('MONTH');
   }
 
   onSubmit(): void {
@@ -329,6 +356,7 @@ export class StateFormModalComponent implements OnInit {
       maxScale: maxVal,
       decimalPlaces: places,
       unit: this.unit().trim() || undefined,
+      chartRange: this.state() ? this.chartRange() : undefined,
     });
   }
 

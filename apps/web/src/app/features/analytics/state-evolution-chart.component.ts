@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import type { StateAnalyticsPoint } from '@cadenze/shared';
 
 interface ChartPoint {
@@ -6,11 +6,6 @@ interface ChartPoint {
   value: number | null;
   x: number;
   y: number;
-}
-
-interface ChartSegment {
-  line: string;
-  area: string;
 }
 
 function buildSmoothCurve(pts: ReadonlyArray<ChartPoint>): string {
@@ -34,6 +29,8 @@ function buildSmoothCurve(pts: ReadonlyArray<ChartPoint>): string {
   return d;
 }
 
+let nextSpotlightId = 0;
+
 @Component({
   selector: 'app-state-evolution-chart',
   standalone: true,
@@ -42,12 +39,20 @@ function buildSmoothCurve(pts: ReadonlyArray<ChartPoint>): string {
       <div class="relative overflow-x-auto">
         <svg
           viewBox="0 0 720 250"
-          class="h-auto w-full min-w-[400px] cursor-crosshair select-none"
+          class="h-auto w-full min-w-[400px] cursor-pointer select-none"
           (pointermove)="onSvgPointerMove($event)"
-          (pointerleave)="hovered.set(null)"
+          (pointerleave)="onSvgPointerLeave()"
+          (click)="onSvgClick()"
           role="img"
-          aria-label="State evolution area chart"
+          aria-label="State evolution line chart"
         >
+          <defs>
+            <linearGradient [attr.id]="beamGradientId" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="var(--accent-color)" stop-opacity="0.32" />
+              <stop offset="1" stop-color="var(--accent-color)" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+
           <!-- Grilla horizontal sutil -->
           @for (tick of yTicks(); track tick.label) {
             <line
@@ -103,28 +108,35 @@ function buildSmoothCurve(pts: ReadonlyArray<ChartPoint>): string {
             </text>
           }
 
-          <!-- Area solida plana (cero degradado) + trazo grueso 3.2px (corte estricto en null) -->
-          @for (seg of pathSegments(); track $index) {
-            <path [attr.d]="seg.area" fill="var(--accent-color)" fill-opacity="0.12" />
+          <!-- Spotlight indicator beam (replaces crosshair, painted behind series) -->
+          <g pointer-events="none">
+            <rect
+              data-testid="chart-spotlight-beam"
+              x="0"
+              y="0"
+              width="28"
+              rx="4"
+              [attr.height]="beamHeight()"
+              [attr.fill]="'url(#' + beamGradientId + ')'"
+              [style.transform]="'translate(' + beamX() + 'px, ' + beamY() + 'px)'"
+              [style.opacity]="beamOpacity()"
+              [style.transition]="
+                beamAnimate()
+                  ? 'transform 240ms cubic-bezier(0.22, 1.28, 0.36, 1), height 240ms cubic-bezier(0.22, 1.28, 0.36, 1), opacity 180ms ease'
+                  : 'opacity 180ms ease'
+              "
+            />
+          </g>
+
+          <!-- Trazo grueso 3.2px (sin area, corte estricto en null) -->
+          @for (line of pathSegments(); track $index) {
             <path
-              [attr.d]="seg.line"
+              [attr.d]="line"
               fill="none"
               stroke="var(--accent-color)"
               stroke-width="3.2"
               stroke-linecap="round"
               stroke-linejoin="round"
-            />
-          }
-
-          <!-- Scrub crosshair -->
-          @if (hovered(); as active) {
-            <line
-              [attr.x1]="active.x"
-              y1="14"
-              [attr.x2]="active.x"
-              y2="210"
-              stroke="rgba(238,227,225,0.38)"
-              stroke-width="1.5"
             />
           }
 
@@ -134,18 +146,18 @@ function buildSmoothCurve(pts: ReadonlyArray<ChartPoint>): string {
               <circle
                 [attr.cx]="pt.x"
                 [attr.cy]="pt.y"
-                [attr.r]="hovered()?.date === pt.date ? 7 : 5"
-                [attr.fill]="hovered()?.date === pt.date ? '#EEE3E1' : 'var(--accent-color)'"
-                stroke="var(--bg-card)"
+                [attr.r]="hovered()?.date === pt.date || selectedDate() === pt.date ? 7 : 5"
+                [attr.fill]="hovered()?.date === pt.date || selectedDate() === pt.date ? '#EEE3E1' : 'var(--accent-color)'"
+                [attr.stroke]="selectedDate() === pt.date ? 'var(--accent-color)' : 'var(--bg-card)'"
                 stroke-width="2.2"
               />
             } @else {
               <circle
                 [attr.cx]="pt.x"
                 cy="218"
-                [attr.r]="hovered()?.date === pt.date ? 5 : 3.5"
+                [attr.r]="hovered()?.date === pt.date || selectedDate() === pt.date ? 5 : 3.5"
                 fill="none"
-                stroke="rgba(238,227,225,0.45)"
+                [attr.stroke]="selectedDate() === pt.date ? '#EEE3E1' : 'rgba(238,227,225,0.45)'"
                 stroke-width="1.5"
                 stroke-dasharray="2 2"
               />
@@ -198,8 +210,17 @@ export class StateEvolutionChartComponent {
   readonly maxScale = input<number>(10);
   readonly unit = input<string>('');
   readonly average = input<number | null>(null);
+  readonly selectedDate = input<string | null>(null);
 
+  readonly selectDate = output<string>();
+
+  readonly beamGradientId = `cadenze-spotlight-beam-${++nextSpotlightId}`;
   readonly hovered = signal<ChartPoint | null>(null);
+  readonly beamX = signal(0);
+  readonly beamY = signal(210);
+  readonly beamHeight = signal(0);
+  readonly beamOpacity = signal(0);
+  readonly beamAnimate = signal(false);
 
   private readonly padLeft = 48;
   private readonly padRight = 24;
@@ -207,6 +228,8 @@ export class StateEvolutionChartComponent {
   private readonly padBottom = 40;
   private readonly svgW = 720;
   private readonly svgH = 250;
+  private readonly baselineY = this.svgH - this.padBottom;
+  private beamVisible = false;
 
   readonly yTicks = computed(() => {
     const min = this.minScale();
@@ -250,19 +273,14 @@ export class StateEvolutionChartComponent {
     });
   });
 
-  readonly pathSegments = computed((): ChartSegment[] => {
+  readonly pathSegments = computed((): string[] => {
     const pts = this.chartPoints();
-    const baselineY = this.svgH - this.padBottom;
-    const segments: ChartSegment[] = [];
+    const segments: string[] = [];
     let current: ChartPoint[] = [];
 
     const flush = (): void => {
       if (current.length >= 2) {
-        const line = buildSmoothCurve(current);
-        const first = current[0]!;
-        const last = current[current.length - 1]!;
-        const area = `${line} L ${last.x.toFixed(1)} ${baselineY} L ${first.x.toFixed(1)} ${baselineY} Z`;
-        segments.push({ line, area });
+        segments.push(buildSmoothCurve(current));
       }
       current = [];
     };
@@ -304,6 +322,54 @@ export class StateEvolutionChartComponent {
       }
     }
     this.hovered.set(nearest);
+    this.updateSpotlight(nearest);
+  }
+
+  onSvgPointerLeave(): void {
+    this.hovered.set(null);
+    this.beamVisible = false;
+    this.beamOpacity.set(0);
+  }
+
+  onSvgClick(): void {
+    const active = this.hovered();
+    if (active) {
+      this.selectDate.emit(active.date);
+    }
+  }
+
+  private updateSpotlight(point: ChartPoint): void {
+    if (point.value === null) {
+      this.beamVisible = false;
+      this.beamOpacity.set(0);
+      return;
+    }
+
+    const targetX = point.x - 14;
+    const targetY = point.y;
+    const targetHeight = Math.max(0, this.baselineY - point.y);
+
+    if (!this.beamVisible) {
+      // Appear in place instead of sliding in from the left edge.
+      this.beamAnimate.set(false);
+      this.beamX.set(targetX);
+      this.beamY.set(targetY);
+      this.beamHeight.set(targetHeight);
+      this.beamOpacity.set(1);
+      this.beamVisible = true;
+      queueMicrotask(() => {
+        if (this.beamVisible) {
+          this.beamAnimate.set(true);
+        }
+      });
+      return;
+    }
+
+    this.beamAnimate.set(true);
+    this.beamX.set(targetX);
+    this.beamY.set(targetY);
+    this.beamHeight.set(targetHeight);
+    this.beamOpacity.set(1);
   }
 
   tooltipLeftPct(x: number): number {

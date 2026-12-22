@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { DateKeySchema, MonthKeySchema } from './journal.schema';
 
+export const StateChartRangeSchema = z.enum(['WEEK', 'MONTH', 'YEAR']);
+export const StateGlobalChartFilterSchema = z.enum(['WEEK', 'MONTH', 'YEAR', 'CUSTOM']);
+
 export const StateDefinitionSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1).max(100),
@@ -8,6 +11,7 @@ export const StateDefinitionSchema = z.object({
   maxScale: z.number(),
   decimalPlaces: z.number().int().min(0).max(4).default(0),
   unit: z.string().max(24).optional(),
+  chartRange: StateChartRangeSchema.default('MONTH'),
   archived: z.boolean().default(false),
   createdAt: z.string().datetime(),
 });
@@ -57,6 +61,7 @@ export const StateUpdateRequestSchema = z.object({
   maxScale: z.number().optional(),
   decimalPlaces: z.number().int().min(0).max(4).optional(),
   unit: z.string().trim().max(24).nullable().optional(),
+  chartRange: StateChartRangeSchema.optional(),
   archived: z.boolean().optional(),
 });
 
@@ -102,6 +107,8 @@ export const StateHistoryResultSchema = z.object({
   summary: StateMonthlyStatsSchema,
 });
 
+export type StateChartRange = z.infer<typeof StateChartRangeSchema>;
+export type StateGlobalChartFilter = z.infer<typeof StateGlobalChartFilterSchema>;
 export type StateDefinition = z.infer<typeof StateDefinitionSchema>;
 export type StateDayEntry = z.infer<typeof StateDayEntrySchema>;
 export type StateMonthlyStats = z.infer<typeof StateMonthlyStatsSchema>;

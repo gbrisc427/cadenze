@@ -1,33 +1,24 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import type {
-  AnalyticsTimeRange,
   StateAnalyticsSeries,
+  StateChartRange,
   StateDayItem,
   StateDefinition,
+  StateGlobalChartFilter,
 } from '@cadenze/shared';
 import { ANALYTICS_GATEWAY } from '../../core/gateways/analytics.gateway';
 import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
-import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
-import {
-  computeStateRangeStats,
-  filterStatePointsByRange,
-} from '../analytics/analytics-range.helper';
-import { StateEvolutionChartComponent } from '../analytics/state-evolution-chart.component';
+import { StateCardComponent } from './state-card.component';
 import { StateDeleteModalComponent } from './state-delete-modal.component';
 import { StateFormModalComponent, type StateFormPayload } from './state-form-modal.component';
-import { StateRowComponent } from './state-row.component';
+import { addDaysUtc, resolveEffectiveStateChartRange } from './states-chart.helper';
 
 function formatDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function addDays(dateKey: string, delta: number): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, (d ?? 1) + delta));
-  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
 }
 
 @Component({
@@ -36,117 +27,128 @@ function addDays(dateKey: string, delta: number): string {
   imports: [
     LineIconComponent,
     LiquidCreateComponent,
-    SegmentedTabsComponent,
+    StateCardComponent,
     StateDeleteModalComponent,
-    StateEvolutionChartComponent,
     StateFormModalComponent,
-    StateRowComponent,
   ],
   host: { class: 'relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-sidebar)]' },
   template: `
-    <!-- Studio Header -->
+    <!-- Studio Header: active states + logged today + archived + global range filter + calendar -->
     <header class="flex h-14 shrink-0 items-center justify-between gap-4 bg-[var(--bg-sidebar)] px-5">
-      <div class="flex items-center gap-3 font-mono text-[11px]">
-        <span class="rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1 text-[var(--text-muted)]">
-          {{ i18n.t().states.recordedToday }}
-          <strong class="ml-1 text-[var(--accent-color)]">{{ loggedTodayCount() }}/{{ items().length }}</strong>
+      <div class="flex min-w-0 items-center gap-3">
+        <!-- Active states count -->
+        <span class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 font-mono text-[11px]">
+          <strong class="font-bold text-[var(--text-primary)]">{{ items().length }}</strong>
+          @if (i18n.language() === 'en') {
+            <span class="font-semibold text-[var(--accent-color)]">{{ i18n.t().states.activeWord }}</span>
+            <span class="text-[var(--text-muted)]">{{ i18n.t().states.activeStatesWord }}</span>
+          } @else {
+            <span class="text-[var(--text-muted)]">{{ i18n.t().states.activeStatesWord }}</span>
+            <span class="font-semibold text-[var(--accent-color)]">{{ i18n.t().states.activeWord }}</span>
+          }
         </span>
-        <span class="rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1 text-[var(--text-muted)]">
-          {{ i18n.t().states.activeCount }}
-          <strong class="ml-1 text-[var(--text-primary)]">{{ items().length }}</strong>
+
+        <!-- Logged today indicator -->
+        <span class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 font-mono text-[11px] text-[var(--text-muted)]">
+          <span>{{ i18n.t().states.recordedToday }}</span>
+          <strong class="text-[var(--accent-color)]">{{ loggedTodayCount() }}/{{ items().length }}</strong>
         </span>
+
         @if (archivedStates().length > 0) {
           <button
             type="button"
             (click)="showArchived.set(!showArchived())"
-            class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1 font-bold uppercase text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)]"
+            class="h-8 shrink-0 cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] transition-colors hover:border-[var(--accent-color)] hover:text-[var(--text-primary)]"
+            [class.border-[var(--accent-color)]]="showArchived()"
+            [class.text-[var(--accent-color)]]="showArchived()"
           >
             {{ i18n.t().states.archivedLabel }} ({{ archivedStates().length }})
           </button>
         }
       </div>
 
-      <!-- Navegador de fecha retroactivo -->
-      <div class="flex shrink-0 items-center gap-1.5">
-        <button
-          type="button"
-          (click)="shiftDate(-1)"
-          class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)]"
+      <div class="flex shrink-0 items-center gap-2">
+        <!-- Global chart range filter (same dynamic as /habits) -->
+        <select
+          data-testid="states-global-chart-filter"
+          [value]="globalChartFilter()"
+          (change)="onGlobalChartFilterChange($any($event.target).value)"
+          class="h-8 cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
         >
-          <app-line-icon name="chevron-left" [size]="14" />
-        </button>
-        <input
-          type="date"
-          [value]="selectedDate()"
-          [max]="todayDate"
-          (change)="onDateChange($any($event.target).value)"
-          class="h-8 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-        />
-        <button
-          type="button"
-          [disabled]="selectedDate() >= todayDate"
-          (click)="shiftDate(1)"
-          class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <app-line-icon name="chevron-right" [size]="14" />
-        </button>
-        @if (selectedDate() !== todayDate) {
+          <option value="WEEK">{{ i18n.t().states.rangeWeek }}</option>
+          <option value="MONTH">{{ i18n.t().states.rangeMonth }}</option>
+          <option value="YEAR">{{ i18n.t().states.rangeYear }}</option>
+          <option value="CUSTOM">{{ i18n.t().states.rangeCustom }}</option>
+        </select>
+
+        <!-- Calendar / retroactive date navigator -->
+        <div class="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
-            (click)="onDateChange(todayDate)"
-            class="h-8 cursor-pointer rounded-lg border-[1.5px] border-[var(--accent-color)]/60 bg-[var(--bg-primary)] px-2.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
+            (click)="shiftDate(-1)"
+            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)]"
           >
-            {{ i18n.t().habits.todayLabel }}
+            <app-line-icon name="chevron-left" [size]="14" />
           </button>
-        }
+          <input
+            type="date"
+            [value]="selectedDate()"
+            [max]="todayDate"
+            (change)="onDateChange($any($event.target).value)"
+            class="h-8 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+          />
+          <button
+            type="button"
+            [disabled]="selectedDate() >= todayDate"
+            (click)="shiftDate(1)"
+            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <app-line-icon name="chevron-right" [size]="14" />
+          </button>
+          @if (selectedDate() !== todayDate) {
+            <button
+              type="button"
+              (click)="onDateChange(todayDate)"
+              class="h-8 cursor-pointer rounded-lg border-[1.5px] border-[var(--accent-color)]/60 bg-[var(--bg-primary)] px-2.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
+            >
+              {{ i18n.t().habits.todayLabel }}
+            </button>
+          }
+        </div>
       </div>
     </header>
 
-    <!-- Split Master-Detail -->
+    <!-- Main body: NO collective summary card, 1 wider/taller card per row -->
     <div class="flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-6 pb-24">
-      <div class="mx-auto grid max-w-7xl grid-cols-1 gap-6 lg:grid-cols-12">
-        <!-- Columna izquierda: sliders -->
-        <div class="space-y-4 lg:col-span-5">
-          @if (errorMessage()) {
-            <div class="rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] px-3 py-2 text-xs text-[var(--text-primary)]">
-              {{ errorMessage() }}
-            </div>
-          }
+      <div class="mx-auto max-w-6xl space-y-5">
+        @if (errorMessage()) {
+          <div class="rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] px-4 py-2 text-xs text-[var(--text-primary)]">
+            {{ errorMessage() }}
+          </div>
+        }
 
-          @if (items().length === 0) {
-            <div class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-8 text-center text-xs text-[var(--text-muted)]">
+        @if (showArchived()) {
+          @if (archivedStates().length === 0) {
+            <div class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-10 text-center text-xs text-[var(--text-muted)]">
               {{ i18n.t().states.empty }}
             </div>
           } @else {
-            @for (item of items(); track item.state.id) {
-              <div
-                (click)="selectedStateId.set(item.state.id)"
-                class="cursor-pointer rounded-2xl transition-all duration-[180ms]"
-                [class.ring-2]="selectedStateId() === item.state.id"
-                [class.ring-[var(--accent-color)]]="selectedStateId() === item.state.id"
-              >
-                <app-state-row
-                  [item]="item"
-                  (changeValue)="onLogValue(item.state.id, $event)"
-                  (edit)="openEditModal(item.state)"
-                  (remove)="pendingDeleteState.set(item.state)"
-                />
-              </div>
-            }
-          }
-
-          @if (showArchived() && archivedStates().length > 0) {
-            <div class="space-y-2 rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
-              <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                {{ i18n.t().states.archivedLabel }}
-              </p>
+            <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
               @for (archived of archivedStates(); track archived.id) {
-                <div class="flex items-center justify-between gap-2 rounded-lg bg-[var(--bg-primary)] px-3 py-2 text-xs">
-                  <span class="truncate text-[var(--text-muted)]">{{ archived.name }}</span>
+                <div class="flex items-center justify-between gap-3 rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-semibold text-[var(--text-muted)]">{{ archived.name }}</p>
+                    <p class="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                      {{ archived.minScale }}–{{ archived.maxScale }}
+                      @if (archived.unit) {
+                        <span> {{ archived.unit }}</span>
+                      }
+                    </p>
+                  </div>
                   <button
                     type="button"
                     (click)="onRestoreState(archived.id)"
-                    class="cursor-pointer font-mono text-[10px] font-bold text-[var(--accent-color)] hover:underline"
+                    class="cursor-pointer rounded-lg border-[1.5px] border-[var(--accent-color)]/60 bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-[11px] font-bold text-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
                   >
                     {{ i18n.t().states.restoreAction }}
                   </button>
@@ -154,106 +156,29 @@ function addDays(dateKey: string, delta: number): string {
               }
             </div>
           }
-        </div>
-
-        <!-- Columna derecha: inspector de evolucion en vivo -->
-        <div class="lg:col-span-7">
-          @if (selectedItem(); as current) {
-            <section class="bento-card sticky top-0 space-y-5 p-6">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 class="text-lg font-bold text-[var(--text-primary)]">{{ current.state.name }}</h2>
-                  <p class="mt-0.5 font-mono text-xs text-[var(--text-muted)]">
-                    {{ current.state.minScale }} – {{ current.state.maxScale }}
-                    @if (current.state.unit) {
-                      <span> {{ current.state.unit }}</span>
-                    }
-                  </p>
-                </div>
-
-                <div class="w-56 shrink-0">
-                  <app-segmented-tabs
-                    [tabs]="rangeTabs"
-                    [activeId]="chartRange()"
-                    size="sm"
-                    (selectTab)="onRangeChange($event)"
-                  />
-                </div>
-              </div>
-
-              <!-- 4 KPI tiles -->
-              <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3">
-                  <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">{{ i18n.t().states.todayValue }}</p>
-                  <p class="mt-1 font-mono text-xl font-bold text-[var(--accent-color)]">
-                    {{ current.entry?.value !== null && current.entry?.value !== undefined ? current.entry?.value : '—' }}
-                  </p>
-                </div>
-                <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3">
-                  <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">{{ i18n.t().analytics.avgLabel }}</p>
-                  <p class="mt-1 font-mono text-xl font-bold text-[var(--text-primary)]">
-                    {{ filteredStats().average ?? '—' }}
-                  </p>
-                </div>
-                <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3">
-                  <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">MIN – MAX</p>
-                  <p class="mt-1 font-mono text-base font-bold text-[var(--text-primary)]">
-                    {{ filteredStats().min ?? '—' }}–{{ filteredStats().max ?? '—' }}
-                  </p>
-                </div>
-                <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3">
-                  <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">{{ i18n.t().analytics.recordedDays }}</p>
-                  <p class="mt-1 font-mono text-xl font-bold text-[var(--text-primary)]">
-                    {{ filteredStats().recordedDays }}d
-                  </p>
-                </div>
-              </div>
-
-              <!-- Grafico de evolucion -->
-              <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] p-4">
-                @if (filteredPoints().length === 0) {
-                  <p class="py-10 text-center text-xs text-[var(--text-muted)]">
-                    {{ i18n.t().analytics.noStatePoints }}
-                  </p>
-                } @else {
-                  <app-state-evolution-chart
-                    [points]="filteredPoints()"
-                    [minScale]="current.state.minScale"
-                    [maxScale]="current.state.maxScale"
-                    [unit]="current.state.unit ?? ''"
-                    [average]="filteredStats().average"
-                  />
-                }
-              </div>
-
-              <!-- Metas vinculadas -->
-              @if (selectedSeries()?.linkedGoals?.length) {
-                <div class="space-y-2 border-t-[1.5px] border-[var(--border-subtle)] pt-4">
-                  <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                    {{ i18n.t().states.linkedGoals }}
-                  </p>
-                  <div class="space-y-2">
-                    @for (goal of selectedSeries()!.linkedGoals; track goal.id) {
-                      <div class="flex items-center justify-between gap-3 rounded-xl bg-[var(--bg-primary)] px-3 py-2">
-                        <span class="truncate text-xs font-semibold text-[var(--text-primary)]">{{ goal.title }}</span>
-                        <div class="flex items-center gap-2">
-                          <div class="h-2 w-24 overflow-hidden rounded-full bg-[rgba(238,227,225,0.12)]">
-                            <div class="h-full rounded-full bg-[var(--accent-color)]" [style.width.%]="goal.overallProgress"></div>
-                          </div>
-                          <span class="w-9 text-right font-mono text-[10px] font-bold text-[var(--accent-color)]">{{ Math.round(goal.overallProgress) }}%</span>
-                        </div>
-                      </div>
-                    }
-                  </div>
-                </div>
-              }
-            </section>
+        } @else {
+          @if (items().length === 0) {
+            <div class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-12 text-center text-xs text-[var(--text-muted)]">
+              {{ i18n.t().states.empty }}
+            </div>
           } @else {
-            <div class="bento-card flex min-h-[280px] items-center justify-center p-8 text-center text-xs text-[var(--text-muted)]">
-              {{ i18n.t().states.selectStateHint }}
+            <div class="space-y-5">
+              @for (item of items(); track item.state.id) {
+                <app-state-card
+                  [item]="item"
+                  [series]="getStateSeries(item.state.id)"
+                  [chartRange]="effectiveRangeFor(item.state)"
+                  [selectedDate]="selectedDate()"
+                  [todayDate]="todayDate"
+                  (changeValue)="onLogValue(item.state.id, $event)"
+                  (selectDate)="onDateChange($event)"
+                  (edit)="openEditModal(item.state)"
+                  (remove)="pendingDeleteState.set(item.state)"
+                />
+              }
             </div>
           }
-        </div>
+        }
       </div>
     </div>
 
@@ -299,24 +224,16 @@ function addDays(dateKey: string, delta: number): string {
 export class StatesPageComponent implements OnInit {
   private readonly stateGateway = inject(STATE_GATEWAY);
   private readonly analyticsGateway = inject(ANALYTICS_GATEWAY);
+  private readonly userConfigStore = inject(UserConfigStoreService);
   readonly i18n = inject(I18nService);
-  readonly Math = Math;
 
   readonly todayDate = formatDateKey(new Date());
   readonly selectedDate = signal(this.todayDate);
-  readonly chartRange = signal<AnalyticsTimeRange>('30d');
-  readonly rangeTabs: SegmentedTabItem[] = [
-    { id: '7d', label: '7d' },
-    { id: '30d', label: '30d' },
-    { id: '90d', label: '90d' },
-    { id: 'all', label: 'All' },
-  ];
 
   readonly items = signal<StateDayItem[]>([]);
   readonly archivedStates = signal<StateDefinition[]>([]);
   readonly showArchived = signal(false);
   readonly seriesMap = signal<Map<string, StateAnalyticsSeries>>(new Map());
-  readonly selectedStateId = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
 
   readonly createOpen = signal(false);
@@ -326,41 +243,42 @@ export class StatesPageComponent implements OnInit {
   readonly editingState = signal<StateDefinition | null>(null);
   readonly pendingDeleteState = signal<StateDefinition | null>(null);
 
+  readonly globalChartFilter = computed<StateGlobalChartFilter>(
+    () => this.userConfigStore.config()?.statesChartFilter ?? 'MONTH',
+  );
+
   readonly loggedTodayCount = computed(
     () => this.items().filter((i) => i.entry !== null && i.entry.value !== null).length,
   );
 
-  readonly selectedItem = computed(() => {
-    const id = this.selectedStateId();
-    const list = this.items();
-    return (id ? list.find((i) => i.state.id === id) : list[0]) ?? list[0] ?? null;
-  });
-
-  readonly selectedSeries = computed(() => {
-    const curr = this.selectedItem();
-    if (!curr) return null;
-    return this.seriesMap().get(curr.state.id) ?? null;
-  });
-
-  readonly filteredPoints = computed(() => {
-    const series = this.selectedSeries();
-    if (!series) return [];
-    return filterStatePointsByRange(series.points, this.chartRange());
-  });
-
-  readonly filteredStats = computed(() => {
-    const curr = this.selectedItem();
-    return computeStateRangeStats(this.filteredPoints(), curr?.state.decimalPlaces ?? 0);
-  });
-
   async ngOnInit(): Promise<void> {
+    if (!this.userConfigStore.config()) {
+      try {
+        await this.userConfigStore.load();
+      } catch {
+        // Fallback to WEEK if config cannot be loaded
+      }
+    }
     await this.reloadAll();
   }
 
-  onRangeChange(id: string): void {
-    if (id === '7d' || id === '30d' || id === '90d' || id === 'all') {
-      this.chartRange.set(id);
+  async onGlobalChartFilterChange(value: string): Promise<void> {
+    if (value !== 'WEEK' && value !== 'MONTH' && value !== 'YEAR' && value !== 'CUSTOM') {
+      return;
     }
+    try {
+      await this.userConfigStore.update({ statesChartFilter: value });
+    } catch (err) {
+      this.errorMessage.set(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  effectiveRangeFor(state: StateDefinition): StateChartRange {
+    return resolveEffectiveStateChartRange(this.globalChartFilter(), state.chartRange);
+  }
+
+  getStateSeries(stateId: string): StateAnalyticsSeries | null {
+    return this.seriesMap().get(stateId) ?? null;
   }
 
   async onDateChange(nextDate: string): Promise<void> {
@@ -375,12 +293,11 @@ export class StatesPageComponent implements OnInit {
   }
 
   async shiftDate(delta: number): Promise<void> {
-    await this.onDateChange(addDays(this.selectedDate(), delta));
+    await this.onDateChange(addDaysUtc(this.selectedDate(), delta));
   }
 
   async onLogValue(stateId: string, value: number | null): Promise<void> {
     this.errorMessage.set(null);
-    this.selectedStateId.set(stateId);
     try {
       const result = await this.stateGateway.logDay({
         stateId,
@@ -431,6 +348,7 @@ export class StatesPageComponent implements OnInit {
           maxScale: payload.maxScale,
           decimalPlaces: payload.decimalPlaces,
           unit: payload.unit ?? null,
+          chartRange: payload.chartRange,
         });
       } else {
         await this.stateGateway.create({
@@ -478,9 +396,6 @@ export class StatesPageComponent implements OnInit {
   private async loadForDate(targetDate: string): Promise<void> {
     const result = await this.stateGateway.getDayLogs({ date: targetDate });
     this.items.set(result.items);
-    if (!this.selectedStateId() && result.items.length > 0) {
-      this.selectedStateId.set(result.items[0]!.state.id);
-    }
   }
 
   private async loadArchived(): Promise<void> {

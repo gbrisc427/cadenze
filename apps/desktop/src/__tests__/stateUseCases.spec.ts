@@ -8,6 +8,7 @@ import { deleteState } from '../application/use-cases/state/deleteState';
 import { getStateHistory } from '../application/use-cases/state/getStateHistory';
 import { listStates } from '../application/use-cases/state/listStates';
 import { logStateDay } from '../application/use-cases/state/logStateDay';
+import { updateState } from '../application/use-cases/state/updateState';
 import { AppStateFsAdapter } from '../infrastructure/fs-adapters/appStateFsAdapter';
 import { StateFsAdapter } from '../infrastructure/fs-adapters/stateFsAdapter';
 
@@ -104,5 +105,33 @@ describe('State use cases & monthly buckets (TF-I4-01..TF-I4-03)', () => {
       toArchive.id,
     ]);
     expect((await stateRepo.readMonthlyBucket(vaultRoot, '2026-12'))?.states[toDelete.id]).toBeUndefined();
+  });
+
+  it('defaults chartRange to MONTH on create and persists changes on update', async () => {
+    const { appStatePort, stateRepo } = await setupVault();
+    const created = await createState(
+      { name: 'Sueño', minScale: 0, maxScale: 12, unit: 'h' },
+      appStatePort,
+      stateRepo,
+      fixedNow,
+    );
+    expect(created.chartRange).toBe('MONTH');
+
+    const updatedWeek = await updateState(
+      { id: created.id, chartRange: 'WEEK' },
+      appStatePort,
+      stateRepo,
+    );
+    expect(updatedWeek.chartRange).toBe('WEEK');
+
+    const updatedYear = await updateState(
+      { id: created.id, chartRange: 'YEAR' },
+      appStatePort,
+      stateRepo,
+    );
+    expect(updatedYear.chartRange).toBe('YEAR');
+
+    const listed = await listStates({ includeArchived: false }, appStatePort, stateRepo);
+    expect(listed.find((s) => s.id === created.id)?.chartRange).toBe('YEAR');
   });
 });

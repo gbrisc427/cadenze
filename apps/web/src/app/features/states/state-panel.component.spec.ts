@@ -19,6 +19,7 @@ describe('StatePanelComponent (Nivel 3 — null vs 0)', () => {
         maxScale: 10,
         decimalPlaces: 0,
         unit: '/10',
+        chartRange: 'WEEK',
         archived: false,
         createdAt: '2026-12-01T08:00:00.000Z',
       },
@@ -61,6 +62,7 @@ describe('StatePanelComponent (Nivel 3 — null vs 0)', () => {
           id: '22222222-2222-4222-8222-222222222222',
           ...req,
           decimalPlaces: req.decimalPlaces ?? 0,
+          chartRange: 'WEEK',
           archived: false,
           createdAt: '2026-12-21T10:00:00.000Z',
         };

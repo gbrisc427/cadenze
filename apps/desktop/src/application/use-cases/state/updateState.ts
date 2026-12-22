@@ -34,6 +34,7 @@ export async function updateState(
     decimalPlaces: request.decimalPlaces ?? current.decimalPlaces,
     unit:
       request.unit === null ? undefined : request.unit !== undefined ? request.unit : current.unit,
+    chartRange: request.chartRange ?? current.chartRange,
     archived: request.archived ?? current.archived,
   });
 

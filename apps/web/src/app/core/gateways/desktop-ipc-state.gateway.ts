@@ -48,6 +48,7 @@ export class DesktopIpcStateGateway implements StateGateway {
       maxScale: payload.maxScale,
       decimalPlaces: payload.decimalPlaces ?? 0,
       unit: payload.unit,
+      chartRange: 'MONTH',
       archived: false,
       createdAt: new Date().toISOString(),
     };
@@ -70,6 +71,7 @@ export class DesktopIpcStateGateway implements StateGateway {
       maxScale: payload.maxScale ?? current.maxScale,
       decimalPlaces: payload.decimalPlaces ?? current.decimalPlaces,
       unit: payload.unit === null ? undefined : (payload.unit ?? current.unit),
+      chartRange: payload.chartRange ?? current.chartRange,
       archived: payload.archived ?? current.archived,
     };
     this.states = this.states.map((s) => (s.id === updated.id ? updated : s));

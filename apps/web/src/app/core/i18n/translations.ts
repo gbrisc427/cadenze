@@ -169,6 +169,15 @@ export interface TranslationDictionary {
     selectStateHint: string;
     todayValue: string;
     linkedGoals: string;
+    activeStatesWord: string;
+    activeWord: string;
+    chartRangeLabel: string;
+    rangeWeek: string;
+    rangeMonth: string;
+    rangeYear: string;
+    rangeCustom: string;
+    minLabel: string;
+    maxLabel: string;
   };
   goals: {
     title: string;
@@ -507,6 +516,15 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       selectStateHint: 'Selecciona un estado para inspeccionar su evolución.',
       todayValue: 'Valor',
       linkedGoals: 'Metas vinculadas',
+      activeStatesWord: 'estados',
+      activeWord: 'activos',
+      chartRangeLabel: 'Gráfico de la tarjeta',
+      rangeWeek: 'Semana',
+      rangeMonth: 'Mes',
+      rangeYear: 'Año',
+      rangeCustom: 'Personalizado',
+      minLabel: 'Mínimo',
+      maxLabel: 'Máximo',
     },
     goals: {
       title: 'Metas',
@@ -843,6 +861,15 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       selectStateHint: 'Select a state to inspect its evolution.',
       todayValue: 'Value',
       linkedGoals: 'Linked goals',
+      activeStatesWord: 'states',
+      activeWord: 'active',
+      chartRangeLabel: 'Card chart range',
+      rangeWeek: 'Week',
+      rangeMonth: 'Month',
+      rangeYear: 'Year',
+      rangeCustom: 'Custom',
+      minLabel: 'Min',
+      maxLabel: 'Max',
     },
     goals: {
       title: 'Goals',
