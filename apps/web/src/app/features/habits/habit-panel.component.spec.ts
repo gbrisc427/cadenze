@@ -18,6 +18,7 @@ describe('HabitPanelComponent (Nivel 3)', () => {
         modality: 'BOOLEAN',
         recurrence: 'DAILY',
         targetThreshold: 1,
+        heatmapRange: 'WEEK',
         archived: false,
         createdAt: '2026-12-01T08:00:00.000Z',
       },
@@ -28,6 +29,7 @@ describe('HabitPanelComponent (Nivel 3)', () => {
         recurrence: 'DAILY',
         targetThreshold: 20,
         unit: 'pág',
+        heatmapRange: 'WEEK',
         archived: false,
         createdAt: '2026-12-01T08:00:00.000Z',
       },
@@ -74,6 +76,7 @@ describe('HabitPanelComponent (Nivel 3)', () => {
         const created: HabitDefinition = {
           id: '33333333-3333-4333-8333-333333333333',
           ...req,
+          heatmapRange: 'WEEK',
           archived: false,
           createdAt: '2026-12-21T10:00:00.000Z',
         };

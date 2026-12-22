@@ -7,6 +7,7 @@ import { createHabit } from '../application/use-cases/habit/createHabit';
 import { deleteHabit } from '../application/use-cases/habit/deleteHabit';
 import { listHabits } from '../application/use-cases/habit/listHabits';
 import { logHabitDay } from '../application/use-cases/habit/logHabitDay';
+import { updateHabit } from '../application/use-cases/habit/updateHabit';
 import { AppStateFsAdapter } from '../infrastructure/fs-adapters/appStateFsAdapter';
 import { HabitFsAdapter } from '../infrastructure/fs-adapters/habitFsAdapter';
 
@@ -130,5 +131,34 @@ describe('Habit use cases & monthly buckets (TF-I3-01..TF-I3-04)', () => {
     const bucketAfterDelete = await habitRepo.readMonthlyBucket(vaultRoot, '2026-12');
     expect(bucketAfterDelete?.habits[toDelete.id]).toBeUndefined();
     expect(bucketAfterDelete?.habits[toArchive.id]).toBeDefined();
+  });
+
+  it('defaults heatmapRange to WEEK on create and persists changes on update', async () => {
+    const { appStatePort, habitRepo } = await setupVault();
+
+    const created = await createHabit(
+      { name: 'Meditar', modality: 'BOOLEAN', recurrence: 'DAILY', targetThreshold: 1 },
+      appStatePort,
+      habitRepo,
+      fixedNow,
+    );
+    expect(created.heatmapRange).toBe('WEEK');
+
+    const updatedMonth = await updateHabit(
+      { id: created.id, heatmapRange: 'MONTH' },
+      appStatePort,
+      habitRepo,
+    );
+    expect(updatedMonth.heatmapRange).toBe('MONTH');
+
+    const updatedYear = await updateHabit(
+      { id: created.id, heatmapRange: 'YEAR' },
+      appStatePort,
+      habitRepo,
+    );
+    expect(updatedYear.heatmapRange).toBe('YEAR');
+
+    const listed = await listHabits({ includeArchived: false }, appStatePort, habitRepo);
+    expect(listed.find((h) => h.id === created.id)?.heatmapRange).toBe('YEAR');
   });
 });

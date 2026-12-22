@@ -3,6 +3,8 @@ import { DateKeySchema, MonthKeySchema } from './journal.schema';
 
 export const HabitModalitySchema = z.enum(['BOOLEAN', 'DISCRETE']);
 export const HabitRecurrenceSchema = z.enum(['DAILY', 'WEEKLY', 'MONTHLY']);
+export const HabitHeatmapRangeSchema = z.enum(['WEEK', 'MONTH', 'YEAR']);
+export const HabitGlobalHeatmapFilterSchema = z.enum(['WEEK', 'MONTH', 'YEAR', 'CUSTOM']);
 
 export const HabitDefinitionSchema = z.object({
   id: z.string().uuid(),
@@ -11,6 +13,7 @@ export const HabitDefinitionSchema = z.object({
   recurrence: HabitRecurrenceSchema,
   targetThreshold: z.number().positive().default(1),
   unit: z.string().max(24).optional(),
+  heatmapRange: HabitHeatmapRangeSchema.default('WEEK'),
   archived: z.boolean().default(false),
   createdAt: z.string().datetime(),
 });
@@ -58,6 +61,7 @@ export const HabitUpdateRequestSchema = z.object({
   recurrence: HabitRecurrenceSchema.optional(),
   targetThreshold: z.number().positive().optional(),
   unit: z.string().trim().max(24).nullable().optional(),
+  heatmapRange: HabitHeatmapRangeSchema.optional(),
   archived: z.boolean().optional(),
 });
 
@@ -95,6 +99,8 @@ export const HabitMonthlyStatsRequestSchema = z.object({
 
 export type HabitModality = z.infer<typeof HabitModalitySchema>;
 export type HabitRecurrence = z.infer<typeof HabitRecurrenceSchema>;
+export type HabitHeatmapRange = z.infer<typeof HabitHeatmapRangeSchema>;
+export type HabitGlobalHeatmapFilter = z.infer<typeof HabitGlobalHeatmapFilterSchema>;
 export type HabitDefinition = z.infer<typeof HabitDefinitionSchema>;
 export type HabitDayEntry = z.infer<typeof HabitDayEntrySchema>;
 export type HabitMonthlyStats = z.infer<typeof HabitMonthlyStatsSchema>;

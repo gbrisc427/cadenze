@@ -11,6 +11,7 @@ function makeHabitDayItem(completed: boolean, currentStreak: number): HabitDayIt
       modality: 'BOOLEAN',
       recurrence: 'DAILY',
       targetThreshold: 1,
+      heatmapRange: 'WEEK',
       archived: false,
       createdAt: '2026-12-01T00:00:00.000Z',
     },

@@ -31,6 +31,7 @@ export async function updateHabit(
       nextModality === 'BOOLEAN' ? 1 : (request.targetThreshold ?? current.targetThreshold),
     unit:
       request.unit === null ? undefined : request.unit !== undefined ? request.unit : current.unit,
+    heatmapRange: request.heatmapRange ?? current.heatmapRange,
     archived: request.archived ?? current.archived,
   });
 

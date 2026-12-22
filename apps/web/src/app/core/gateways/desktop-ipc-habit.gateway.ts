@@ -48,6 +48,7 @@ export class DesktopIpcHabitGateway implements HabitGateway {
       recurrence: payload.recurrence,
       targetThreshold: payload.modality === 'BOOLEAN' ? 1 : payload.targetThreshold,
       unit: payload.unit,
+      heatmapRange: 'WEEK',
       archived: false,
       createdAt: new Date().toISOString(),
     };
@@ -70,6 +71,7 @@ export class DesktopIpcHabitGateway implements HabitGateway {
       recurrence: payload.recurrence ?? current.recurrence,
       targetThreshold: payload.targetThreshold ?? current.targetThreshold,
       unit: payload.unit === null ? undefined : (payload.unit ?? current.unit),
+      heatmapRange: payload.heatmapRange ?? current.heatmapRange,
       archived: payload.archived ?? current.archived,
     };
     this.habits = this.habits.map((h) => (h.id === updated.id ? updated : h));

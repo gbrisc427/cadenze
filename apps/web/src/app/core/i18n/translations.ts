@@ -123,6 +123,19 @@ export interface TranslationDictionary {
     consistency: string;
     todayLabel: string;
     weeklyMatrix: string;
+    filterBoolean: string;
+    filterDiscrete: string;
+    activeHabitsWord: string;
+    activeWord: string;
+    collectiveStreakLabel: string;
+    collectiveFulfilled: string;
+    filteringByDate: string;
+    backToToday: string;
+    heatmapRangeLabel: string;
+    rangeWeek: string;
+    rangeMonth: string;
+    rangeYear: string;
+    rangeCustom: string;
   };
   states: {
     title: string;
@@ -448,6 +461,19 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       consistency: 'Consistencia',
       todayLabel: 'Hoy',
       weeklyMatrix: 'Últimos 7 días',
+      filterBoolean: 'Sí / No',
+      filterDiscrete: 'Contadores',
+      activeHabitsWord: 'hábitos',
+      activeWord: 'activos',
+      collectiveStreakLabel: 'racha 100%',
+      collectiveFulfilled: 'cumplidos',
+      filteringByDate: 'Filtrando día',
+      backToToday: 'Volver a hoy',
+      heatmapRangeLabel: 'Gráfico de la tarjeta',
+      rangeWeek: 'Semana',
+      rangeMonth: 'Mes',
+      rangeYear: 'Año',
+      rangeCustom: 'Personalizado',
     },
     states: {
       title: 'Estados',
@@ -771,6 +797,19 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       consistency: 'Consistency',
       todayLabel: 'Today',
       weeklyMatrix: 'Last 7 days',
+      filterBoolean: 'Yes / No',
+      filterDiscrete: 'Counters',
+      activeHabitsWord: 'habits',
+      activeWord: 'active',
+      collectiveStreakLabel: '100% streak',
+      collectiveFulfilled: 'completed',
+      filteringByDate: 'Filtering day',
+      backToToday: 'Back to today',
+      heatmapRangeLabel: 'Card heatmap range',
+      rangeWeek: 'Week',
+      rangeMonth: 'Month',
+      rangeYear: 'Year',
+      rangeCustom: 'Custom',
     },
     states: {
       title: 'States',

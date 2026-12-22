@@ -1,0 +1,402 @@
+import type {
+  HabitAnalyticsSummary,
+  HabitDefinition,
+  HabitGlobalHeatmapFilter,
+  HabitHeatmapRange,
+  HeatmapCell,
+} from '@cadenze/shared';
+
+const MONTHS_ES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const WEEKDAYS_ES = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const WEEKDAYS_EN = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+export type CollectiveHeatmapLevel = 0 | 1 | 2 | 3 | 4;
+
+export interface CollectiveHeatmapCell {
+  date: string;
+  col: number;
+  row: number;
+  visible: boolean;
+  completedCount: number;
+  totalActive: number;
+  percent: number;
+  level: CollectiveHeatmapLevel;
+}
+
+export interface CollectiveMonthLabel {
+  label: string;
+  col: number;
+}
+
+export interface CollectiveHeatmapData {
+  startDate: string;
+  endDate: string;
+  cells: CollectiveHeatmapCell[];
+  monthLabels: CollectiveMonthLabel[];
+}
+
+export interface MiniHeatmapCell {
+  date: string;
+  completed: boolean;
+  value: number;
+  level: number;
+  isFuture: boolean;
+  isSelected: boolean;
+  shortDay?: string;
+  col?: number;
+  row?: number;
+}
+
+export interface HabitMiniHeatmapData {
+  range: HabitHeatmapRange;
+  offsetBlanks: number;
+  cells: MiniHeatmapCell[];
+  totalCols: number;
+}
+
+function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+export function addDaysUtc(dateKey: string, delta: number): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1));
+  dt.setUTCDate(dt.getUTCDate() + delta);
+  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
+}
+
+export function getDaysInMonthUtc(year: number, monthIndex1Based: number): number {
+  return new Date(Date.UTC(year, monthIndex1Based, 0)).getUTCDate();
+}
+
+/**
+ * Returns the Monday (ISO week start) of the week containing `dateKey`.
+ */
+export function getMondayOfWeekUtc(dateKey: string): string {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1));
+  const offsetFromMonday = (dt.getUTCDay() + 6) % 7;
+  return addDaysUtc(dateKey, -offsetFromMonday);
+}
+
+/**
+ * Resolves the effective mini-heatmap range for a habit card given the global filter.
+ */
+export function resolveEffectiveHeatmapRange(
+  globalFilter: HabitGlobalHeatmapFilter,
+  habitRange: HabitHeatmapRange | undefined,
+): HabitHeatmapRange {
+  if (globalFilter === 'CUSTOM') {
+    return habitRange ?? 'WEEK';
+  }
+  return globalFilter;
+}
+
+export function computeCollectiveLevel(percent: number): CollectiveHeatmapLevel {
+  if (percent <= 0) return 0;
+  if (percent <= 25) return 1;
+  if (percent <= 50) return 2;
+  if (percent <= 75) return 3;
+  return 4;
+}
+
+export function collectiveLevelColor(level: CollectiveHeatmapLevel): string {
+  switch (level) {
+    case 0:
+      return 'rgba(238, 227, 225, 0.06)';
+    case 1:
+      return 'color-mix(in srgb, var(--accent-color) 28%, var(--bg-primary))';
+    case 2:
+      return 'color-mix(in srgb, var(--accent-color) 52%, var(--bg-primary))';
+    case 3:
+      return 'color-mix(in srgb, var(--accent-color) 76%, var(--bg-primary))';
+    case 4:
+      return 'var(--accent-color)';
+  }
+}
+
+export function individualLevelColor(level: number): string {
+  switch (level) {
+    case 0:
+      return 'rgba(238, 227, 225, 0.06)';
+    case 1:
+      return 'var(--surface-aux)';
+    case 2:
+      return 'color-mix(in srgb, var(--accent-color) 55%, var(--surface-aux))';
+    case 3:
+      return 'color-mix(in srgb, var(--accent-color) 82%, var(--surface-aux))';
+    default:
+      return 'var(--accent-color)';
+  }
+}
+
+function buildCompletedByDateMap(
+  activeHabits: ReadonlyArray<HabitDefinition>,
+  analyticsMap: ReadonlyMap<string, HabitAnalyticsSummary>,
+): Map<string, Set<string>> {
+  const completedByDate = new Map<string, Set<string>>();
+
+  const markCompleted = (date: string, habitId: string): void => {
+    let set = completedByDate.get(date);
+    if (!set) {
+      set = new Set<string>();
+      completedByDate.set(date, set);
+    }
+    set.add(habitId);
+  };
+
+  for (const habit of activeHabits) {
+    const summary = analyticsMap.get(habit.id);
+    if (!summary) continue;
+
+    for (const cell of summary.allEntries ?? []) {
+      if (cell.completed) {
+        markCompleted(cell.date, habit.id);
+      }
+    }
+    for (const cell of summary.monthlyHeatmap ?? []) {
+      if (cell.completed) {
+        markCompleted(cell.date, habit.id);
+      }
+    }
+    for (const cell of summary.annualHeatmap ?? []) {
+      if (cell.completed) {
+        markCompleted(cell.date, habit.id);
+      }
+    }
+  }
+
+  return completedByDate;
+}
+
+/**
+ * Builds the fixed 1-year (365-slot, 53x7) collective heatmap across all active habits.
+ * First square is the earliest active habit creation date (clamped to the last 365 days),
+ * and any day after `todayDate` is marked invisible (`visible: false`).
+ */
+export function buildCollectiveHeatmap(
+  habits: ReadonlyArray<HabitDefinition>,
+  analyticsMap: ReadonlyMap<string, HabitAnalyticsSummary>,
+  todayDate: string,
+  language: 'es' | 'en',
+): CollectiveHeatmapData {
+  const activeHabits = habits.filter((h) => !h.archived);
+  const totalActive = activeHabits.length;
+
+  let earliestCreated = todayDate;
+  if (totalActive > 0) {
+    earliestCreated = activeHabits
+      .map((h) => h.createdAt.slice(0, 10))
+      .reduce((min, curr) => (curr < min ? curr : min), todayDate);
+    if (earliestCreated > todayDate) {
+      earliestCreated = todayDate;
+    }
+  }
+
+  const minWindowStart = addDaysUtc(todayDate, -364);
+  const gridStart = earliestCreated < minWindowStart ? minWindowStart : earliestCreated;
+  const gridEnd = addDaysUtc(gridStart, 364);
+
+  const completedByDate = buildCompletedByDateMap(activeHabits, analyticsMap);
+  const monthNames = language === 'en' ? MONTHS_EN : MONTHS_ES;
+  const monthLabels: CollectiveMonthLabel[] = [];
+  let lastMonth = '';
+  let lastLabelCol = -99;
+
+  const cells: CollectiveHeatmapCell[] = [];
+  for (let offset = 0; offset < 365; offset += 1) {
+    const date = addDaysUtc(gridStart, offset);
+    const col = Math.floor(offset / 7);
+    const row = offset % 7;
+    const visible = date <= todayDate;
+
+    if (!visible) {
+      cells.push({
+        date,
+        col,
+        row,
+        visible: false,
+        completedCount: 0,
+        totalActive,
+        percent: 0,
+        level: 0,
+      });
+      continue;
+    }
+
+    const completedCount = completedByDate.get(date)?.size ?? 0;
+    const percent = totalActive > 0 ? Math.round((completedCount / totalActive) * 100) : 0;
+    const level = computeCollectiveLevel(percent);
+
+    const monthKey = date.slice(0, 7);
+    if (monthKey !== lastMonth) {
+      lastMonth = monthKey;
+      if (col - lastLabelCol >= 3) {
+        const monthIdx = Math.max(0, Math.min(11, Number(date.slice(5, 7)) - 1));
+        monthLabels.push({ label: monthNames[monthIdx]!, col });
+        lastLabelCol = col;
+      }
+    }
+
+    cells.push({
+      date,
+      col,
+      row,
+      visible: true,
+      completedCount,
+      totalActive,
+      percent,
+      level,
+    });
+  }
+
+  return {
+    startDate: gridStart,
+    endDate: gridEnd,
+    cells,
+    monthLabels,
+  };
+}
+
+/**
+ * Computes consecutive days where 100% of active habits were completed.
+ * Keeps the streak alive if today isn't at 100% yet but yesterday was.
+ */
+export function computeCollectiveStreak(
+  habits: ReadonlyArray<HabitDefinition>,
+  analyticsMap: ReadonlyMap<string, HabitAnalyticsSummary>,
+  todayDate: string,
+): number {
+  const activeHabits = habits.filter((h) => !h.archived);
+  const totalActive = activeHabits.length;
+  if (totalActive === 0) return 0;
+
+  const completedByDate = buildCompletedByDateMap(activeHabits, analyticsMap);
+  const isFullDay = (date: string): boolean => (completedByDate.get(date)?.size ?? 0) === totalActive;
+
+  let cursor = todayDate;
+  if (!isFullDay(cursor)) {
+    const yesterday = addDaysUtc(todayDate, -1);
+    if (!isFullDay(yesterday)) {
+      return 0;
+    }
+    cursor = yesterday;
+  }
+
+  let streak = 0;
+  while (isFullDay(cursor)) {
+    streak += 1;
+    cursor = addDaysUtc(cursor, -1);
+  }
+  return streak;
+}
+
+function buildEntryLookup(summary: HabitAnalyticsSummary | null): Map<string, HeatmapCell> {
+  const map = new Map<string, HeatmapCell>();
+  if (!summary) return map;
+
+  for (const cell of summary.annualHeatmap ?? []) {
+    map.set(cell.date, cell);
+  }
+  for (const cell of summary.monthlyHeatmap ?? []) {
+    map.set(cell.date, cell);
+  }
+  for (const cell of summary.allEntries ?? []) {
+    map.set(cell.date, cell);
+  }
+  return map;
+}
+
+/**
+ * Builds mini-heatmap cell data for an individual habit card in WEEK, MONTH, or YEAR mode.
+ */
+export function buildHabitMiniHeatmap(
+  summary: HabitAnalyticsSummary | null,
+  range: HabitHeatmapRange,
+  referenceDate: string,
+  todayDate: string,
+  language: 'es' | 'en',
+): HabitMiniHeatmapData {
+  const lookup = buildEntryLookup(summary);
+
+  if (range === 'WEEK') {
+    const monday = getMondayOfWeekUtc(referenceDate);
+    const weekdayLabels = language === 'en' ? WEEKDAYS_EN : WEEKDAYS_ES;
+    const cells: MiniHeatmapCell[] = Array.from({ length: 7 }, (_, i) => {
+      const date = addDaysUtc(monday, i);
+      const entry = lookup.get(date);
+      return {
+        date,
+        completed: entry?.completed ?? false,
+        value: entry?.value ?? 0,
+        level: entry?.level ?? 0,
+        isFuture: date > todayDate,
+        isSelected: date === referenceDate,
+        shortDay: weekdayLabels[i],
+      };
+    });
+    return { range, offsetBlanks: 0, cells, totalCols: 7 };
+  }
+
+  if (range === 'MONTH') {
+    const year = Number(referenceDate.slice(0, 4)) || 2026;
+    const month = Number(referenceDate.slice(5, 7)) || 1;
+    const monthPrefix = `${year}-${pad2(month)}`;
+    const daysInMonth = getDaysInMonthUtc(year, month);
+    const firstUtcDay = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+    const offsetBlanks = (firstUtcDay + 6) % 7;
+
+    const cells: MiniHeatmapCell[] = Array.from({ length: daysInMonth }, (_, i) => {
+      const date = `${monthPrefix}-${pad2(i + 1)}`;
+      const entry = lookup.get(date);
+      return {
+        date,
+        completed: entry?.completed ?? false,
+        value: entry?.value ?? 0,
+        level: entry?.level ?? 0,
+        isFuture: date > todayDate,
+        isSelected: date === referenceDate,
+      };
+    });
+
+    return { range, offsetBlanks, cells, totalCols: 7 };
+  }
+
+  // YEAR mode: Jan 1 .. Dec 31 of referenceDate's year
+  const year = Number(referenceDate.slice(0, 4)) || 2026;
+  const startDate = `${year}-01-01`;
+  const endDate = `${year}-12-31`;
+  const firstUtcDay = new Date(Date.UTC(year, 0, 1)).getUTCDay();
+  const offset = (firstUtcDay + 6) % 7;
+
+  const cells: MiniHeatmapCell[] = [];
+  let cursor = startDate;
+  let idx = 0;
+  let maxCol = 0;
+
+  while (cursor <= endDate) {
+    const slot = idx + offset;
+    const col = Math.floor(slot / 7);
+    const row = slot % 7;
+    if (col > maxCol) maxCol = col;
+    const entry = lookup.get(cursor);
+
+    cells.push({
+      date: cursor,
+      completed: entry?.completed ?? false,
+      value: entry?.value ?? 0,
+      level: entry?.level ?? 0,
+      isFuture: cursor > todayDate,
+      isSelected: cursor === referenceDate,
+      col,
+      row,
+    });
+
+    cursor = addDaysUtc(cursor, 1);
+    idx += 1;
+  }
+
+  return { range, offsetBlanks: 0, cells, totalCols: maxCol + 1 };
+}

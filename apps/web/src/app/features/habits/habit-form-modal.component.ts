@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import type {
   HabitDefinition,
+  HabitHeatmapRange,
   HabitModality,
   HabitRecurrence,
 } from '@cadenze/shared';
@@ -13,6 +14,7 @@ export interface HabitFormPayload {
   recurrence: HabitRecurrence;
   targetThreshold: number;
   unit?: string;
+  heatmapRange?: HabitHeatmapRange;
 }
 
 @Component({
@@ -192,6 +194,22 @@ export interface HabitFormPayload {
             </div>
           }
 
+          @if (habit()) {
+            <label class="block space-y-1">
+              <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.heatmapRangeLabel }}</span>
+              <select
+                data-testid="habit-heatmap-range-select"
+                [value]="heatmapRange()"
+                (change)="setHeatmapRange(readValue($event))"
+                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+              >
+                <option value="WEEK">{{ i18n.t().habits.rangeWeek }}</option>
+                <option value="MONTH">{{ i18n.t().habits.rangeMonth }}</option>
+                <option value="YEAR">{{ i18n.t().habits.rangeYear }}</option>
+              </select>
+            </label>
+          }
+
           @if (error() || externalError()) {
             <p class="rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-1.5 text-[11px] text-[var(--text-primary)]">
               {{ error() || externalError() }}
@@ -235,6 +253,7 @@ export class HabitFormModalComponent implements OnInit {
   readonly recurrence = signal<HabitRecurrence>('DAILY');
   readonly targetThreshold = signal('1');
   readonly unit = signal('');
+  readonly heatmapRange = signal<HabitHeatmapRange>('WEEK');
 
   ngOnInit(): void {
     const existing = this.habit();
@@ -244,6 +263,7 @@ export class HabitFormModalComponent implements OnInit {
       this.recurrence.set(existing.recurrence);
       this.targetThreshold.set(String(existing.targetThreshold));
       this.unit.set(existing.unit ?? '');
+      this.heatmapRange.set(existing.heatmapRange ?? 'WEEK');
     }
   }
 
@@ -261,6 +281,14 @@ export class HabitFormModalComponent implements OnInit {
       return;
     }
     this.recurrence.set('DAILY');
+  }
+
+  setHeatmapRange(value: string): void {
+    if (value === 'MONTH' || value === 'YEAR') {
+      this.heatmapRange.set(value);
+      return;
+    }
+    this.heatmapRange.set('WEEK');
   }
 
   onSubmit(): void {
@@ -283,6 +311,7 @@ export class HabitFormModalComponent implements OnInit {
       targetThreshold:
         this.modality() === 'BOOLEAN' ? 1 : Math.max(1, Number(this.targetThreshold()) || 1),
       unit: this.modality() === 'DISCRETE' && this.unit().trim() ? this.unit().trim() : undefined,
+      heatmapRange: this.habit() ? this.heatmapRange() : undefined,
     });
   }
 }
