@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { BRAND_COLORS, DEFAULT_SECTION_SEPARATOR } from '../brand';
+import {
+  AnalyticsDashboardConfigSchema,
+  DEFAULT_ANALYTICS_DASHBOARD_CONFIG,
+} from './analytics.schema';
 
 export const LanguageSchema = z.enum(['es', 'en']);
 export type Language = z.infer<typeof LanguageSchema>;
@@ -13,6 +17,7 @@ export const UserConfigSchema = z.object({
   accentColor: AccentColorSchema.default(BRAND_COLORS.accentDefault),
   sectionSeparator: z.string().min(1).max(120).default(DEFAULT_SECTION_SEPARATOR),
   onboardingCompleted: z.boolean().default(false),
+  analyticsDashboard: AnalyticsDashboardConfigSchema.default(DEFAULT_ANALYTICS_DASHBOARD_CONFIG),
   updatedAt: z.string().datetime(),
 });
 
@@ -21,6 +26,7 @@ export const UserConfigUpdateSchema = z.object({
   language: LanguageSchema.optional(),
   accentColor: AccentColorSchema.optional(),
   sectionSeparator: z.string().min(1).max(120).optional(),
+  analyticsDashboard: AnalyticsDashboardConfigSchema.optional(),
 });
 
 export type UserConfig = z.infer<typeof UserConfigSchema>;

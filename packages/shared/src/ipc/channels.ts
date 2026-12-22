@@ -33,6 +33,13 @@ export const IPC_CHANNELS = {
   STATE_GET_DAY_LOGS: 'state:getDayLogs',
   STATE_GET_HISTORY: 'state:getHistory',
   GOAL_LIST: 'goal:list',
+  GOAL_CREATE: 'goal:create',
+  GOAL_UPDATE: 'goal:update',
+  GOAL_TRANSITION_STATUS: 'goal:transitionStatus',
+  GOAL_TOGGLE_MILESTONE: 'goal:toggleMilestone',
+  GOAL_DELETE: 'goal:delete',
+  ANALYTICS_GET_OVERVIEW: 'analytics:getOverview',
+  ANALYTICS_GET_GRAPH: 'analytics:getGraph',
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];

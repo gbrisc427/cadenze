@@ -8,3 +8,4 @@ export * from './schemas/journal.schema';
 export * from './schemas/habit.schema';
 export * from './schemas/state.schema';
 export * from './schemas/goal.schema';
+export * from './schemas/analytics.schema';

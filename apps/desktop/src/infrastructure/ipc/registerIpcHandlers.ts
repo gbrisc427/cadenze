@@ -1,6 +1,13 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import {
+  AnalyticsOverviewRequestSchema,
   DateKeySchema,
+  GoalCreateRequestSchema,
+  GoalIdRequestSchema,
+  GoalListRequestSchema,
+  GoalToggleMilestoneRequestSchema,
+  GoalTransitionStatusRequestSchema,
+  GoalUpdateRequestSchema,
   HabitCreateRequestSchema,
   HabitDayLogsRequestSchema,
   HabitIdRequestSchema,
@@ -26,7 +33,15 @@ import {
   VaultCreateRequestSchema,
   VaultPathRequestSchema,
 } from '@cadenze/shared';
+import { getAnalyticsOverview } from '../../application/use-cases/analytics/getAnalyticsOverview';
+import { getRelationshipGraph } from '../../application/use-cases/analytics/getRelationshipGraph';
 import { getAppHealth } from '../../application/use-cases/getAppHealth';
+import { createGoal } from '../../application/use-cases/goal/createGoal';
+import { deleteGoal } from '../../application/use-cases/goal/deleteGoal';
+import { listGoals } from '../../application/use-cases/goal/listGoals';
+import { toggleGoalMilestone } from '../../application/use-cases/goal/toggleGoalMilestone';
+import { transitionGoalStatus } from '../../application/use-cases/goal/transitionGoalStatus';
+import { updateGoal } from '../../application/use-cases/goal/updateGoal';
 import { archiveHabit } from '../../application/use-cases/habit/archiveHabit';
 import { createHabit } from '../../application/use-cases/habit/createHabit';
 import { deleteHabit } from '../../application/use-cases/habit/deleteHabit';
@@ -61,6 +76,7 @@ import { relocateVault } from '../../application/use-cases/vault/relocateVault';
 import { AppStateFsAdapter } from '../fs-adapters/appStateFsAdapter';
 import { ConfigFsAdapter } from '../fs-adapters/configFsAdapter';
 import { FileExportFsAdapter } from '../fs-adapters/fileExportFsAdapter';
+import { GoalFsAdapter } from '../fs-adapters/goalFsAdapter';
 import { HabitFsAdapter } from '../fs-adapters/habitFsAdapter';
 import { JournalFsAdapter } from '../fs-adapters/journalFsAdapter';
 import { OnboardingSeedFsAdapter } from '../fs-adapters/onboardingSeedFsAdapter';
@@ -90,6 +106,7 @@ export function registerIpcHandlers(): void {
   const journalStorage = new JournalFsAdapter();
   const habitRepo = new HabitFsAdapter();
   const stateRepo = new StateFsAdapter();
+  const goalRepo = new GoalFsAdapter();
   const exportDialog = new FileExportFsAdapter();
 
   const channelsToReset = [
@@ -126,6 +143,14 @@ export function registerIpcHandlers(): void {
     IPC_CHANNELS.STATE_LOG_DAY,
     IPC_CHANNELS.STATE_GET_DAY_LOGS,
     IPC_CHANNELS.STATE_GET_HISTORY,
+    IPC_CHANNELS.GOAL_LIST,
+    IPC_CHANNELS.GOAL_CREATE,
+    IPC_CHANNELS.GOAL_UPDATE,
+    IPC_CHANNELS.GOAL_TRANSITION_STATUS,
+    IPC_CHANNELS.GOAL_TOGGLE_MILESTONE,
+    IPC_CHANNELS.GOAL_DELETE,
+    IPC_CHANNELS.ANALYTICS_GET_OVERVIEW,
+    IPC_CHANNELS.ANALYTICS_GET_GRAPH,
   ];
   for (const channel of channelsToReset) {
     ipcMain.removeHandler(channel);
@@ -308,5 +333,44 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.STATE_GET_HISTORY, async (_event, rawPayload) => {
     const payload = StateHistoryRequestSchema.parse(rawPayload);
     return getStateHistory(payload, appStatePort, stateRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.GOAL_LIST, async (_event, rawPayload) => {
+    const payload = GoalListRequestSchema.parse(rawPayload ?? {});
+    return listGoals(payload, appStatePort, goalRepo, habitRepo, stateRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.GOAL_CREATE, async (_event, rawPayload) => {
+    const payload = GoalCreateRequestSchema.parse(rawPayload);
+    return createGoal(payload, appStatePort, goalRepo, habitRepo, stateRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.GOAL_UPDATE, async (_event, rawPayload) => {
+    const payload = GoalUpdateRequestSchema.parse(rawPayload);
+    return updateGoal(payload, appStatePort, goalRepo, habitRepo, stateRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.GOAL_TRANSITION_STATUS, async (_event, rawPayload) => {
+    const payload = GoalTransitionStatusRequestSchema.parse(rawPayload);
+    return transitionGoalStatus(payload, appStatePort, goalRepo, habitRepo, stateRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.GOAL_TOGGLE_MILESTONE, async (_event, rawPayload) => {
+    const payload = GoalToggleMilestoneRequestSchema.parse(rawPayload);
+    return toggleGoalMilestone(payload, appStatePort, goalRepo, habitRepo, stateRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.GOAL_DELETE, async (_event, rawPayload) => {
+    const payload = GoalIdRequestSchema.parse(rawPayload);
+    return deleteGoal(payload, appStatePort, goalRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ANALYTICS_GET_OVERVIEW, async (_event, rawPayload) => {
+    const payload = AnalyticsOverviewRequestSchema.parse(rawPayload ?? {});
+    return getAnalyticsOverview(payload, appStatePort, habitRepo, stateRepo, goalRepo);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.ANALYTICS_GET_GRAPH, async () => {
+    return getRelationshipGraph(appStatePort, habitRepo, stateRepo, goalRepo, journalStorage);
   });
 }

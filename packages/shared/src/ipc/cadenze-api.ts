@@ -1,4 +1,18 @@
+import type {
+  AnalyticsOverviewRequest,
+  AnalyticsOverviewResult,
+  RelationshipGraphResult,
+} from '../schemas/analytics.schema';
 import type { AppPingResponse } from '../schemas/app.schema';
+import type {
+  GoalCreateRequest,
+  GoalIdRequest,
+  GoalListRequest,
+  GoalToggleMilestoneRequest,
+  GoalTransitionStatusRequest,
+  GoalUpdateRequest,
+  GoalWithProgress,
+} from '../schemas/goal.schema';
 import type {
   HabitCreateRequest,
   HabitDayLogsRequest,
@@ -90,5 +104,17 @@ export interface CadenzeApi {
     logDay: (payload: StateLogDayRequest) => Promise<StateDayLogsResult>;
     getDayLogs: (payload: StateDayLogsRequest) => Promise<StateDayLogsResult>;
     getHistory: (payload: StateHistoryRequest) => Promise<StateHistoryResult>;
+  };
+  goals: {
+    list: (payload?: GoalListRequest) => Promise<GoalWithProgress[]>;
+    create: (payload: GoalCreateRequest) => Promise<GoalWithProgress>;
+    update: (payload: GoalUpdateRequest) => Promise<GoalWithProgress>;
+    transitionStatus: (payload: GoalTransitionStatusRequest) => Promise<GoalWithProgress>;
+    toggleMilestone: (payload: GoalToggleMilestoneRequest) => Promise<GoalWithProgress>;
+    delete: (payload: GoalIdRequest) => Promise<void>;
+  };
+  analytics: {
+    getOverview: (payload?: AnalyticsOverviewRequest) => Promise<AnalyticsOverviewResult>;
+    getGraph: () => Promise<RelationshipGraphResult>;
   };
 }

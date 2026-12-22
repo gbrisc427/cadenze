@@ -1,22 +1,579 @@
-import { Component, inject } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  OnInit,
+  ViewChild,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import {
+  DEFAULT_ANALYTICS_DASHBOARD_CONFIG,
+  type AnalyticsDashboardConfig,
+  type AnalyticsGlobalFilter,
+  type AnalyticsOverviewResult,
+  type AnalyticsTimeRange,
+  type AnalyticsWidgetConfig,
+  type RelationshipGraphResult,
+} from '@cadenze/shared';
+import { ANALYTICS_GATEWAY } from '../../core/gateways/analytics.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { UserConfigStoreService } from '../../core/services/user-config-store.service';
+import { VaultStoreService } from '../../core/services/vault-store.service';
+import { LineIconComponent } from '../../shared/ui/line-icon.component';
+import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
+import {
+  GRID_COLUMNS,
+  GRID_GAP,
+  GRID_ROW_HEIGHT,
+  ensureWidgetPositions,
+  placeAndResolveCollisions,
+  snapAllowedWidgetSize,
+  type GridRect,
+  type PlacedAnalyticsWidget,
+  type ResizeAxis,
+} from './analytics-grid.helper';
+import { AnalyticsWidgetCardComponent } from './analytics-widget-card.component';
+import { AnalyticsWidgetModalComponent } from './analytics-widget-modal.component';
+import { RelationshipGraphComponent } from './relationship-graph.component';
+
+type AnalyticsTab = 'overview' | 'graph';
+
+interface ActiveGridInteraction {
+  mode: 'move' | 'resize';
+  id: string;
+  axis?: ResizeAxis;
+  startX: number;
+  startY: number;
+  origin: GridRect;
+  current: GridRect;
+  colStep: number;
+  rowStep: number;
+}
+
+const FALLBACK_ANALYTICS_DASHBOARD: AnalyticsDashboardConfig = {
+  globalFilter: '30d',
+  widgets: [
+    {
+      id: 'default-rings',
+      title: 'Pulso',
+      chartType: 'rings',
+      entityType: 'overview',
+      colStart: 1,
+      rowStart: 1,
+      colSpan: 2,
+      rowSpan: 1,
+      timeRange: '30d',
+      order: 0,
+    },
+    {
+      id: 'default-bars',
+      title: 'Actividad',
+      chartType: 'bar',
+      entityType: 'habit',
+      colStart: 3,
+      rowStart: 1,
+      colSpan: 2,
+      rowSpan: 1,
+      timeRange: '30d',
+      order: 1,
+    },
+    {
+      id: 'default-goals',
+      title: 'Metas',
+      chartType: 'stacked-bar',
+      entityType: 'goal',
+      colStart: 5,
+      rowStart: 1,
+      colSpan: 2,
+      rowSpan: 1,
+      timeRange: 'all',
+      order: 2,
+    },
+    {
+      id: 'default-heatmap',
+      title: 'Heatmap',
+      chartType: 'heatmap',
+      entityType: 'habit',
+      colStart: 1,
+      rowStart: 2,
+      colSpan: 4,
+      rowSpan: 1,
+      timeRange: '365d',
+      order: 3,
+    },
+    {
+      id: 'default-area',
+      title: 'Evolución',
+      chartType: 'area',
+      entityType: 'state',
+      colStart: 5,
+      rowStart: 2,
+      colSpan: 2,
+      rowSpan: 2,
+      timeRange: '30d',
+      order: 4,
+    },
+  ],
+};
+
+function cloneDefaultDashboard(): AnalyticsDashboardConfig {
+  const source =
+    DEFAULT_ANALYTICS_DASHBOARD_CONFIG &&
+    Array.isArray(DEFAULT_ANALYTICS_DASHBOARD_CONFIG.widgets) &&
+    DEFAULT_ANALYTICS_DASHBOARD_CONFIG.widgets.length > 0
+      ? DEFAULT_ANALYTICS_DASHBOARD_CONFIG
+      : FALLBACK_ANALYTICS_DASHBOARD;
+  return {
+    globalFilter: source.globalFilter ?? '30d',
+    widgets: source.widgets.map((w) => ({ ...w })),
+  };
+}
 
 @Component({
   selector: 'app-analytics',
   standalone: true,
+  imports: [
+    AnalyticsWidgetCardComponent,
+    AnalyticsWidgetModalComponent,
+    LineIconComponent,
+    RelationshipGraphComponent,
+    SegmentedTabsComponent,
+  ],
+  host: { class: 'flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-sidebar)]' },
   template: `
-    <div class="h-full overflow-y-auto px-8 py-8">
-      <section class="mx-auto max-w-4xl space-y-3">
-        <h2 class="text-2xl font-semibold text-[var(--text-primary)]">
-          {{ i18n.t().placeholders.analyticsTitle }}
-        </h2>
-        <p class="text-sm text-[var(--text-muted)]">
-          {{ i18n.t().placeholders.analyticsDesc }}
-        </p>
-      </section>
-    </div>
+    <!-- Minimalist top bar: NO title, compact RESUMEN | GRAFO submenu, range filter, + widget, icon-only refresh -->
+    <header class="flex h-14 shrink-0 items-center justify-between gap-4 bg-[var(--bg-sidebar)] px-5">
+      <div class="w-44 shrink-0">
+        <app-segmented-tabs
+          [tabs]="analyticsTabs()"
+          [activeId]="activeTab()"
+          size="sm"
+          (selectTab)="onSelectTab($event)"
+        />
+      </div>
+
+      <div class="flex items-center gap-2">
+        @if (activeTab() === 'overview') {
+          <select
+            [value]="dashboardConfig().globalFilter"
+            (change)="onGlobalFilterChange($any($event.target).value)"
+            data-testid="analytics-global-filter"
+            class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+          >
+            <option value="1d">{{ i18n.t().analytics.range1d }}</option>
+            <option value="7d">{{ i18n.t().analytics.range7d }}</option>
+            <option value="30d">{{ i18n.t().analytics.range30d }}</option>
+            <option value="90d">{{ i18n.t().analytics.range90d }}</option>
+            <option value="180d">{{ i18n.t().analytics.range180d }}</option>
+            <option value="365d">{{ i18n.t().analytics.range365d }}</option>
+            <option value="all">{{ i18n.t().analytics.rangeAll }}</option>
+            <option value="custom">{{ i18n.t().analytics.rangeCustom }}</option>
+          </select>
+
+          <button
+            type="button"
+            data-testid="analytics-add-widget"
+            (click)="openCreateWidget()"
+            style="background-color: var(--accent-color); color: #FFFFFF"
+            class="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-transform active:scale-95"
+          >
+            <app-line-icon name="plus" [size]="14" [strokeWidth]="2.8" />
+            <span>Widget</span>
+          </button>
+        }
+
+        <button
+          type="button"
+          (click)="loadAll()"
+          [title]="i18n.t().analytics.refresh"
+          [attr.aria-label]="i18n.t().analytics.refresh"
+          class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] transition-colors hover:border-[var(--accent-color)] hover:text-[var(--accent-color)]"
+        >
+          <app-line-icon name="refresh" [size]="15" [spin]="loading()" />
+        </button>
+      </div>
+    </header>
+
+    @if (errorMessage()) {
+      <div class="mx-4 mt-3 rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] px-4 py-2 text-xs text-[var(--text-primary)]">
+        {{ errorMessage() }}
+      </div>
+    }
+
+    @if (activeTab() === 'graph') {
+      <div class="flex min-h-0 flex-1 overflow-hidden rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)]">
+        <app-relationship-graph [graph]="graph()" />
+      </div>
+    } @else {
+      <div class="flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-5">
+        <div
+          #bentoGrid
+          data-testid="analytics-bento-grid"
+          class="relative mx-auto grid max-w-7xl grid-cols-6 gap-4"
+          [style.grid-auto-rows.px]="gridRowHeight"
+        >
+          @if (interaction(); as inter) {
+            @if (inter.mode === 'move') {
+              <div
+                data-testid="widget-drop-ghost"
+                [style.grid-column]="inter.current.colStart + ' / span ' + inter.current.colSpan"
+                [style.grid-row]="inter.current.rowStart + ' / span ' + inter.current.rowSpan"
+                class="pointer-events-none rounded-2xl border-2 border-dashed border-[var(--accent-color)] bg-[var(--accent-color)]/10"
+              ></div>
+            }
+          }
+
+          @for (widget of displayedWidgets(); track widget.id) {
+            <app-analytics-widget-card
+              [widget]="widget"
+              [overview]="overview()"
+              [globalFilter]="dashboardConfig().globalFilter"
+              [colStart]="widget.colStart"
+              [rowStart]="widget.rowStart"
+              [colSpan]="widget.colSpan"
+              [rowSpan]="widget.rowSpan"
+              [isActiveDrag]="interaction()?.mode === 'move' && interaction()?.id === widget.id"
+              [isActiveResize]="interaction()?.mode === 'resize' && interaction()?.id === widget.id"
+              [activeAxis]="interaction()?.id === widget.id ? (interaction()?.axis ?? null) : null"
+              (edit)="openEditWidget($event)"
+              (rangeChange)="onWidgetRangeChange($event)"
+              (startMove)="onStartMove($event)"
+              (startResize)="onStartResize($event)"
+            />
+          }
+        </div>
+      </div>
+    }
+
+    @if (widgetModalOpen()) {
+      <app-analytics-widget-modal
+        [initialWidget]="editingWidget()"
+        [habits]="overview()?.habits ?? []"
+        [states]="overview()?.states ?? []"
+        (saveWidget)="onSaveWidget($event)"
+        (deleteWidget)="onDeleteWidget($event)"
+        (cancel)="closeWidgetModal()"
+      />
+    }
   `,
 })
-export class AnalyticsComponent {
+export class AnalyticsComponent implements OnInit {
+  @ViewChild('bentoGrid') private bentoGridRef?: ElementRef<HTMLElement>;
+
+  private readonly analyticsGateway = inject(ANALYTICS_GATEWAY);
+  private readonly userConfigStore = inject(UserConfigStoreService);
+  private readonly vaultStore = inject(VaultStoreService);
   readonly i18n = inject(I18nService);
+
+  readonly gridRowHeight = GRID_ROW_HEIGHT;
+  readonly activeTab = signal<AnalyticsTab>('overview');
+  readonly overview = signal<AnalyticsOverviewResult | null>(null);
+  readonly graph = signal<RelationshipGraphResult>({ nodes: [], edges: [] });
+  readonly loading = signal(false);
+  readonly errorMessage = signal<string | null>(null);
+
+  readonly widgetModalOpen = signal(false);
+  readonly editingWidget = signal<AnalyticsWidgetConfig | null>(null);
+  readonly interaction = signal<ActiveGridInteraction | null>(null);
+
+  private readonly localDashboard = signal<AnalyticsDashboardConfig>(cloneDefaultDashboard());
+
+  readonly dashboardConfig = computed(() => {
+    const persisted = this.userConfigStore.config()?.analyticsDashboard;
+    if (
+      persisted &&
+      persisted.globalFilter &&
+      Array.isArray(persisted.widgets) &&
+      persisted.widgets.length > 0
+    ) {
+      return persisted;
+    }
+    return this.localDashboard() ?? cloneDefaultDashboard();
+  });
+
+  readonly placedWidgets = computed((): PlacedAnalyticsWidget[] =>
+    ensureWidgetPositions(this.dashboardConfig().widgets ?? []),
+  );
+
+  readonly displayedWidgets = computed((): PlacedAnalyticsWidget[] => {
+    const base = this.placedWidgets();
+    const inter = this.interaction();
+    if (!inter) return base;
+    return placeAndResolveCollisions(base, inter.id, inter.current);
+  });
+
+  readonly analyticsTabs = computed((): SegmentedTabItem[] => [
+    { id: 'overview', label: this.i18n.t().ui.tabOverview },
+    { id: 'graph', label: this.i18n.t().analytics.tabGraphShort },
+  ]);
+
+  onSelectTab(id: string): void {
+    if (id === 'overview' || id === 'graph') {
+      this.activeTab.set(id);
+    }
+  }
+
+  async ngOnInit(): Promise<void> {
+    if (!this.userConfigStore.config() && this.vaultStore.hasVault()) {
+      try {
+        await this.userConfigStore.load();
+      } catch {
+        // Fallback local si la configuracion aun no esta disponible
+      }
+    }
+    await this.loadAll();
+  }
+
+  async loadAll(): Promise<void> {
+    this.loading.set(true);
+    try {
+      this.errorMessage.set(null);
+      const [overview, graph] = await Promise.all([
+        this.analyticsGateway.getOverview(),
+        this.analyticsGateway.getGraph(),
+      ]);
+      this.overview.set(overview);
+      this.graph.set(graph);
+    } catch (err) {
+      this.errorMessage.set(err instanceof Error ? err.message : String(err));
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  async onGlobalFilterChange(next: AnalyticsGlobalFilter): Promise<void> {
+    await this.persistDashboard({
+      ...this.dashboardConfig(),
+      globalFilter: next,
+    });
+  }
+
+  openCreateWidget(): void {
+    this.editingWidget.set(null);
+    this.widgetModalOpen.set(true);
+  }
+
+  openEditWidget(widget: AnalyticsWidgetConfig): void {
+    this.editingWidget.set(widget);
+    this.widgetModalOpen.set(true);
+  }
+
+  closeWidgetModal(): void {
+    this.widgetModalOpen.set(false);
+    this.editingWidget.set(null);
+  }
+
+  async onSaveWidget(widget: AnalyticsWidgetConfig): Promise<void> {
+    const current = this.placedWidgets();
+    const exists = current.some((w) => w.id === widget.id);
+    const nextList = exists
+      ? current.map((w) => (w.id === widget.id ? { ...w, ...widget } : w))
+      : [...current, { ...widget, order: current.length }];
+
+    const normalized = ensureWidgetPositions(nextList);
+    await this.persistDashboard({
+      ...this.dashboardConfig(),
+      widgets: normalized,
+    });
+    this.closeWidgetModal();
+  }
+
+  async onDeleteWidget(id: string): Promise<void> {
+    const current = this.placedWidgets();
+    const widgets = current
+      .filter((w) => w.id !== id)
+      .map((w, idx) => ({ ...w, order: idx }));
+    await this.persistDashboard({ ...this.dashboardConfig(), widgets });
+    this.closeWidgetModal();
+  }
+
+  async onWidgetRangeChange(event: { id: string; timeRange: AnalyticsTimeRange }): Promise<void> {
+    const current = this.dashboardConfig();
+    const widgets = current.widgets.map((w) =>
+      w.id === event.id ? { ...w, timeRange: event.timeRange } : w,
+    );
+    await this.persistDashboard({ ...current, widgets });
+  }
+
+  async onResizeWidget(event: { id: string; colSpan: number; rowSpan: number; axis?: ResizeAxis }): Promise<void> {
+    const base = this.placedWidgets();
+    const target = base.find((w) => w.id === event.id);
+    if (!target) return;
+
+    const maxColSpan = GRID_COLUMNS - target.colStart + 1;
+    const snapped = snapAllowedWidgetSize(
+      event.colSpan,
+      event.rowSpan,
+      event.axis ?? 'se',
+      target.colSpan,
+      target.rowSpan,
+      maxColSpan,
+    );
+
+    const resolved = placeAndResolveCollisions(base, target.id, {
+      colStart: target.colStart,
+      rowStart: target.rowStart,
+      colSpan: snapped.colSpan,
+      rowSpan: snapped.rowSpan,
+    });
+    await this.persistDashboard({
+      ...this.dashboardConfig(),
+      widgets: resolved,
+    });
+  }
+
+  async onMoveWidget(event: { id: string; colStart: number; rowStart: number }): Promise<void> {
+    const base = this.placedWidgets();
+    const target = base.find((w) => w.id === event.id);
+    if (!target) return;
+
+    const resolved = placeAndResolveCollisions(base, target.id, {
+      colStart: event.colStart,
+      rowStart: event.rowStart,
+      colSpan: target.colSpan,
+      rowSpan: target.rowSpan,
+    });
+    await this.persistDashboard({
+      ...this.dashboardConfig(),
+      widgets: resolved,
+    });
+  }
+
+  onStartMove(payload: { id: string; event: PointerEvent }): void {
+    const target = this.placedWidgets().find((w) => w.id === payload.id);
+    if (!target) return;
+
+    payload.event.preventDefault();
+    const colStep = this.measureColStep();
+    const origin: GridRect = {
+      colStart: target.colStart,
+      rowStart: target.rowStart,
+      colSpan: target.colSpan,
+      rowSpan: target.rowSpan,
+    };
+
+    this.interaction.set({
+      mode: 'move',
+      id: target.id,
+      startX: payload.event.clientX,
+      startY: payload.event.clientY,
+      origin,
+      current: { ...origin },
+      colStep,
+      rowStep: GRID_ROW_HEIGHT + GRID_GAP,
+    });
+  }
+
+  onStartResize(payload: { id: string; axis: ResizeAxis; event: PointerEvent }): void {
+    const target = this.placedWidgets().find((w) => w.id === payload.id);
+    if (!target) return;
+
+    const colStep = this.measureColStep();
+    const origin: GridRect = {
+      colStart: target.colStart,
+      rowStart: target.rowStart,
+      colSpan: target.colSpan,
+      rowSpan: target.rowSpan,
+    };
+
+    this.interaction.set({
+      mode: 'resize',
+      id: target.id,
+      axis: payload.axis,
+      startX: payload.event.clientX,
+      startY: payload.event.clientY,
+      origin,
+      current: { ...origin },
+      colStep,
+      rowStep: GRID_ROW_HEIGHT + GRID_GAP,
+    });
+  }
+
+  @HostListener('window:pointermove', ['$event'])
+  onWindowPointerMove(event: PointerEvent): void {
+    const inter = this.interaction();
+    if (!inter) return;
+
+    const dx = event.clientX - inter.startX;
+    const dy = event.clientY - inter.startY;
+    const dCols = Math.round(dx / inter.colStep);
+    const dRows = Math.round(dy / inter.rowStep);
+
+    if (inter.mode === 'move') {
+      const maxColStart = Math.max(1, GRID_COLUMNS - inter.origin.colSpan + 1);
+      const nextColStart = Math.max(1, Math.min(maxColStart, inter.origin.colStart + dCols));
+      const nextRowStart = Math.max(1, inter.origin.rowStart + dRows);
+      if (nextColStart === inter.current.colStart && nextRowStart === inter.current.rowStart) {
+        return;
+      }
+      this.interaction.set({
+        ...inter,
+        current: { ...inter.current, colStart: nextColStart, rowStart: nextRowStart },
+      });
+      return;
+    }
+
+    const axis = inter.axis ?? 'se';
+    const maxColSpan = GRID_COLUMNS - inter.origin.colStart + 1;
+    const targetCol = axis === 's' ? inter.origin.colSpan : Math.max(1, Math.min(maxColSpan, inter.origin.colSpan + dCols));
+    const targetRow = axis === 'e' ? inter.origin.rowSpan : Math.max(1, Math.min(6, inter.origin.rowSpan + dRows));
+
+    const snapped = snapAllowedWidgetSize(
+      targetCol,
+      targetRow,
+      axis,
+      inter.origin.colSpan,
+      inter.origin.rowSpan,
+      maxColSpan,
+    );
+
+    if (snapped.colSpan === inter.current.colSpan && snapped.rowSpan === inter.current.rowSpan) {
+      return;
+    }
+
+    this.interaction.set({
+      ...inter,
+      current: { ...inter.current, colSpan: snapped.colSpan, rowSpan: snapped.rowSpan },
+    });
+  }
+
+  @HostListener('window:pointerup')
+  onWindowPointerUp(): void {
+    const inter = this.interaction();
+    if (!inter) return;
+
+    const changed =
+      inter.current.colStart !== inter.origin.colStart ||
+      inter.current.rowStart !== inter.origin.rowStart ||
+      inter.current.colSpan !== inter.origin.colSpan ||
+      inter.current.rowSpan !== inter.origin.rowSpan;
+
+    const resolved = changed ? this.displayedWidgets() : null;
+    this.interaction.set(null);
+
+    if (resolved) {
+      void this.persistDashboard({
+        ...this.dashboardConfig(),
+        widgets: resolved,
+      });
+    }
+  }
+
+  private measureColStep(): number {
+    const width = this.bentoGridRef?.nativeElement.getBoundingClientRect().width ?? 0;
+    return width > 0 ? (width + GRID_GAP) / GRID_COLUMNS : 180;
+  }
+
+  private async persistDashboard(next: AnalyticsDashboardConfig): Promise<void> {
+    this.localDashboard.set(next);
+    if (this.vaultStore.hasVault()) {
+      try {
+        await this.userConfigStore.update({ analyticsDashboard: next });
+      } catch {
+        // Mantiene estado local si IPC aun no esta listo
+      }
+    }
+  }
 }

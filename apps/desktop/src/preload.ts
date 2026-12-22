@@ -1,6 +1,13 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
+  AnalyticsOverviewRequest,
   CadenzeApi,
+  GoalCreateRequest,
+  GoalIdRequest,
+  GoalListRequest,
+  GoalToggleMilestoneRequest,
+  GoalTransitionStatusRequest,
+  GoalUpdateRequest,
   HabitCreateRequest,
   HabitDayLogsRequest,
   HabitIdRequest,
@@ -65,6 +72,14 @@ const CHANNELS = {
   STATE_LOG_DAY: 'state:logDay',
   STATE_GET_DAY_LOGS: 'state:getDayLogs',
   STATE_GET_HISTORY: 'state:getHistory',
+  GOAL_LIST: 'goal:list',
+  GOAL_CREATE: 'goal:create',
+  GOAL_UPDATE: 'goal:update',
+  GOAL_TRANSITION_STATUS: 'goal:transitionStatus',
+  GOAL_TOGGLE_MILESTONE: 'goal:toggleMilestone',
+  GOAL_DELETE: 'goal:delete',
+  ANALYTICS_GET_OVERVIEW: 'analytics:getOverview',
+  ANALYTICS_GET_GRAPH: 'analytics:getGraph',
 } as const satisfies Record<string, IpcChannel>;
 
 const api: CadenzeApi = {
@@ -136,6 +151,25 @@ const api: CadenzeApi = {
       ipcRenderer.invoke(CHANNELS.STATE_GET_DAY_LOGS, payload),
     getHistory: (payload: StateHistoryRequest) =>
       ipcRenderer.invoke(CHANNELS.STATE_GET_HISTORY, payload),
+  },
+  goals: {
+    list: (payload?: GoalListRequest) =>
+      ipcRenderer.invoke(CHANNELS.GOAL_LIST, payload),
+    create: (payload: GoalCreateRequest) =>
+      ipcRenderer.invoke(CHANNELS.GOAL_CREATE, payload),
+    update: (payload: GoalUpdateRequest) =>
+      ipcRenderer.invoke(CHANNELS.GOAL_UPDATE, payload),
+    transitionStatus: (payload: GoalTransitionStatusRequest) =>
+      ipcRenderer.invoke(CHANNELS.GOAL_TRANSITION_STATUS, payload),
+    toggleMilestone: (payload: GoalToggleMilestoneRequest) =>
+      ipcRenderer.invoke(CHANNELS.GOAL_TOGGLE_MILESTONE, payload),
+    delete: (payload: GoalIdRequest) =>
+      ipcRenderer.invoke(CHANNELS.GOAL_DELETE, payload),
+  },
+  analytics: {
+    getOverview: (payload?: AnalyticsOverviewRequest) =>
+      ipcRenderer.invoke(CHANNELS.ANALYTICS_GET_OVERVIEW, payload),
+    getGraph: () => ipcRenderer.invoke(CHANNELS.ANALYTICS_GET_GRAPH),
   },
 };
 

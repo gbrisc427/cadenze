@@ -1,0 +1,109 @@
+import { randomUUID } from 'node:crypto';
+import type { GoalDefinition, GoalUpdateRequest, GoalWithProgress } from '@cadenze/shared';
+import type {
+  AppStatePort,
+  GoalRepositoryPort,
+  HabitRepositoryPort,
+  StateRepositoryPort,
+} from '../../ports';
+import {
+  assertGoalComputationConfigValid,
+  assertGoalDatesValid,
+} from '../../../domain/goal/goalRules';
+import { hydrateGoals, requireActiveVaultPath } from './helpers';
+
+export async function updateGoal(
+  request: GoalUpdateRequest,
+  appStatePort: AppStatePort,
+  goalRepo: GoalRepositoryPort,
+  habitRepo: HabitRepositoryPort,
+  stateRepo: StateRepositoryPort,
+): Promise<GoalWithProgress> {
+  const vaultRoot = await requireActiveVaultPath(appStatePort);
+  const [existingGoals, habits, states] = await Promise.all([
+    goalRepo.readGoals(vaultRoot),
+    habitRepo.readHabits(vaultRoot),
+    stateRepo.readStates(vaultRoot),
+  ]);
+
+  const idx = existingGoals.findIndex((goal) => goal.id === request.id);
+  if (idx === -1) {
+    throw new Error(`GOAL_NOT_FOUND: ${request.id}`);
+  }
+
+  const current = existingGoals[idx]!;
+  const computationType = request.computationType ?? current.computationType;
+  const startDate = request.startDate ?? current.startDate;
+  const deadline = request.deadline ?? current.deadline;
+  assertGoalDatesValid(startDate, deadline);
+
+  const nextLinkedHabitId =
+    request.linkedHabitId === null
+      ? undefined
+      : (request.linkedHabitId ?? current.linkedHabitId);
+  const nextLinkedStateId =
+    request.linkedStateId === null
+      ? undefined
+      : (request.linkedStateId ?? current.linkedStateId);
+  const nextTargetMetricValue =
+    request.targetMetricValue === null
+      ? undefined
+      : (request.targetMetricValue ?? current.targetMetricValue);
+  const nextTargetDirection = request.targetDirection ?? current.targetDirection ?? 'AT_LEAST';
+
+  const linkedHabit =
+    computationType === 'HABIT_ACCUMULATION' && nextLinkedHabitId
+      ? habits.find((h) => h.id === nextLinkedHabitId)
+      : undefined;
+  const linkedState =
+    computationType === 'STATE_TRACKING' && nextLinkedStateId
+      ? states.find((s) => s.id === nextLinkedStateId)
+      : undefined;
+
+  assertGoalComputationConfigValid({
+    computationType,
+    targetMetricValue: nextTargetMetricValue,
+    linkedHabit,
+    linkedState,
+  });
+
+  const nextDescription =
+    request.description === null
+      ? undefined
+      : (request.description !== undefined ? request.description.trim() : current.description);
+
+  const nextMilestones =
+    computationType === 'MILESTONES'
+      ? (request.milestones ?? current.milestones).map((m) => ({
+          id: m.id ?? randomUUID(),
+          title: m.title.trim(),
+          completed: m.completed ?? false,
+        }))
+      : [];
+
+  const updated: GoalDefinition = {
+    id: current.id,
+    title: request.title !== undefined ? request.title.trim() : current.title,
+    ...(nextDescription ? { description: nextDescription } : {}),
+    status: current.status,
+    computationType,
+    startDate,
+    deadline,
+    milestones: nextMilestones,
+    ...(computationType === 'HABIT_ACCUMULATION' && linkedHabit
+      ? { linkedHabitId: linkedHabit.id, targetMetricValue: nextTargetMetricValue }
+      : {}),
+    ...(computationType === 'STATE_TRACKING' && linkedState
+      ? { linkedStateId: linkedState.id, targetMetricValue: nextTargetMetricValue }
+      : {}),
+    targetDirection: nextTargetDirection,
+    createdAt: current.createdAt,
+  };
+
+  const nextGoals = [...existingGoals];
+  nextGoals[idx] = updated;
+  await goalRepo.writeGoals(vaultRoot, nextGoals);
+
+  const [hydrated] = await hydrateGoals(vaultRoot, [updated], habitRepo, stateRepo);
+  return hydrated!;
+}

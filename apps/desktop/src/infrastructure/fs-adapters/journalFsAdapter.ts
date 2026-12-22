@@ -84,6 +84,24 @@ export class JournalFsAdapter implements JournalStoragePort {
     );
   }
 
+  async listMonthlyIndexMonths(vaultRoot: string): Promise<string[]> {
+    const dirPath = resolveSafeVaultPath(vaultRoot, '.cadenze/journal-index');
+    if (!existsSync(dirPath)) {
+      return [];
+    }
+
+    const entries = await readdir(dirPath, { withFileTypes: true });
+    const months: string[] = [];
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      const match = entry.name.match(/^(\d{4}-\d{2})\.json$/);
+      if (match?.[1]) {
+        months.push(match[1]);
+      }
+    }
+    return months.sort((a, b) => a.localeCompare(b));
+  }
+
   async readReferenceableCatalogs(vaultRoot: string): Promise<ReferenceableEntity[]> {
     const entities: ReferenceableEntity[] = [];
 

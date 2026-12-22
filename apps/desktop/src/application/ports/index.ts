@@ -1,5 +1,6 @@
 import type {
   AppState,
+  GoalDefinition,
   HabitDefinition,
   HabitMonthlyBucket,
   JournalMonthlyIndex,
@@ -36,6 +37,7 @@ export interface JournalStoragePort {
   listJournalDates(vaultRoot: string): Promise<string[]>;
   readMonthlyIndex(vaultRoot: string, month: string): Promise<JournalMonthlyIndex | null>;
   writeMonthlyIndex(vaultRoot: string, index: JournalMonthlyIndex): Promise<void>;
+  listMonthlyIndexMonths(vaultRoot: string): Promise<string[]>;
   readReferenceableCatalogs(vaultRoot: string): Promise<ReferenceableEntity[]>;
 }
 
@@ -55,6 +57,11 @@ export interface StateRepositoryPort {
   writeMonthlyBucket(vaultRoot: string, bucket: StateMonthlyBucket): Promise<void>;
   listBucketMonths(vaultRoot: string): Promise<string[]>;
   purgeStateFromAllBuckets(vaultRoot: string, stateId: string): Promise<void>;
+}
+
+export interface GoalRepositoryPort {
+  readGoals(vaultRoot: string): Promise<GoalDefinition[]>;
+  writeGoals(vaultRoot: string, goals: GoalDefinition[]): Promise<void>;
 }
 
 export interface SaveFileDialogOptions {
