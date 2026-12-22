@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import type { StateDayItem, StateDefinition } from '@cadenze/shared';
 import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
 import { StateDeleteModalComponent } from './state-delete-modal.component';
 import { StateFormModalComponent, type StateFormPayload } from './state-form-modal.component';
 import { StateRowComponent } from './state-row.component';
@@ -12,36 +13,30 @@ import { StateRowComponent } from './state-row.component';
   standalone: true,
   imports: [
     FormsModule,
+    LiquidCreateComponent,
     StateRowComponent,
     StateFormModalComponent,
     StateDeleteModalComponent,
   ],
-  host: { class: 'flex min-h-0 flex-1 flex-col' },
+  host: { class: 'relative flex min-h-0 flex-1 flex-col' },
   template: `
-    <div class="flex shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-2">
-      <input
-        type="date"
-        [ngModel]="selectedDate()"
-        [max]="todayDate()"
-        (ngModelChange)="onDateChange($event)"
-        class="min-w-0 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-1 font-mono text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-      />
-      <button
-        type="button"
-        data-testid="state-add-btn"
-        (click)="openCreateModal()"
-        [title]="i18n.t().states.newState"
-        class="cursor-pointer rounded-md border border-[var(--border-subtle)] px-2 py-1 font-mono text-xs text-[var(--accent-color)] hover:bg-[var(--bg-elevated)]"
-      >
-        +
-      </button>
-    </div>
-
-    @if (errorMessage()) {
-      <p class="shrink-0 px-3 pt-2 text-[10px] text-red-300">{{ errorMessage() }}</p>
+    @if (!embedded()) {
+      <div class="flex shrink-0 items-center gap-2 border-b-[1.5px] border-[var(--border-subtle)] px-3 py-2">
+        <input
+          type="date"
+          [ngModel]="selectedDate()"
+          [max]="todayDate()"
+          (ngModelChange)="onDateChange($event)"
+          class="min-w-0 flex-1 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+        />
+      </div>
     }
 
-    <div class="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+    @if (errorMessage()) {
+      <p class="shrink-0 px-3 pt-2 text-[10px] text-[var(--text-primary)]">{{ errorMessage() }}</p>
+    }
+
+    <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pb-24">
       @if (items().length === 0) {
         <p class="py-4 text-center text-[11px] text-[var(--text-muted)]">
           {{ i18n.t().states.empty }}
@@ -88,6 +83,24 @@ import { StateRowComponent } from './state-row.component';
       }
     </div>
 
+    <!-- Creacion liquida inline estilo bencho.dev/blocks/liq-create -->
+    <app-liquid-create
+      [open]="createOpen()"
+      [title]="i18n.t().states.newState"
+      triggerTestId="state-add-btn"
+      (openChange)="onCreateToggle($event)"
+    >
+      @if (createOpen()) {
+        <app-state-form-modal
+          [inline]="true"
+          [saving]="formSaving()"
+          [externalError]="formError()"
+          (save)="onSaveState($event)"
+          (cancel)="createOpen.set(false)"
+        />
+      }
+    </app-liquid-create>
+
     @if (formModalOpen()) {
       <app-state-form-modal
         [state]="editingState()"
@@ -114,7 +127,9 @@ export class StatePanelComponent implements OnInit {
 
   readonly date = input.required<string>();
   readonly todayDate = input.required<string>();
+  readonly embedded = input<boolean>(false);
   readonly catalogChanged = output<void>();
+  readonly pulseChanged = output<void>();
 
   readonly selectedDate = signal<string>('');
   readonly items = signal<StateDayItem[]>([]);
@@ -122,6 +137,7 @@ export class StatePanelComponent implements OnInit {
   readonly showArchived = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
+  readonly createOpen = signal(false);
   readonly formModalOpen = signal(false);
   readonly formSaving = signal(false);
   readonly formError = signal<string | null>(null);
@@ -157,19 +173,27 @@ export class StatePanelComponent implements OnInit {
     await this.loadForDate(nextDate);
   }
 
+  onCreateToggle(open: boolean): void {
+    this.formError.set(null);
+    this.editingState.set(null);
+    this.createOpen.set(open);
+  }
+
   openCreateModal(): void {
     this.editingState.set(null);
     this.formError.set(null);
-    this.formModalOpen.set(true);
+    this.createOpen.set(true);
   }
 
   openEditModal(state: StateDefinition): void {
+    this.createOpen.set(false);
     this.editingState.set(state);
     this.formError.set(null);
     this.formModalOpen.set(true);
   }
 
   closeFormModal(): void {
+    this.createOpen.set(false);
     this.formModalOpen.set(false);
     this.formError.set(null);
     this.editingState.set(null);
@@ -218,6 +242,7 @@ export class StatePanelComponent implements OnInit {
         value,
       });
       this.items.set(result.items);
+      this.pulseChanged.emit();
     } catch (err) {
       const message = err instanceof Error ? err.message : '';
       this.errorMessage.set(

@@ -19,38 +19,30 @@ export interface HabitFormPayload {
   selector: 'app-habit-form-modal',
   standalone: true,
   template: `
-    <div
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
-      (click)="cancel.emit()"
-    >
+    @if (inline()) {
       <form
         novalidate
-        class="w-full max-w-md space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-2xl"
-        (click)="$event.stopPropagation()"
+        class="space-y-3"
         (submit)="$event.preventDefault(); onSubmit()"
       >
-        <h3 class="text-sm font-semibold text-[var(--text-primary)]">
-          {{ habit() ? i18n.t().habits.editHabit : i18n.t().habits.newHabit }}
-        </h3>
-
         <label class="block space-y-1">
-          <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.nameLabel }}</span>
+          <span class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().habits.nameLabel }}</span>
           <input
             type="text"
             [value]="name()"
             (input)="name.set(readValue($event))"
             [placeholder]="i18n.t().habits.namePlaceholder"
-            class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+            class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
           />
         </label>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-2 gap-2.5">
           <label class="block space-y-1">
-            <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.modalityLabel }}</span>
+            <span class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().habits.modalityLabel }}</span>
             <select
               [value]="modality()"
               (change)="setModality(readValue($event))"
-              class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
             >
               <option value="BOOLEAN">{{ i18n.t().habits.booleanOption }}</option>
               <option value="DISCRETE">{{ i18n.t().habits.discreteOption }}</option>
@@ -58,11 +50,11 @@ export interface HabitFormPayload {
           </label>
 
           <label class="block space-y-1">
-            <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.recurrenceLabel }}</span>
+            <span class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().habits.recurrenceLabel }}</span>
             <select
               [value]="recurrence()"
               (change)="setRecurrence(readValue($event))"
-              class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
             >
               <option value="DAILY">{{ i18n.t().habits.dailyOption }}</option>
               <option value="WEEKLY">{{ i18n.t().habits.weeklyOption }}</option>
@@ -72,40 +64,42 @@ export interface HabitFormPayload {
         </div>
 
         @if (modality() === 'DISCRETE') {
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-2 gap-2.5">
             <label class="block space-y-1">
-              <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.thresholdLabel }}</span>
+              <span class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().habits.thresholdLabel }}</span>
               <input
                 type="number"
                 min="1"
                 [value]="targetThreshold()"
                 (input)="targetThreshold.set(readValue($event))"
-                class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
               />
             </label>
 
             <label class="block space-y-1">
-              <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.unitLabel }}</span>
+              <span class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().habits.unitLabel }}</span>
               <input
                 type="text"
                 [value]="unit()"
                 (input)="unit.set(readValue($event))"
                 [placeholder]="i18n.t().habits.unitPlaceholder"
-                class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
               />
             </label>
           </div>
         }
 
         @if (error() || externalError()) {
-          <p class="text-[11px] text-red-300">{{ error() || externalError() }}</p>
+          <p class="rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]">
+            {{ error() || externalError() }}
+          </p>
         }
 
-        <div class="flex items-center justify-end gap-2 pt-2">
+        <div class="flex items-center justify-end gap-2 pt-1">
           <button
             type="button"
             (click)="cancel.emit()"
-            class="cursor-pointer rounded-lg border border-[var(--border-subtle)] px-3.5 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           >
             {{ i18n.t().habits.cancel }}
           </button>
@@ -113,13 +107,117 @@ export interface HabitFormPayload {
             type="submit"
             [disabled]="saving()"
             style="background-color: var(--accent-color); color: var(--bg-primary)"
-            class="cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold hover:opacity-90 disabled:opacity-50"
+            class="cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-bold hover:opacity-90 disabled:opacity-50"
           >
             {{ i18n.t().habits.save }}
           </button>
         </div>
       </form>
-    </div>
+    } @else {
+      <div
+        class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+        (click)="cancel.emit()"
+      >
+        <form
+          novalidate
+          class="w-full max-w-md space-y-4 rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-2xl"
+          (click)="$event.stopPropagation()"
+          (submit)="$event.preventDefault(); onSubmit()"
+        >
+          <h3 class="text-sm font-bold text-[var(--text-primary)]">
+            {{ habit() ? i18n.t().habits.editHabit : i18n.t().habits.newHabit }}
+          </h3>
+
+          <label class="block space-y-1">
+            <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.nameLabel }}</span>
+            <input
+              type="text"
+              [value]="name()"
+              (input)="name.set(readValue($event))"
+              [placeholder]="i18n.t().habits.namePlaceholder"
+              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+            />
+          </label>
+
+          <div class="grid grid-cols-2 gap-3">
+            <label class="block space-y-1">
+              <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.modalityLabel }}</span>
+              <select
+                [value]="modality()"
+                (change)="setModality(readValue($event))"
+                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+              >
+                <option value="BOOLEAN">{{ i18n.t().habits.booleanOption }}</option>
+                <option value="DISCRETE">{{ i18n.t().habits.discreteOption }}</option>
+              </select>
+            </label>
+
+            <label class="block space-y-1">
+              <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.recurrenceLabel }}</span>
+              <select
+                [value]="recurrence()"
+                (change)="setRecurrence(readValue($event))"
+                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+              >
+                <option value="DAILY">{{ i18n.t().habits.dailyOption }}</option>
+                <option value="WEEKLY">{{ i18n.t().habits.weeklyOption }}</option>
+                <option value="MONTHLY">{{ i18n.t().habits.monthlyOption }}</option>
+              </select>
+            </label>
+          </div>
+
+          @if (modality() === 'DISCRETE') {
+            <div class="grid grid-cols-2 gap-3">
+              <label class="block space-y-1">
+                <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.thresholdLabel }}</span>
+                <input
+                  type="number"
+                  min="1"
+                  [value]="targetThreshold()"
+                  (input)="targetThreshold.set(readValue($event))"
+                  class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+                />
+              </label>
+
+              <label class="block space-y-1">
+                <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.unitLabel }}</span>
+                <input
+                  type="text"
+                  [value]="unit()"
+                  (input)="unit.set(readValue($event))"
+                  [placeholder]="i18n.t().habits.unitPlaceholder"
+                  class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+                />
+              </label>
+            </div>
+          }
+
+          @if (error() || externalError()) {
+            <p class="rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-1.5 text-[11px] text-[var(--text-primary)]">
+              {{ error() || externalError() }}
+            </p>
+          }
+
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              (click)="cancel.emit()"
+              class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] px-3.5 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            >
+              {{ i18n.t().habits.cancel }}
+            </button>
+            <button
+              type="submit"
+              [disabled]="saving()"
+              style="background-color: var(--accent-color); color: var(--bg-primary)"
+              class="cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-bold hover:opacity-90 disabled:opacity-50"
+            >
+              {{ i18n.t().habits.save }}
+            </button>
+          </div>
+        </form>
+      </div>
+    }
   `,
 })
 export class HabitFormModalComponent implements OnInit {
@@ -127,6 +225,7 @@ export class HabitFormModalComponent implements OnInit {
   readonly habit = input<HabitDefinition | null>(null);
   readonly saving = input<boolean>(false);
   readonly externalError = input<string | null>(null);
+  readonly inline = input<boolean>(false);
   readonly save = output<HabitFormPayload>();
   readonly cancel = output<void>();
 

@@ -21,8 +21,21 @@ async function createMainWindow(): Promise<void> {
     height: 820,
     minWidth: 960,
     minHeight: 640,
-    backgroundColor: '#131112',
+    backgroundColor: '#161415',
     title: 'CADENZE',
+    ...(process.platform === 'darwin'
+      ? {
+          titleBarStyle: 'hiddenInset' as const,
+          trafficLightPosition: { x: 16, y: 15 },
+        }
+      : {
+          titleBarStyle: 'hidden' as const,
+          titleBarOverlay: {
+            color: '#161415',
+            symbolColor: '#EEE3E1',
+            height: 44,
+          },
+        }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

@@ -1,15 +1,36 @@
+@import "@fontsource/sora/400.css";
+@import "@fontsource/sora/500.css";
+@import "@fontsource/sora/600.css";
+@import "@fontsource/sora/700.css";
+@import "@fontsource/source-code-pro/400.css";
+@import "@fontsource/source-code-pro/500.css";
+@import "@fontsource/source-code-pro/600.css";
+@import "@fontsource/source-code-pro/700.css";
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Sora", system-ui, -apple-system, sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, monospace;
+}
+
 :root {
-  --bg-rail: #0e0c0d;
-  --bg-sidebar: #171516;
+  --bg-rail: #161415;
+  --bg-sidebar: #161415;
+  --bg-journal: #0e0c0d;
   --bg-primary: #131112;
-  --bg-elevated: #1b191a;
+  --bg-card: #191718;
+  --bg-elevated: #221f21;
   --text-primary: #eee3e1;
-  --text-muted: #9a918f;
+  --text-muted: rgba(238, 227, 225, 0.56);
   --surface-aux: #1b435c;
-  --border-subtle: rgba(238, 227, 225, 0.08);
+  --border-divider: rgba(238, 227, 225, 0.055);
+  --border-subtle: rgba(238, 227, 225, 0.11);
+  --border-strong: rgba(238, 227, 225, 0.22);
   --accent-color: #78a6c2;
+  --brand-series-1: var(--accent-color);
+  --brand-series-2: #eee3e1;
+  --brand-series-3: color-mix(in srgb, var(--accent-color) 52%, var(--surface-aux));
+  --brand-series-4: rgba(238, 227, 225, 0.32);
   --font-sans: "Sora", system-ui, -apple-system, sans-serif;
   --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, monospace;
 }
@@ -31,6 +52,136 @@ pre,
   font-family: var(--font-mono);
 }
 
+/* Integrated Electron titlebar drag regions */
+.app-drag-region {
+  -webkit-app-region: drag;
+}
+
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Solid bold Bento surface — zero gradients, zero neon glows */
+.bento-card {
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 1rem;
+  transition: border-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bento-card:hover {
+  border-color: var(--border-strong);
+}
+
+/* Subtle solid stripe pattern to distinguish omitted (null) states cleanly */
+.omitted-pattern {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 6px,
+    rgba(238, 227, 225, 0.03) 6px,
+    rgba(238, 227, 225, 0.03) 12px
+  );
+}
+
+/* Clean monochrome dot-grid canvas for Relationship Graph */
+.dot-grid-bg {
+  background-color: var(--bg-primary);
+  background-image: radial-gradient(rgba(238, 227, 225, 0.09) 1.25px, transparent 1.25px);
+  background-size: 24px 24px;
+}
+
+/* Componentry-inspired solid 3D keycaps */
+.kbd-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 4px 7px;
+  min-width: 24px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-strong);
+  background-color: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 2px 0 #090809;
+  transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease, color 120ms ease, box-shadow 90ms ease;
+}
+
+.kbd-key-active {
+  transform: translateY(2px);
+  border-color: var(--accent-color);
+  background-color: var(--accent-color);
+  color: var(--bg-primary);
+  box-shadow: none;
+}
+
+/* Bencho-inspired bold tactile range slider */
+.cadenze-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  border-radius: 9999px;
+  background: rgba(238, 227, 225, 0.12);
+  outline: none;
+}
+
+.cadenze-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--text-primary);
+  border: 3px solid var(--accent-color);
+  cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cadenze-range::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+.cadenze-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--text-primary);
+  border: 3px solid var(--accent-color);
+  cursor: pointer;
+}
+
+@keyframes fadeInScale {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-popover {
+  animation: fadeInScale 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes dashFlow {
+  from {
+    stroke-dashoffset: 16;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.edge-flow {
+  stroke-dasharray: 5 3;
+  animation: dashFlow 900ms linear infinite;
+}
+
 /* Subtle Obsidian-like scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
@@ -42,12 +193,12 @@ pre,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(238, 227, 225, 0.12);
+  background: rgba(238, 227, 225, 0.14);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(238, 227, 225, 0.22);
+  background: rgba(238, 227, 225, 0.24);
 }
 
 .jrn-preview {
@@ -107,7 +258,7 @@ pre,
 }
 
 .jrn-preview blockquote {
-  border-left: 2px solid var(--accent-color);
+  border-left: 3px solid var(--accent-color);
   padding-left: 0.95rem;
   color: var(--text-muted);
   margin: 0.15rem 0;
@@ -116,15 +267,15 @@ pre,
 .jrn-preview code {
   background-color: rgba(238, 227, 225, 0.08);
   color: var(--accent-color);
-  border-radius: 0.25rem;
+  border-radius: 0.3rem;
   padding: 0.1rem 0.35rem;
   font-size: 0.85em;
 }
 
 .jrn-preview pre {
   background-color: #0f0d0e;
-  border: 1px solid var(--border-subtle);
-  border-radius: 0.4rem;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 0.6rem;
   padding: 0.85rem 1rem;
   overflow-x: auto;
   margin: 0.2rem 0;
@@ -165,9 +316,9 @@ pre,
   align-items: center;
   font-family: var(--font-mono);
   font-size: 0.78em;
-  padding: 0.04rem 0.45rem;
-  border-radius: 0.3rem;
-  background-color: rgba(27, 67, 92, 0.38);
-  color: var(--accent-color);
+  padding: 0.05rem 0.5rem;
+  border-radius: 0.35rem;
+  background-color: var(--surface-aux);
+  color: var(--text-primary);
   vertical-align: baseline;
 }

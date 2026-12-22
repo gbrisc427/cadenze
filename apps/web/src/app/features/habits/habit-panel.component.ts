@@ -3,23 +3,26 @@ import { FormsModule } from '@angular/forms';
 import type { HabitDayItem, HabitDefinition } from '@cadenze/shared';
 import { HABIT_GATEWAY } from '../../core/gateways/habit.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { LineIconComponent } from '../../shared/ui/line-icon.component';
 import { HabitDeleteModalComponent } from './habit-delete-modal.component';
 import {
   HabitFormModalComponent,
   type HabitFormPayload,
 } from './habit-form-modal.component';
 import { HabitRowComponent } from './habit-row.component';
+import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
 
 @Component({
   selector: 'app-habit-panel',
   standalone: true,
   imports: [
     FormsModule,
+    LiquidCreateComponent,
     HabitRowComponent,
     HabitFormModalComponent,
     HabitDeleteModalComponent,
   ],
-  host: { class: 'flex min-h-0 flex-1 flex-col' },
+  host: { class: 'relative flex min-h-0 flex-1 flex-col' },
   template: `
     @if (!collapsed()) {
       <aside
@@ -36,15 +39,6 @@ import { HabitRowComponent } from './habit-row.component';
             <div class="flex items-center gap-1">
               <button
                 type="button"
-                data-testid="habit-add-btn"
-                (click)="openCreateModal()"
-                [title]="i18n.t().habits.newHabit"
-                class="cursor-pointer rounded px-1.5 py-0.5 font-mono text-sm text-[var(--accent-color)] hover:bg-[var(--bg-elevated)]"
-              >
-                +
-              </button>
-              <button
-                type="button"
                 (click)="toggleCollapse.emit()"
                 [title]="i18n.t().habits.togglePanel"
                 class="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
@@ -57,32 +51,23 @@ import { HabitRowComponent } from './habit-row.component';
           </div>
         }
 
-        <!-- Selector de fecha retroactivo (bloquea futuro) -->
-        <div class="flex shrink-0 items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-2">
-          <input
-            type="date"
-            [ngModel]="selectedDate()"
-            [max]="todayDate()"
-            (ngModelChange)="onDateChange($event)"
-            class="min-w-0 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-1 font-mono text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-          />
-          @if (embedded()) {
-            <button
-              type="button"
-              data-testid="habit-add-btn"
-              (click)="openCreateModal()"
-              [title]="i18n.t().habits.newHabit"
-              class="cursor-pointer rounded-md border border-[var(--border-subtle)] px-2 py-1 font-mono text-xs text-[var(--accent-color)] hover:bg-[var(--bg-elevated)]"
-            >
-              +
-            </button>
-          }
-        </div>
+        @if (!embedded()) {
+          <!-- Selector de fecha retroactivo solo en pagina dedicada /habits -->
+          <div class="flex shrink-0 items-center gap-2 border-b-[1.5px] border-[var(--border-subtle)] px-3 py-2">
+            <input
+              type="date"
+              [ngModel]="selectedDate()"
+              [max]="todayDate()"
+              (ngModelChange)="onDateChange($event)"
+              class="min-w-0 flex-1 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+            />
+          </div>
+        }
         @if (errorMessage()) {
-          <p class="shrink-0 px-3 pt-2 text-[10px] text-red-300">{{ errorMessage() }}</p>
+          <p class="shrink-0 px-3 pt-2 text-[10px] text-[var(--text-primary)]">{{ errorMessage() }}</p>
         }
 
-        <div class="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
+        <div class="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 pb-24">
           @if (items().length === 0) {
             <p class="py-4 text-center text-[11px] text-[var(--text-muted)]">
               {{ i18n.t().habits.empty }}
@@ -130,6 +115,24 @@ import { HabitRowComponent } from './habit-row.component';
           }
         </div>
       </aside>
+
+      <!-- Creacion liquida inline estilo bencho.dev/blocks/liq-create -->
+      <app-liquid-create
+        [open]="createOpen()"
+        [title]="i18n.t().habits.newHabit"
+        triggerTestId="habit-add-btn"
+        (openChange)="onCreateToggle($event)"
+      >
+        @if (createOpen()) {
+          <app-habit-form-modal
+            [inline]="true"
+            [saving]="formSaving()"
+            [externalError]="formError()"
+            (save)="onSaveHabit($event)"
+            (cancel)="createOpen.set(false)"
+          />
+        }
+      </app-liquid-create>
     }
 
     @if (formModalOpen()) {
@@ -163,6 +166,7 @@ export class HabitPanelComponent implements OnInit {
 
   readonly toggleCollapse = output<void>();
   readonly catalogChanged = output<void>();
+  readonly pulseChanged = output<void>();
 
   readonly selectedDate = signal<string>('');
   readonly items = signal<HabitDayItem[]>([]);
@@ -170,6 +174,7 @@ export class HabitPanelComponent implements OnInit {
   readonly showArchived = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
+  readonly createOpen = signal(false);
   readonly formModalOpen = signal(false);
   readonly formSaving = signal(false);
   readonly formError = signal<string | null>(null);
@@ -205,19 +210,27 @@ export class HabitPanelComponent implements OnInit {
     await this.loadForDate(nextDate);
   }
 
+  onCreateToggle(open: boolean): void {
+    this.formError.set(null);
+    this.editingHabit.set(null);
+    this.createOpen.set(open);
+  }
+
   openCreateModal(): void {
     this.editingHabit.set(null);
     this.formError.set(null);
-    this.formModalOpen.set(true);
+    this.createOpen.set(true);
   }
 
   openEditModal(habit: HabitDefinition): void {
+    this.createOpen.set(false);
     this.editingHabit.set(habit);
     this.formError.set(null);
     this.formModalOpen.set(true);
   }
 
   closeFormModal(): void {
+    this.createOpen.set(false);
     this.formModalOpen.set(false);
     this.formError.set(null);
     this.editingHabit.set(null);
@@ -265,6 +278,7 @@ export class HabitPanelComponent implements OnInit {
       completed,
     });
     this.items.set(result.items);
+    this.pulseChanged.emit();
   }
 
   async onLogDiscrete(habitId: string, value: number): Promise<void> {
@@ -275,6 +289,7 @@ export class HabitPanelComponent implements OnInit {
       value,
     });
     this.items.set(result.items);
+    this.pulseChanged.emit();
   }
 
   async onArchiveHabit(habitId: string): Promise<void> {

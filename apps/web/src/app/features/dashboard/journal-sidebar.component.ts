@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import type { JournalSearchHit, JournalSearchMode } from '@cadenze/shared';
 import { JOURNAL_GATEWAY } from '../../core/gateways/journal.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { LineIconComponent } from '../../shared/ui/line-icon.component';
 
 interface MonthGroup {
   key: string; // YYYY-MM
@@ -48,15 +49,15 @@ const MONTH_NAMES_EN = [
 @Component({
   selector: 'app-journal-sidebar',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, LineIconComponent],
   host: { class: 'flex h-full shrink-0' },
   template: `
     @if (!collapsed()) {
       <aside
-        class="relative flex h-full w-60 shrink-0 flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)]"
+        class="relative flex h-full w-60 shrink-0 flex-col bg-[var(--bg-sidebar)]"
       >
         <!-- Header del sidebar -->
-        <div class="flex h-10 shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-3">
+        <div class="flex h-10 shrink-0 items-center justify-between px-3">
           <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
             {{ i18n.t().journal.journalsLabel }}
           </span>
@@ -165,7 +166,7 @@ const MONTH_NAMES_EN = [
         <!-- Desplegable flotante hacia arriba de resultados de busqueda -->
         @if (searchOpen() && hasSearched()) {
           <div
-            class="absolute bottom-11 left-2 right-2 z-20 max-h-80 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] shadow-2xl flex flex-col"
+            class="animate-popover absolute bottom-14 left-3 right-3 z-20 flex max-h-80 flex-col overflow-hidden rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] shadow-2xl"
           >
             <div class="flex items-center justify-between gap-1 border-b border-[var(--border-subtle)] px-2 py-1.5">
               <div class="flex flex-wrap gap-1">
@@ -225,16 +226,13 @@ const MONTH_NAMES_EN = [
           </div>
         }
 
-        <!-- Buscador ultraminimalista en la esquina izquierda inferior -->
+        <!-- Buscador moderno en la esquina izquierda inferior -->
         <form
-          class="shrink-0 border-t border-[var(--border-subtle)] px-2.5 py-2"
+          class="shrink-0 px-3 pb-3 pt-1"
           (ngSubmit)="runSearch()"
         >
-          <div class="flex items-center gap-2 rounded-md bg-[var(--bg-primary)]/70 px-2 py-1.5 ring-1 ring-transparent transition-shadow focus-within:ring-[var(--accent-color)]/45">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]">
-              <circle cx="11" cy="11" r="7" />
-              <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
-            </svg>
+          <div class="flex items-center gap-2 rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 transition-colors focus-within:border-[var(--accent-color)]">
+            <app-line-icon name="search" [size]="14" class="text-[var(--text-muted)]" />
             <input
               type="text"
               [(ngModel)]="query"
@@ -248,9 +246,10 @@ const MONTH_NAMES_EN = [
               <button
                 type="button"
                 (click)="clearSearch()"
-                class="cursor-pointer text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                aria-label="Clear search"
+                class="flex h-4 w-4 cursor-pointer items-center justify-center rounded-full text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
               >
-                ×
+                <app-line-icon name="close" [size]="12" />
               </button>
             }
           </div>

@@ -57,11 +57,11 @@ describe('App', () => {
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should render CADENZE rail brand', async () => {
+  it('should render minimal rail without logo and show language switcher', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('img[alt="CADENZE"]')).not.toBeNull();
+    expect(compiled.querySelector('img[alt="CADENZE"]')).toBeNull();
     expect(compiled.textContent?.toLowerCase()).toContain('es');
   });
 });

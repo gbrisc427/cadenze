@@ -47,10 +47,10 @@ type PendingAction =
   imports: [FormsModule, JournalPastEditModalComponent],
   host: { class: 'flex h-full min-w-0 flex-1' },
   template: `
-    <div class="flex h-full w-full min-w-0 flex-1 flex-col bg-[var(--bg-primary)]">
+    <div class="flex h-full w-full min-w-0 flex-1 flex-col overflow-hidden rounded-t-2xl border-x border-t border-[var(--border-divider)] bg-[var(--bg-journal)]">
       <!-- Slim Obsidian-style top breadcrumb bar -->
       <header
-        class="flex h-10 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4"
+        class="flex h-10 shrink-0 items-center justify-between gap-3 px-4"
       >
         <div class="flex min-w-0 items-center gap-2.5">
           @if (sidebarCollapsed()) {
@@ -66,7 +66,7 @@ type PendingAction =
             </button>
           }
 
-          <div class="flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-[var(--text-muted)]">
+          <div class="flex min-w-0 items-center gap-1.5 overflow-hidden font-mono text-[11px] text-[var(--text-muted)]">
             <span>journals</span>
             <span class="opacity-40">/</span>
             <span>{{ currentDate().slice(0, 4) }}</span>
@@ -148,17 +148,6 @@ type PendingAction =
               {{ i18n.t().journal.exportZipAll }}
             </option>
           </select>
-
-          @if (rightPanelCollapsed()) {
-            <button
-              type="button"
-              (click)="toggleRightPanel.emit()"
-              [title]="i18n.t().habits.togglePanel"
-              class="cursor-pointer rounded-md px-2 py-1 font-mono text-[11px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--accent-color)]"
-            >
-              {{ i18n.t().habits.title }}
-            </button>
-          }
         </div>
       </header>
 
@@ -247,7 +236,7 @@ type PendingAction =
 
       <!-- Thin Obsidian-style bottom status bar -->
       <footer
-        class="flex h-7 shrink-0 items-center justify-between border-t border-[var(--border-subtle)] bg-[var(--bg-rail)] px-4 font-mono text-[11px] text-[var(--text-muted)]"
+        class="flex h-7 shrink-0 items-center justify-between border-t border-[var(--border-divider)] bg-[var(--bg-journal)] px-4 font-mono text-[11px] text-[var(--text-muted)]"
       >
         <div class="truncate">
           {{ vaultDisplayName() }}

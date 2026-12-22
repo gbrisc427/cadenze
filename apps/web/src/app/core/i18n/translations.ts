@@ -116,6 +116,13 @@ export interface TranslationDictionary {
     streakLabel: string;
     togglePanel: string;
     futureError: string;
+    filterAll: string;
+    completedToday: string;
+    bestStreak: string;
+    activeCount: string;
+    consistency: string;
+    todayLabel: string;
+    weeklyMatrix: string;
   };
   states: {
     title: string;
@@ -144,6 +151,170 @@ export interface TranslationDictionary {
     futureError: string;
     scaleError: string;
     rangeError: string;
+    recordedToday: string;
+    activeCount: string;
+    selectStateHint: string;
+    todayValue: string;
+    linkedGoals: string;
+  };
+  goals: {
+    title: string;
+    newGoal: string;
+    editGoal: string;
+    empty: string;
+    filterAll: string;
+    statusDraft: string;
+    statusActive: string;
+    statusCompleted: string;
+    statusAbandoned: string;
+    typeMilestones: string;
+    typeHabit: string;
+    typeState: string;
+    titleLabel: string;
+    titlePlaceholder: string;
+    descriptionLabel: string;
+    descriptionPlaceholder: string;
+    startDateLabel: string;
+    deadlineLabel: string;
+    computationLabel: string;
+    milestonesLabel: string;
+    addMilestone: string;
+    milestonePlaceholder: string;
+    linkedHabitLabel: string;
+    linkedStateLabel: string;
+    targetValueLabel: string;
+    directionLabel: string;
+    directionAtLeast: string;
+    directionAtMost: string;
+    noHabitsAvailable: string;
+    noStatesAvailable: string;
+    activateAction: string;
+    completeAction: string;
+    abandonAction: string;
+    reopenAction: string;
+    toDraftAction: string;
+    deleteConfirm: string;
+    milestonesShort: string;
+    noDataYet: string;
+    deadlineLabelShort: string;
+    save: string;
+    cancel: string;
+    requiredDeadlineError: string;
+    invalidDatesError: string;
+    invalidTargetError: string;
+    selectEntityError: string;
+    dueToday: string;
+    overdueDays: string;
+    daysLeft: string;
+    boardView: string;
+    listView: string;
+    allTypes: string;
+    nearestDeadline: string;
+    avgProgress: string;
+    moreActions: string;
+  };
+  analytics: {
+    title: string;
+    tabHabits: string;
+    tabStates: string;
+    tabGraph: string;
+    tabGraphShort: string;
+    refresh: string;
+    range1d: string;
+    range7d: string;
+    range30d: string;
+    range90d: string;
+    range180d: string;
+    range365d: string;
+    rangeAll: string;
+    rangeCustom: string;
+    addWidget: string;
+    editWidget: string;
+    deleteWidget: string;
+    widgetTitleLabel: string;
+    widgetDescLabel: string;
+    widgetChartLabel: string;
+    widgetRangeLabel: string;
+    widgetSizeLabel: string;
+    chartRings: string;
+    chartBar: string;
+    chartArea: string;
+    chartHeatmap: string;
+    chartStacked: string;
+    chartKpi: string;
+    currentStreak: string;
+    maxStreak: string;
+    consistency30d: string;
+    totalCompleted: string;
+    heatmapMonthly: string;
+    heatmapAnnual: string;
+    daysLabel: string;
+    noHabits: string;
+    noStates: string;
+    noStatePoints: string;
+    avgLabel: string;
+    minLabel: string;
+    maxLabel: string;
+    recordedDays: string;
+    linkedGoalsTitle: string;
+    omittedNote: string;
+    graphEmpty: string;
+    graphFilters: string;
+    hideIsolated: string;
+    resetLayout: string;
+    selectedNode: string;
+    connections: string;
+    nodeHabit: string;
+    nodeState: string;
+    nodeGoal: string;
+    nodeJournal: string;
+    nodeTag: string;
+    edgeGoalLink: string;
+    edgeReference: string;
+    edgeTag: string;
+  };
+  ui: {
+    cmdPlaceholder: string;
+    cmdEmpty: string;
+    cmdGroupNav: string;
+    cmdGroupActions: string;
+    cmdGroupJournal: string;
+    cmdNewSection: string;
+    cmdToggleLeft: string;
+    cmdToggleRight: string;
+    cmdToggleLang: string;
+    cmdShortcuts: string;
+    profileVault: string;
+    profileAccent: string;
+    profileLanguage: string;
+    profileOpenSettings: string;
+    profileShortcuts: string;
+    profileConnected: string;
+    profileOffline: string;
+    dailyPulse: string;
+    pulseHabits: string;
+    pulseStates: string;
+    pulseGoals: string;
+    tabOverview: string;
+    overviewGoalsDist: string;
+    overviewUpcoming: string;
+    overviewBestStreak: string;
+    overviewActiveGoals: string;
+    overviewNoGoals: string;
+    overviewActivity14d: string;
+    overviewViewAll: string;
+    graphZoomIn: string;
+    graphZoomOut: string;
+    shortcutsTitle: string;
+    shortcutsSubtitle: string;
+    shortcutPalette: string;
+    shortcutNavDashboard: string;
+    shortcutNavAnalytics: string;
+    shortcutNavSettings: string;
+    shortcutToggleLeft: string;
+    shortcutToggleRight: string;
+    shortcutNewSection: string;
+    shortcutHelp: string;
   };
   placeholders: {
     dashboardTitle: string;
@@ -270,6 +441,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       streakLabel: 'racha',
       togglePanel: 'Mostrar u ocultar hábitos',
       futureError: 'No se pueden registrar hábitos en fechas futuras.',
+      filterAll: 'Todos',
+      completedToday: 'Hoy',
+      bestStreak: 'Mejor racha',
+      activeCount: 'Activos',
+      consistency: 'Consistencia',
+      todayLabel: 'Hoy',
+      weeklyMatrix: 'Últimos 7 días',
     },
     states: {
       title: 'Estados',
@@ -298,6 +476,170 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       futureError: 'No se pueden registrar estados en fechas futuras.',
       scaleError: 'La escala mínima debe ser menor que la máxima.',
       rangeError: 'El valor debe estar dentro de la escala configurada.',
+      recordedToday: 'Registrados hoy',
+      activeCount: 'Estados activos',
+      selectStateHint: 'Selecciona un estado para inspeccionar su evolución.',
+      todayValue: 'Valor',
+      linkedGoals: 'Metas vinculadas',
+    },
+    goals: {
+      title: 'Metas',
+      newGoal: 'Nueva meta',
+      editGoal: 'Editar meta',
+      empty: 'No hay metas en este filtro. Crea la primera con +.',
+      filterAll: 'Todas',
+      statusDraft: 'Borrador',
+      statusActive: 'Activa',
+      statusCompleted: 'Completada',
+      statusAbandoned: 'Abandonada',
+      typeMilestones: 'Hitos',
+      typeHabit: 'Hábito',
+      typeState: 'Estado',
+      titleLabel: 'Título',
+      titlePlaceholder: 'Ej. Publicar versión beta',
+      descriptionLabel: 'Descripción (opcional)',
+      descriptionPlaceholder: 'Contexto breve de la meta...',
+      startDateLabel: 'Fecha de inicio',
+      deadlineLabel: 'Fecha límite',
+      computationLabel: 'Mecanismo de cómputo',
+      milestonesLabel: 'Hitos',
+      addMilestone: '+ Hito',
+      milestonePlaceholder: 'Describe el hito...',
+      linkedHabitLabel: 'Hábito vinculado',
+      linkedStateLabel: 'Estado vinculado',
+      targetValueLabel: 'Objetivo numérico',
+      directionLabel: 'Criterio de objetivo',
+      directionAtLeast: 'Al menos (≥)',
+      directionAtMost: 'Como máximo (≤)',
+      noHabitsAvailable: 'Crea un hábito primero para vincularlo.',
+      noStatesAvailable: 'Crea un estado primero para vincularlo.',
+      activateAction: 'Activar',
+      completeAction: 'Completar',
+      abandonAction: 'Abandonar',
+      reopenAction: 'Reabrir',
+      toDraftAction: 'Borrador',
+      deleteConfirm: '¿Eliminar esta meta permanentemente?',
+      milestonesShort: 'hitos',
+      noDataYet: 'Sin registros',
+      deadlineLabelShort: 'Límite',
+      save: 'Guardar',
+      cancel: 'Cancelar',
+      requiredDeadlineError: 'La fecha límite es obligatoria.',
+      invalidDatesError: 'La fecha límite no puede ser anterior a la de inicio.',
+      invalidTargetError: 'El objetivo numérico no es válido para la escala elegida.',
+      selectEntityError: 'Selecciona un hábito o estado vinculado.',
+      dueToday: 'Hoy',
+      overdueDays: 'Vencida',
+      daysLeft: 'd',
+      boardView: 'Tablero',
+      listView: 'Lista',
+      allTypes: 'Todos',
+      nearestDeadline: 'Próximo límite',
+      avgProgress: 'Progreso medio',
+      moreActions: 'Más acciones',
+    },
+    analytics: {
+      title: 'Analítica y Grafo',
+      tabHabits: 'Hábitos',
+      tabStates: 'Estados',
+      tabGraph: 'Grafo de Relaciones',
+      tabGraphShort: 'Grafo',
+      refresh: 'Actualizar',
+      range1d: 'Diaria',
+      range7d: 'Última semana',
+      range30d: 'Último mes',
+      range90d: 'Últimos 3 meses',
+      range180d: 'Últimos 6 meses',
+      range365d: 'Último año',
+      rangeAll: 'Histórico',
+      rangeCustom: 'Personalizado',
+      addWidget: 'Nuevo widget',
+      editWidget: 'Editar widget',
+      deleteWidget: 'Mantén para borrar',
+      widgetTitleLabel: 'Título',
+      widgetDescLabel: 'Descripción',
+      widgetChartLabel: 'Gráfico',
+      widgetRangeLabel: 'Rango',
+      widgetSizeLabel: 'Tamaño',
+      chartRings: 'Anillos',
+      chartBar: 'Barras',
+      chartArea: 'Área',
+      chartHeatmap: 'Heatmap',
+      chartStacked: 'Barra apilada',
+      chartKpi: 'KPI',
+      currentStreak: 'Racha actual',
+      maxStreak: 'Racha máxima',
+      consistency30d: 'Consistencia (30d)',
+      totalCompleted: 'Días completados',
+      heatmapMonthly: 'Mensual',
+      heatmapAnnual: 'Anual',
+      daysLabel: 'días',
+      noHabits: 'No hay hábitos creados todavía.',
+      noStates: 'No hay estados creados todavía.',
+      noStatePoints: 'Aún no hay registros históricos para este estado.',
+      avgLabel: 'Media',
+      minLabel: 'Mínimo',
+      maxLabel: 'Máximo',
+      recordedDays: 'Días registrados',
+      linkedGoalsTitle: 'Metas vinculadas',
+      omittedNote: 'Los días omitidos (null) rompen el trazo; 0 se grafica como valor real.',
+      graphEmpty: 'Aún no hay nodos suficientes para construir el grafo.',
+      graphFilters: 'Filtros',
+      hideIsolated: 'Ocultar aislados',
+      resetLayout: 'Centrar',
+      selectedNode: 'Nodo seleccionado',
+      connections: 'Conexiones',
+      nodeHabit: 'Hábito',
+      nodeState: 'Estado',
+      nodeGoal: 'Meta',
+      nodeJournal: 'Diario',
+      nodeTag: '#Etiqueta',
+      edgeGoalLink: 'Meta → Métrica',
+      edgeReference: 'Referencia',
+      edgeTag: 'Etiqueta',
+    },
+    ui: {
+      cmdPlaceholder: 'Ir a una vista, acción o buscar en tu diario...',
+      cmdEmpty: 'Sin resultados para esta búsqueda.',
+      cmdGroupNav: 'Navegación',
+      cmdGroupActions: 'Acciones rápidas',
+      cmdGroupJournal: 'En tu diario',
+      cmdNewSection: 'Nueva sección en el diario',
+      cmdToggleLeft: 'Mostrar u ocultar árbol de diarios',
+      cmdToggleRight: 'Mostrar u ocultar inspector lateral',
+      cmdToggleLang: 'Cambiar idioma (ES / EN)',
+      cmdShortcuts: 'Ver atajos de teclado',
+      profileVault: 'Bóveda activa',
+      profileAccent: 'Acento',
+      profileLanguage: 'Idioma',
+      profileOpenSettings: 'Ajustes completos',
+      profileShortcuts: 'Atajos de teclado',
+      profileConnected: 'IPC conectado',
+      profileOffline: '100% local',
+      dailyPulse: 'Pulso del día',
+      pulseHabits: 'Hábitos',
+      pulseStates: 'Estados',
+      pulseGoals: 'Metas',
+      tabOverview: 'Resumen',
+      overviewGoalsDist: 'Distribución de metas',
+      overviewUpcoming: 'Próximas a vencer',
+      overviewBestStreak: 'Mejor racha activa',
+      overviewActiveGoals: 'metas activas',
+      overviewNoGoals: 'Crea tu primera meta desde el Diario.',
+      overviewActivity14d: 'Actividad (14d)',
+      overviewViewAll: 'Ver detalle →',
+      graphZoomIn: 'Acercar',
+      graphZoomOut: 'Alejar',
+      shortcutsTitle: 'Atajos de teclado',
+      shortcutsSubtitle: 'Navega por CADENZE sin soltar el teclado.',
+      shortcutPalette: 'Abrir paleta de comandos',
+      shortcutNavDashboard: 'Ir a Diario',
+      shortcutNavAnalytics: 'Ir a Analítica',
+      shortcutNavSettings: 'Ir a Ajustes',
+      shortcutToggleLeft: 'Alternar barra de diarios',
+      shortcutToggleRight: 'Alternar inspector lateral',
+      shortcutNewSection: 'Nueva sección en el diario',
+      shortcutHelp: 'Mostrar esta guía',
     },
     placeholders: {
       dashboardTitle: 'Hub Diario',
@@ -422,6 +764,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       streakLabel: 'streak',
       togglePanel: 'Toggle habits panel',
       futureError: 'Cannot log habits on future dates.',
+      filterAll: 'All',
+      completedToday: 'Today',
+      bestStreak: 'Best streak',
+      activeCount: 'Active',
+      consistency: 'Consistency',
+      todayLabel: 'Today',
+      weeklyMatrix: 'Last 7 days',
     },
     states: {
       title: 'States',
@@ -450,6 +799,170 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       futureError: 'Cannot log states on future dates.',
       scaleError: 'Minimum scale must be less than maximum scale.',
       rangeError: 'Value must be inside the configured scale.',
+      recordedToday: 'Logged today',
+      activeCount: 'Active states',
+      selectStateHint: 'Select a state to inspect its evolution.',
+      todayValue: 'Value',
+      linkedGoals: 'Linked goals',
+    },
+    goals: {
+      title: 'Goals',
+      newGoal: 'New goal',
+      editGoal: 'Edit goal',
+      empty: 'No goals match this filter. Create your first one with +.',
+      filterAll: 'All',
+      statusDraft: 'Draft',
+      statusActive: 'Active',
+      statusCompleted: 'Completed',
+      statusAbandoned: 'Abandoned',
+      typeMilestones: 'Milestones',
+      typeHabit: 'Habit',
+      typeState: 'State',
+      titleLabel: 'Title',
+      titlePlaceholder: 'e.g. Ship beta release',
+      descriptionLabel: 'Description (optional)',
+      descriptionPlaceholder: 'Short goal context...',
+      startDateLabel: 'Start date',
+      deadlineLabel: 'Deadline',
+      computationLabel: 'Progress engine',
+      milestonesLabel: 'Milestones',
+      addMilestone: '+ Milestone',
+      milestonePlaceholder: 'Describe milestone...',
+      linkedHabitLabel: 'Linked habit',
+      linkedStateLabel: 'Linked state',
+      targetValueLabel: 'Target value',
+      directionLabel: 'Target rule',
+      directionAtLeast: 'At least (≥)',
+      directionAtMost: 'At most (≤)',
+      noHabitsAvailable: 'Create a habit first to link it.',
+      noStatesAvailable: 'Create a state first to link it.',
+      activateAction: 'Activate',
+      completeAction: 'Complete',
+      abandonAction: 'Abandon',
+      reopenAction: 'Reopen',
+      toDraftAction: 'Draft',
+      deleteConfirm: 'Delete this goal permanently?',
+      milestonesShort: 'milestones',
+      noDataYet: 'No logs yet',
+      deadlineLabelShort: 'Due',
+      save: 'Save',
+      cancel: 'Cancel',
+      requiredDeadlineError: 'Deadline is required.',
+      invalidDatesError: 'Deadline cannot be earlier than start date.',
+      invalidTargetError: 'Target value is invalid for the selected scale.',
+      selectEntityError: 'Select a linked habit or state.',
+      dueToday: 'Today',
+      overdueDays: 'Overdue',
+      daysLeft: 'd',
+      boardView: 'Board',
+      listView: 'List',
+      allTypes: 'All',
+      nearestDeadline: 'Next deadline',
+      avgProgress: 'Avg progress',
+      moreActions: 'More actions',
+    },
+    analytics: {
+      title: 'Analytics & Graph',
+      tabHabits: 'Habits',
+      tabStates: 'States',
+      tabGraph: 'Relationship Graph',
+      tabGraphShort: 'Graph',
+      refresh: 'Refresh',
+      range1d: 'Daily',
+      range7d: 'Last week',
+      range30d: 'Last month',
+      range90d: 'Last 3 months',
+      range180d: 'Last 6 months',
+      range365d: 'Last year',
+      rangeAll: 'All time',
+      rangeCustom: 'Custom',
+      addWidget: 'New widget',
+      editWidget: 'Edit widget',
+      deleteWidget: 'Hold to delete',
+      widgetTitleLabel: 'Title',
+      widgetDescLabel: 'Description',
+      widgetChartLabel: 'Chart',
+      widgetRangeLabel: 'Range',
+      widgetSizeLabel: 'Size',
+      chartRings: 'Rings',
+      chartBar: 'Bars',
+      chartArea: 'Area',
+      chartHeatmap: 'Heatmap',
+      chartStacked: 'Stacked bar',
+      chartKpi: 'KPI',
+      currentStreak: 'Current streak',
+      maxStreak: 'Best streak',
+      consistency30d: 'Consistency (30d)',
+      totalCompleted: 'Completed days',
+      heatmapMonthly: 'Monthly',
+      heatmapAnnual: 'Annual',
+      daysLabel: 'days',
+      noHabits: 'No habits created yet.',
+      noStates: 'No states created yet.',
+      noStatePoints: 'No historical logs for this state yet.',
+      avgLabel: 'Average',
+      minLabel: 'Min',
+      maxLabel: 'Max',
+      recordedDays: 'Recorded days',
+      linkedGoalsTitle: 'Linked goals',
+      omittedNote: 'Omitted days (null) break the line; 0 is plotted as a real value.',
+      graphEmpty: 'Not enough nodes yet to render the graph.',
+      graphFilters: 'Filters',
+      hideIsolated: 'Hide isolated',
+      resetLayout: 'Reset',
+      selectedNode: 'Selected node',
+      connections: 'Connections',
+      nodeHabit: 'Habit',
+      nodeState: 'State',
+      nodeGoal: 'Goal',
+      nodeJournal: 'Journal',
+      nodeTag: '#Tag',
+      edgeGoalLink: 'Goal → Metric',
+      edgeReference: 'Reference',
+      edgeTag: 'Tag',
+    },
+    ui: {
+      cmdPlaceholder: 'Jump to a view, action or search journal...',
+      cmdEmpty: 'No matching commands or entries.',
+      cmdGroupNav: 'Navigation',
+      cmdGroupActions: 'Quick actions',
+      cmdGroupJournal: 'Journal matches',
+      cmdNewSection: 'New journal section',
+      cmdToggleLeft: 'Toggle journal sidebar',
+      cmdToggleRight: 'Toggle right inspector',
+      cmdToggleLang: 'Switch language (ES / EN)',
+      cmdShortcuts: 'View keyboard shortcuts',
+      profileVault: 'Active vault',
+      profileAccent: 'Accent',
+      profileLanguage: 'Language',
+      profileOpenSettings: 'Full settings',
+      profileShortcuts: 'Keyboard shortcuts',
+      profileConnected: 'IPC connected',
+      profileOffline: '100% local',
+      dailyPulse: 'Daily pulse',
+      pulseHabits: 'Habits',
+      pulseStates: 'States',
+      pulseGoals: 'Goals',
+      tabOverview: 'Overview',
+      overviewGoalsDist: 'Goals breakdown',
+      overviewUpcoming: 'Upcoming deadlines',
+      overviewBestStreak: 'Best active streak',
+      overviewActiveGoals: 'active goals',
+      overviewNoGoals: 'Create your first goal in the Journal view.',
+      overviewActivity14d: 'Activity (14d)',
+      overviewViewAll: 'Details →',
+      graphZoomIn: 'Zoom in',
+      graphZoomOut: 'Zoom out',
+      shortcutsTitle: 'Keyboard shortcuts',
+      shortcutsSubtitle: 'Move through CADENZE without leaving the keyboard.',
+      shortcutPalette: 'Open command palette',
+      shortcutNavDashboard: 'Go to Journal',
+      shortcutNavAnalytics: 'Go to Analytics',
+      shortcutNavSettings: 'Go to Settings',
+      shortcutToggleLeft: 'Toggle journal sidebar',
+      shortcutToggleRight: 'Toggle right inspector',
+      shortcutNewSection: 'New journal section',
+      shortcutHelp: 'Show this guide',
     },
     placeholders: {
       dashboardTitle: 'Daily Hub',

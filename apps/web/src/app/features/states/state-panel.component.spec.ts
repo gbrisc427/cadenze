@@ -192,7 +192,7 @@ describe('StatePanelComponent (Nivel 3 — null vs 0)', () => {
     await component.onSaveState({ name: 'Fallo', minScale: 0, maxScale: 10, decimalPlaces: 0 });
     fixture.detectChanges();
 
-    expect(component.formModalOpen()).toBe(true);
+    expect(component.createOpen()).toBe(true);
     expect(component.formError()).toContain('ELECTRON_RESTART_REQUIRED');
   });
 });

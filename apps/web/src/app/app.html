@@ -1,82 +1,203 @@
-<div class="flex h-screen w-screen overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)]">
-  <!-- Minimal Obsidian-style left icon rail -->
-  <aside
-    class="flex h-full w-12 shrink-0 flex-col items-center justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-rail)] py-3"
+<div class="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)]">
+  <!-- Integrated titlebar matching navbar background (--bg-rail) -->
+  <header
+    class="app-drag-region flex h-[44px] shrink-0 select-none items-center justify-between gap-3 bg-[var(--bg-rail)] px-3.5"
   >
-    <div class="flex flex-col items-center gap-3">
-      <a
-        [routerLink]="vaultStore.hasVault() ? '/dashboard' : '/welcome'"
-        title="CADENZE"
-        class="flex h-8 w-8 items-center justify-center rounded-md opacity-90 transition-opacity hover:opacity-100"
-      >
-        <img src="logo.svg" alt="CADENZE" class="h-6 w-6" />
-      </a>
+    <!-- Left: macOS traffic lights clearance + Antigravity left panel toggle + vault name -->
+    <div class="app-no-drag flex min-w-0 items-center gap-2 pl-[72px]">
+      @if (vaultStore.hasVault() && isDashboardRoute()) {
+        <button
+          type="button"
+          data-testid="topbar-toggle-left"
+          (click)="shortcuts.toggleLeftSidebar()"
+          [title]="i18n.t().journal.toggleSidebar + ' (' + shortcuts.modKeyLabel + 'B)'"
+          [attr.aria-label]="i18n.t().journal.toggleSidebar"
+          [class.bg-[var(--bg-elevated)]]="shortcuts.leftSidebarOpen()"
+          [class.text-[var(--accent-color)]]="shortcuts.leftSidebarOpen()"
+          class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+        >
+          <app-line-icon name="panel-left" [size]="16" [filled]="shortcuts.leftSidebarOpen()" />
+        </button>
+      }
 
-      @if (vaultStore.hasVault()) {
-        <nav class="mt-2 flex flex-col items-center gap-1.5">
-          <a
-            routerLink="/dashboard"
-            routerLinkActive="text-[var(--accent-color)] bg-[var(--bg-elevated)]"
-            [title]="i18n.t().nav.dashboard"
-            [attr.aria-label]="i18n.t().nav.dashboard"
-            class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-[18px] w-[18px]">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5M9 13h6M9 17h4" />
-            </svg>
-          </a>
-
-          <a
-            routerLink="/analytics"
-            routerLinkActive="text-[var(--accent-color)] bg-[var(--bg-elevated)]"
-            [title]="i18n.t().nav.analytics"
-            [attr.aria-label]="i18n.t().nav.analytics"
-            class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-[18px] w-[18px]">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 19h16M7 16v-5M12 16V7M17 16v-3" />
-            </svg>
-          </a>
-
-          <a
-            routerLink="/settings"
-            routerLinkActive="text-[var(--accent-color)] bg-[var(--bg-elevated)]"
-            [title]="i18n.t().nav.settings"
-            [attr.aria-label]="i18n.t().nav.settings"
-            class="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-[18px] w-[18px]">
-              <circle cx="12" cy="12" r="3" />
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 .99-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51.99H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" />
-            </svg>
-          </a>
-        </nav>
+      @if (vaultName()) {
+        <span class="hidden truncate font-mono text-[11px] font-medium text-[var(--text-muted)] sm:inline">
+          {{ vaultName() }}
+        </span>
       }
     </div>
 
-    <div class="flex flex-col items-center gap-2">
+    <!-- Center: Global search / command palette trigger -->
+    <div class="app-no-drag flex flex-1 justify-center">
       <button
         type="button"
+        data-testid="topbar-search"
+        (click)="shortcuts.toggleCommandPalette()"
+        [attr.aria-label]="i18n.t().ui.shortcutPalette"
+        class="flex w-64 max-w-[36vw] cursor-pointer items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)]/70 px-2.5 py-1 text-[11px] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+      >
+        <span class="flex min-w-0 items-center gap-2">
+          <app-line-icon name="search" [size]="13" />
+          <span class="truncate">{{ i18n.language() === 'en' ? 'Search...' : 'Buscar...' }}</span>
+        </span>
+        <span class="shrink-0 font-mono text-[10px] opacity-70">{{ shortcuts.modKeyLabel }}K</span>
+      </button>
+    </div>
+
+    <!-- Right: Language toggle, keyboard shortcuts, Antigravity right panel toggle -->
+    <div class="app-no-drag flex shrink-0 items-center gap-1.5">
+      <button
+        type="button"
+        data-testid="topbar-lang"
         (click)="switchLanguage(i18n.language() === 'es' ? 'en' : 'es')"
         [title]="i18n.language() === 'es' ? 'Switch to English' : 'Cambiar a Español'"
-        class="cursor-pointer rounded px-1.5 py-1 font-mono text-[10px] font-semibold uppercase text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--accent-color)]"
+        class="h-7 cursor-pointer rounded-md px-2 font-mono text-[10px] font-bold uppercase text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--accent-color)]"
       >
         {{ i18n.language() }}
       </button>
 
-      @if (userConfigStore.config(); as cfg) {
-        <div
-          [title]="cfg.username"
-          class="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] font-mono text-[11px] font-semibold uppercase text-[var(--accent-color)]"
+      <button
+        type="button"
+        data-testid="topbar-shortcuts"
+        (click)="shortcuts.toggleShortcutsModal()"
+        [title]="i18n.t().ui.profileShortcuts + ' (' + shortcuts.modKeyLabel + '/)'"
+        [attr.aria-label]="i18n.t().ui.profileShortcuts"
+        class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+      >
+        <app-line-icon name="keyboard" [size]="15" />
+      </button>
+
+      @if (vaultStore.hasVault() && isDashboardRoute()) {
+        <button
+          type="button"
+          data-testid="topbar-toggle-right"
+          (click)="shortcuts.toggleRightInspector()"
+          [title]="i18n.t().habits.togglePanel + ' (' + shortcuts.modKeyLabel + 'I)'"
+          [attr.aria-label]="i18n.t().habits.togglePanel"
+          [class.bg-[var(--bg-elevated)]]="shortcuts.rightInspectorOpen()"
+          [class.text-[var(--accent-color)]]="shortcuts.rightInspectorOpen()"
+          class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
         >
-          {{ cfg.username.slice(0, 1) }}
-        </div>
+          <app-line-icon name="panel-right" [size]="16" [filled]="shortcuts.rightInspectorOpen()" />
+        </button>
       }
     </div>
-  </aside>
+  </header>
 
-  <main class="h-full min-w-0 flex-1 overflow-hidden">
-    <router-outlet />
-  </main>
+  <div class="flex min-h-0 flex-1 overflow-hidden">
+    <!-- Minimalist left rail: 5 dynamic line-md icons (active = lighter bg + filled accent icon) -->
+    <aside
+      class="relative z-30 flex h-full w-14 shrink-0 flex-col items-center justify-between bg-[var(--bg-rail)] py-3"
+    >
+      <div class="flex flex-col items-center gap-2">
+        @if (vaultStore.hasVault()) {
+          <nav class="flex flex-col items-center gap-1.5" aria-label="Primary navigation">
+            <a
+              routerLink="/dashboard"
+              routerLinkActive="bg-[var(--bg-elevated)] text-[var(--accent-color)]"
+              #rlaDashboard="routerLinkActive"
+              [attr.aria-label]="i18n.t().nav.dashboard"
+              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+            >
+              <app-line-icon name="journal" [size]="20" [filled]="rlaDashboard.isActive" />
+              <span class="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+                {{ i18n.t().nav.dashboard }}
+              </span>
+            </a>
+
+            <a
+              routerLink="/habits"
+              routerLinkActive="bg-[var(--bg-elevated)] text-[var(--accent-color)]"
+              #rlaHabits="routerLinkActive"
+              [attr.aria-label]="i18n.t().habits.title"
+              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+            >
+              <app-line-icon name="habits" [size]="20" [filled]="rlaHabits.isActive" />
+              <span class="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+                {{ i18n.t().habits.title }}
+              </span>
+            </a>
+
+            <a
+              routerLink="/states"
+              routerLinkActive="bg-[var(--bg-elevated)] text-[var(--accent-color)]"
+              #rlaStates="routerLinkActive"
+              [attr.aria-label]="i18n.t().states.title"
+              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+            >
+              <app-line-icon name="states" [size]="20" [filled]="rlaStates.isActive" />
+              <span class="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+                {{ i18n.t().states.title }}
+              </span>
+            </a>
+
+            <a
+              routerLink="/goals"
+              routerLinkActive="bg-[var(--bg-elevated)] text-[var(--accent-color)]"
+              #rlaGoals="routerLinkActive"
+              [attr.aria-label]="i18n.t().goals.title"
+              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+            >
+              <app-line-icon name="goals" [size]="20" [filled]="rlaGoals.isActive" />
+              <span class="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+                {{ i18n.t().goals.title }}
+              </span>
+            </a>
+
+            <a
+              routerLink="/analytics"
+              routerLinkActive="bg-[var(--bg-elevated)] text-[var(--accent-color)]"
+              #rlaAnalytics="routerLinkActive"
+              [attr.aria-label]="i18n.t().nav.analytics"
+              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+            >
+              <app-line-icon name="analytics" [size]="20" [filled]="rlaAnalytics.isActive" />
+              <span class="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+                {{ i18n.t().nav.analytics }}
+              </span>
+            </a>
+          </nav>
+        }
+      </div>
+
+      <div class="flex flex-col items-center gap-2">
+        @if (userConfigStore.config(); as cfg) {
+          <button
+            type="button"
+            (click)="profilePopoverOpen.set(!profilePopoverOpen())"
+            [attr.aria-label]="cfg.username"
+            class="group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-[var(--border-strong)] bg-[var(--surface-aux)] font-mono text-xs font-bold uppercase text-[var(--text-primary)] transition-transform hover:scale-105"
+          >
+            {{ cfg.username.slice(0, 1) }}
+            <span
+              class="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-rail)]"
+              [style.background-color]="isDesktopBridge() ? 'var(--accent-color)' : 'rgba(238,227,225,0.3)'"
+            ></span>
+          </button>
+        }
+      </div>
+    </aside>
+
+    <main class="h-full min-w-0 flex-1 overflow-hidden">
+      <router-outlet />
+    </main>
+  </div>
 </div>
+
+@if (profilePopoverOpen() && userConfigStore.config(); as cfg) {
+  <app-profile-popover
+    [username]="cfg.username"
+    [vaultPath]="vaultStore.vaultPath()"
+    [accentColor]="cfg.accentColor"
+    [language]="i18n.language()"
+    [connected]="isDesktopBridge()"
+    (selectAccent)="switchAccent($event)"
+    (selectLanguage)="switchLanguage($event)"
+    (openSettings)="openSettingsFromPopover()"
+    (openShortcuts)="openShortcutsFromPopover()"
+    (close)="profilePopoverOpen.set(false)"
+  />
+}
+
+<app-command-palette />
+<app-shortcuts-modal />
