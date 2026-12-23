@@ -22,10 +22,12 @@ import {
   host: { class: 'block h-full' },
   template: `
     <article
-      class="group flex h-full min-h-[144px] flex-col justify-between gap-4 rounded-2xl border-[1.5px] bg-[var(--bg-card)] p-4 transition-colors duration-[220ms]"
-      [class.opacity-50]="dragging()"
-      [class.ring-2]="dropTarget()"
-      [class.ring-[var(--accent-color)]]="dropTarget()"
+      class="group flex h-full min-h-[144px] flex-col justify-between gap-4 rounded-2xl border-[1.5px] bg-[var(--bg-card)] p-4 transition-all duration-[180ms]"
+      [class.opacity-85]="dragging()"
+      [class.scale-[0.99]]="dragging()"
+      [class.shadow-xl]="dragging()"
+      [class.ring-2]="dragging()"
+      [class.ring-[var(--accent-color)]]="dragging()"
       [style.border-color]="isCompleted() ? 'var(--accent-color)' : 'var(--border-subtle)'"
     >
       <!-- Top row: input (left) + mini-heatmap (right) -->
@@ -237,7 +239,6 @@ export class HabitCardComponent {
   readonly selectedDate = input.required<string>();
   readonly todayDate = input.required<string>();
   readonly dragging = input<boolean>(false);
-  readonly dropTarget = input<boolean>(false);
 
   readonly toggleBoolean = output<boolean>();
   readonly changeValue = output<number>();

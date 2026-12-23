@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import type {
   StateAnalyticsSeries,
   StateChartRange,
@@ -14,6 +14,7 @@ import { UserConfigStoreService } from '../../core/services/user-config-store.se
 import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 import { FilterSelectComponent, type FilterSelectOption } from '../../shared/ui/filter-select.component';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
+import { PointerReorderController, mergeVisibleOrder } from '../../shared/ui/pointer-reorder.helper';
 import { RollingNumberComponent } from '../../shared/ui/rolling-number.component';
 import { StateCardComponent } from './state-card.component';
 import { StateDeleteModalComponent } from './state-delete-modal.component';
@@ -22,20 +23,9 @@ import {
   computeStatePeriodCoverage,
   computeStatePeriodStats,
   filterStatePointsForPeriod,
-  reorderStateIds,
   resolveEffectiveStateChartRange,
   sortStateItems,
 } from './states-chart.helper';
-
-let emptyStateDragImage: HTMLCanvasElement | null = null;
-function getEmptyDragImage(): HTMLCanvasElement {
-  if (!emptyStateDragImage) {
-    emptyStateDragImage = document.createElement('canvas');
-    emptyStateDragImage.width = 1;
-    emptyStateDragImage.height = 1;
-  }
-  return emptyStateDragImage;
-}
 
 function formatDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -158,21 +148,16 @@ function formatDateKey(d: Date): string {
             </div>
           }
         } @else {
-          @if (sortedItems().length === 0) {
+          @if (displayedItems().length === 0) {
             <div class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-12 text-center text-xs text-[var(--text-muted)]">
               {{ i18n.t().states.empty }}
             </div>
           } @else {
-            <div class="space-y-5">
-              @for (item of sortedItems(); track item.state.id) {
+            <div #statesList class="space-y-5">
+              @for (item of displayedItems(); track item.state.id) {
                 <div
-                  draggable="true"
-                  [attr.data-state-id]="item.state.id"
-                  (dragstart)="onDragStart($event, item.state.id)"
-                  (dragover)="onDragOver($event, item.state.id)"
-                  (dragleave)="onDragLeave(item.state.id)"
-                  (drop)="onDrop($event, item.state.id)"
-                  (dragend)="onDragEnd()"
+                  [attr.data-reorder-id]="item.state.id"
+                  (pointerdown)="onCardPointerDown($event, item.state.id)"
                   class="cursor-grab active:cursor-grabbing"
                 >
                   <app-state-card
@@ -181,8 +166,7 @@ function formatDateKey(d: Date): string {
                     [chartRange]="effectiveRangeFor(item.state)"
                     [selectedDate]="selectedDate()"
                     [todayDate]="todayDate"
-                    [dragging]="draggedStateId() === item.state.id"
-                    [dropTarget]="dragOverStateId() === item.state.id && draggedStateId() !== item.state.id"
+                    [dragging]="reorder.draggingId() === item.state.id"
                     (changeValue)="onLogValue(item.state.id, $event)"
                     (selectDate)="onDateChange($event)"
                     (edit)="openEditModal(item.state)"
@@ -235,11 +219,14 @@ function formatDateKey(d: Date): string {
     }
   `,
 })
-export class StatesPageComponent implements OnInit {
+export class StatesPageComponent implements OnInit, OnDestroy {
+  @ViewChild('statesList') private statesListRef?: ElementRef<HTMLElement>;
+
   private readonly stateGateway = inject(STATE_GATEWAY);
   private readonly analyticsGateway = inject(ANALYTICS_GATEWAY);
   private readonly userConfigStore = inject(UserConfigStoreService);
   readonly i18n = inject(I18nService);
+  readonly reorder = new PointerReorderController();
 
   readonly todayDate = formatDateKey(new Date());
   readonly selectedDate = signal(this.todayDate);
@@ -256,8 +243,6 @@ export class StatesPageComponent implements OnInit {
   readonly formError = signal<string | null>(null);
   readonly editingState = signal<StateDefinition | null>(null);
   readonly pendingDeleteState = signal<StateDefinition | null>(null);
-  readonly draggedStateId = signal<string | null>(null);
-  readonly dragOverStateId = signal<string | null>(null);
 
   readonly globalChartFilter = computed<StateGlobalChartFilter>(
     () => this.userConfigStore.config()?.statesChartFilter ?? 'MONTH',
@@ -340,6 +325,14 @@ export class StatesPageComponent implements OnInit {
     ),
   );
 
+  readonly displayedItems = computed(() => {
+    const live = this.reorder.liveOrder();
+    const base = this.sortedItems();
+    if (!live) return base;
+    const byId = new Map(base.map((item) => [item.state.id, item]));
+    return live.map((id) => byId.get(id)).filter((item): item is StateDayItem => Boolean(item));
+  });
+
   async ngOnInit(): Promise<void> {
     if (!this.userConfigStore.config()) {
       try {
@@ -349,6 +342,10 @@ export class StatesPageComponent implements OnInit {
       }
     }
     await this.reloadAll();
+  }
+
+  ngOnDestroy(): void {
+    this.reorder.destroy();
   }
 
   async onGlobalChartFilterChange(value: string): Promise<void> {
@@ -379,47 +376,18 @@ export class StatesPageComponent implements OnInit {
     }
   }
 
-  onDragStart(event: DragEvent, stateId: string): void {
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('input, button, select, textarea')) {
-      event.preventDefault();
-      return;
-    }
-    this.draggedStateId.set(stateId);
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', stateId);
-      event.dataTransfer.setDragImage(getEmptyDragImage(), 0, 0);
-    }
+  onCardPointerDown(event: PointerEvent, stateId: string): void {
+    const visibleIds = this.sortedItems().map((i) => i.state.id);
+    this.reorder.start(event, stateId, visibleIds, this.statesListRef?.nativeElement, (nextVisible) => {
+      void this.commitStateOrder(nextVisible);
+    });
   }
 
-  onDragOver(event: DragEvent, targetId: string): void {
-    const draggedId = this.draggedStateId();
-    if (!draggedId || draggedId === targetId) return;
-    event.preventDefault();
-    if (event.dataTransfer) {
-      event.dataTransfer.dropEffect = 'move';
-    }
-    this.dragOverStateId.set(targetId);
-  }
-
-  onDragLeave(targetId: string): void {
-    if (this.dragOverStateId() === targetId) {
-      this.dragOverStateId.set(null);
-    }
-  }
-
-  async onDrop(event: DragEvent, targetId: string): Promise<void> {
-    event.preventDefault();
-    const draggedId = this.draggedStateId() ?? event.dataTransfer?.getData('text/plain') ?? null;
-    this.onDragEnd();
-    if (!draggedId || draggedId === targetId) return;
-
-    const nextOrder = reorderStateIds(
+  private async commitStateOrder(reorderedVisibleIds: string[]): Promise<void> {
+    const nextOrder = mergeVisibleOrder(
       this.items().map((i) => i.state.id),
       this.customOrder(),
-      draggedId,
-      targetId,
+      reorderedVisibleIds,
     );
     try {
       await this.userConfigStore.update({
@@ -429,11 +397,6 @@ export class StatesPageComponent implements OnInit {
     } catch (err) {
       this.errorMessage.set(err instanceof Error ? err.message : String(err));
     }
-  }
-
-  onDragEnd(): void {
-    this.draggedStateId.set(null);
-    this.dragOverStateId.set(null);
   }
 
   effectiveRangeFor(state: StateDefinition): StateChartRange {

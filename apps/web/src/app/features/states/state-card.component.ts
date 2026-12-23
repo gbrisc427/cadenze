@@ -28,11 +28,13 @@ import {
   host: { class: 'block' },
   template: `
     <article
-      class="group rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 transition-colors duration-[220ms] hover:border-[var(--border-strong)]"
+      class="group rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 transition-all duration-[180ms] hover:border-[var(--border-strong)]"
       [class.omitted-pattern]="isOmitted()"
-      [class.opacity-50]="dragging()"
-      [class.ring-2]="dropTarget()"
-      [class.ring-[var(--accent-color)]]="dropTarget()"
+      [class.opacity-85]="dragging()"
+      [class.scale-[0.99]]="dragging()"
+      [class.shadow-xl]="dragging()"
+      [class.ring-2]="dragging()"
+      [class.ring-[var(--accent-color)]]="dragging()"
     >
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
         <!-- Left column: name, daily input, avg/min/max KPIs -->
@@ -190,7 +192,6 @@ export class StateCardComponent {
   readonly selectedDate = input.required<string>();
   readonly todayDate = input.required<string>();
   readonly dragging = input<boolean>(false);
-  readonly dropTarget = input<boolean>(false);
 
   readonly changeValue = output<number | null>();
   readonly selectDate = output<string>();

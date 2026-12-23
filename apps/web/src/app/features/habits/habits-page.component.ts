@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import type {
   HabitAnalyticsSummary,
   HabitDayItem,
@@ -14,6 +14,7 @@ import { UserConfigStoreService } from '../../core/services/user-config-store.se
 import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 import { FilterSelectComponent, type FilterSelectOption } from '../../shared/ui/filter-select.component';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
+import { PointerReorderController, mergeVisibleOrder } from '../../shared/ui/pointer-reorder.helper';
 import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
 import { HabitCardComponent } from './habit-card.component';
 import { HabitCollectiveSummaryComponent } from './habit-collective-summary.component';
@@ -24,22 +25,11 @@ import {
   computeCollectiveCompliance,
   computeCollectiveStreak,
   computeHabitPeriodMetrics,
-  reorderHabitIds,
   resolveEffectiveHeatmapRange,
   sortHabitItems,
 } from './habits-heatmap.helper';
 
 type HabitFilter = 'ALL' | 'BOOLEAN' | 'DISCRETE' | 'ARCHIVED';
-
-let emptyHabitDragImage: HTMLCanvasElement | null = null;
-function getEmptyDragImage(): HTMLCanvasElement {
-  if (!emptyHabitDragImage) {
-    emptyHabitDragImage = document.createElement('canvas');
-    emptyHabitDragImage.width = 1;
-    emptyHabitDragImage.height = 1;
-  }
-  return emptyHabitDragImage;
-}
 
 function formatDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -147,22 +137,17 @@ function formatDateKey(d: Date): string {
             (selectDate)="onDateChange($event)"
           />
 
-          <!-- 2-column individual habit card grid (drag-to-reorder without resizing) -->
-          @if (sortedItems().length === 0) {
+          <!-- 2-column individual habit card grid (Pointer Events live reorder) -->
+          @if (displayedItems().length === 0) {
             <div class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-12 text-center text-xs text-[var(--text-muted)]">
               {{ i18n.t().habits.empty }}
             </div>
           } @else {
-            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-              @for (item of sortedItems(); track item.habit.id) {
+            <div #habitsGrid class="grid grid-cols-1 gap-4 md:grid-cols-2">
+              @for (item of displayedItems(); track item.habit.id) {
                 <div
-                  draggable="true"
-                  [attr.data-habit-id]="item.habit.id"
-                  (dragstart)="onDragStart($event, item.habit.id)"
-                  (dragover)="onDragOver($event, item.habit.id)"
-                  (dragleave)="onDragLeave(item.habit.id)"
-                  (drop)="onDrop($event, item.habit.id)"
-                  (dragend)="onDragEnd()"
+                  [attr.data-reorder-id]="item.habit.id"
+                  (pointerdown)="onCardPointerDown($event, item.habit.id)"
                   class="cursor-grab active:cursor-grabbing"
                 >
                   <app-habit-card
@@ -171,8 +156,7 @@ function formatDateKey(d: Date): string {
                     [heatmapRange]="effectiveRangeFor(item.habit)"
                     [selectedDate]="selectedDate()"
                     [todayDate]="todayDate"
-                    [dragging]="draggedHabitId() === item.habit.id"
-                    [dropTarget]="dragOverHabitId() === item.habit.id && draggedHabitId() !== item.habit.id"
+                    [dragging]="reorder.draggingId() === item.habit.id"
                     (toggleBoolean)="onToggleDayBoolean(item.habit.id, selectedDate(), $event)"
                     (changeValue)="onLogDiscrete(item.habit.id, selectedDate(), $event)"
                     (edit)="openEditModal(item.habit)"
@@ -225,11 +209,14 @@ function formatDateKey(d: Date): string {
     }
   `,
 })
-export class HabitsPageComponent implements OnInit {
+export class HabitsPageComponent implements OnInit, OnDestroy {
+  @ViewChild('habitsGrid') private habitsGridRef?: ElementRef<HTMLElement>;
+
   private readonly habitGateway = inject(HABIT_GATEWAY);
   private readonly analyticsGateway = inject(ANALYTICS_GATEWAY);
   private readonly userConfigStore = inject(UserConfigStoreService);
   readonly i18n = inject(I18nService);
+  readonly reorder = new PointerReorderController();
 
   readonly todayDate = formatDateKey(new Date());
   readonly selectedDate = signal(this.todayDate);
@@ -246,8 +233,6 @@ export class HabitsPageComponent implements OnInit {
   readonly formError = signal<string | null>(null);
   readonly editingHabit = signal<HabitDefinition | null>(null);
   readonly pendingDeleteHabit = signal<HabitDefinition | null>(null);
-  readonly draggedHabitId = signal<string | null>(null);
-  readonly dragOverHabitId = signal<string | null>(null);
 
   readonly globalHeatmapFilter = computed<HabitGlobalHeatmapFilter>(
     () => this.userConfigStore.config()?.habitsHeatmapFilter ?? 'WEEK',
@@ -328,6 +313,14 @@ export class HabitsPageComponent implements OnInit {
     ),
   );
 
+  readonly displayedItems = computed(() => {
+    const live = this.reorder.liveOrder();
+    const base = this.sortedItems();
+    if (!live) return base;
+    const byId = new Map(base.map((item) => [item.habit.id, item]));
+    return live.map((id) => byId.get(id)).filter((item): item is HabitDayItem => Boolean(item));
+  });
+
   readonly collectiveHeatmap = computed(() =>
     buildCollectiveHeatmap(
       this.filteredHabits(),
@@ -354,6 +347,10 @@ export class HabitsPageComponent implements OnInit {
       }
     }
     await this.reloadAll();
+  }
+
+  ngOnDestroy(): void {
+    this.reorder.destroy();
   }
 
   onFilterChange(id: string): void {
@@ -384,48 +381,18 @@ export class HabitsPageComponent implements OnInit {
     }
   }
 
-  onDragStart(event: DragEvent, habitId: string): void {
-    const target = event.target as HTMLElement | null;
-    if (target?.closest('input, button, select, textarea')) {
-      event.preventDefault();
-      return;
-    }
-    this.draggedHabitId.set(habitId);
-    if (event.dataTransfer) {
-      event.dataTransfer.effectAllowed = 'move';
-      event.dataTransfer.setData('text/plain', habitId);
-      event.dataTransfer.setDragImage(getEmptyDragImage(), 0, 0);
-    }
+  onCardPointerDown(event: PointerEvent, habitId: string): void {
+    const visibleIds = this.sortedItems().map((i) => i.habit.id);
+    this.reorder.start(event, habitId, visibleIds, this.habitsGridRef?.nativeElement, (nextVisible) => {
+      void this.commitHabitOrder(nextVisible);
+    });
   }
 
-  onDragOver(event: DragEvent, targetId: string): void {
-    const draggedId = this.draggedHabitId();
-    if (!draggedId || draggedId === targetId) return;
-    event.preventDefault();
-    if (event.dataTransfer) {
-      event.dataTransfer.dropEffect = 'move';
-    }
-    this.dragOverHabitId.set(targetId);
-  }
-
-  onDragLeave(targetId: string): void {
-    if (this.dragOverHabitId() === targetId) {
-      this.dragOverHabitId.set(null);
-    }
-  }
-
-  async onDrop(event: DragEvent, targetId: string): Promise<void> {
-    event.preventDefault();
-    const draggedId = this.draggedHabitId() ?? event.dataTransfer?.getData('text/plain') ?? null;
-    this.onDragEnd();
-    if (!draggedId || draggedId === targetId) return;
-
-    const nextOrder = reorderHabitIds(
+  private async commitHabitOrder(reorderedVisibleIds: string[]): Promise<void> {
+    const nextOrder = mergeVisibleOrder(
       this.activeHabits().map((h) => h.id),
-      this.sortedItems().map((i) => i.habit.id),
       this.customOrder(),
-      draggedId,
-      targetId,
+      reorderedVisibleIds,
     );
     try {
       await this.userConfigStore.update({
@@ -435,11 +402,6 @@ export class HabitsPageComponent implements OnInit {
     } catch (err) {
       this.errorMessage.set(err instanceof Error ? err.message : String(err));
     }
-  }
-
-  onDragEnd(): void {
-    this.draggedHabitId.set(null);
-    this.dragOverHabitId.set(null);
   }
 
   effectiveRangeFor(habit: HabitDefinition): HabitHeatmapRange {
