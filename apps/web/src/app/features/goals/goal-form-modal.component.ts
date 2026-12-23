@@ -10,6 +10,7 @@ import type {
   StateDefinition,
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 
 export type GoalFormSubmitPayload =
   | { mode: 'create'; data: GoalCreateRequest }
@@ -24,6 +25,7 @@ interface EditableMilestone {
 @Component({
   selector: 'app-goal-form-modal',
   standalone: true,
+  imports: [DatePickerComponent],
   template: `
     @if (inline()) {
       <form novalidate (submit)="onSubmit($event)" class="space-y-3">
@@ -45,11 +47,13 @@ interface EditableMilestone {
             <label class="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
               {{ i18n.t().goals.startDateLabel }}
             </label>
-            <input
-              type="date"
+            <app-date-picker
+              class="w-full"
               [value]="startDate()"
-              (input)="startDate.set($any($event.target).value)"
-              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-1.5 font-mono text-[11px] text-[var(--text-primary)] focus:border-[var(--accent-color)] focus:outline-none"
+              [fullWidth]="true"
+              align="left"
+              testId="goal-start-date-picker"
+              (valueChange)="startDate.set($event)"
             />
           </div>
 
@@ -57,11 +61,14 @@ interface EditableMilestone {
             <label class="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
               {{ i18n.t().goals.deadlineLabel }} *
             </label>
-            <input
-              type="date"
+            <app-date-picker
+              class="w-full"
               [value]="deadline()"
-              (input)="deadline.set($any($event.target).value)"
-              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-1.5 font-mono text-[11px] text-[var(--text-primary)] focus:border-[var(--accent-color)] focus:outline-none"
+              [min]="startDate() || null"
+              [fullWidth]="true"
+              align="right"
+              testId="goal-deadline-picker"
+              (valueChange)="deadline.set($event)"
             />
           </div>
         </div>
@@ -276,11 +283,13 @@ interface EditableMilestone {
                 <label class="mb-1 block text-xs text-[var(--text-muted)]">
                   {{ i18n.t().goals.startDateLabel }}
                 </label>
-                <input
-                  type="date"
+                <app-date-picker
+                  class="w-full"
                   [value]="startDate()"
-                  (input)="startDate.set($any($event.target).value)"
-                  class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-color)] focus:outline-none"
+                  [fullWidth]="true"
+                  align="left"
+                  testId="goal-start-date-picker"
+                  (valueChange)="startDate.set($event)"
                 />
               </div>
 
@@ -288,11 +297,14 @@ interface EditableMilestone {
                 <label class="mb-1 block text-xs text-[var(--text-muted)]">
                   {{ i18n.t().goals.deadlineLabel }} *
                 </label>
-                <input
-                  type="date"
+                <app-date-picker
+                  class="w-full"
                   [value]="deadline()"
-                  (input)="deadline.set($any($event.target).value)"
-                  class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-color)] focus:outline-none"
+                  [min]="startDate() || null"
+                  [fullWidth]="true"
+                  align="right"
+                  testId="goal-deadline-picker"
+                  (valueChange)="deadline.set($event)"
                 />
               </div>
             </div>

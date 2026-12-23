@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import type { StateDayItem, StateDefinition } from '@cadenze/shared';
 import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
 import { StateDeleteModalComponent } from './state-delete-modal.component';
 import { StateFormModalComponent, type StateFormPayload } from './state-form-modal.component';
@@ -12,6 +13,7 @@ import { StateRowComponent } from './state-row.component';
   selector: 'app-state-panel',
   standalone: true,
   imports: [
+    DatePickerComponent,
     FormsModule,
     LiquidCreateComponent,
     StateRowComponent,
@@ -22,12 +24,13 @@ import { StateRowComponent } from './state-row.component';
   template: `
     @if (!embedded()) {
       <div class="flex shrink-0 items-center gap-2 border-b-[1.5px] border-[var(--border-subtle)] px-3 py-2">
-        <input
-          type="date"
-          [ngModel]="selectedDate()"
+        <app-date-picker
+          class="min-w-0 flex-1"
+          [value]="selectedDate()"
           [max]="todayDate()"
-          (ngModelChange)="onDateChange($event)"
-          class="min-w-0 flex-1 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+          [fullWidth]="true"
+          align="right"
+          (valueChange)="onDateChange($event)"
         />
       </div>
     }

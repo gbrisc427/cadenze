@@ -10,7 +10,7 @@ import { ANALYTICS_GATEWAY } from '../../core/gateways/analytics.gateway';
 import { HABIT_GATEWAY } from '../../core/gateways/habit.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
-import { LineIconComponent } from '../../shared/ui/line-icon.component';
+import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
 import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
 import { HabitCardComponent } from './habit-card.component';
@@ -18,7 +18,6 @@ import { HabitCollectiveSummaryComponent } from './habit-collective-summary.comp
 import { HabitDeleteModalComponent } from './habit-delete-modal.component';
 import { HabitFormModalComponent, type HabitFormPayload } from './habit-form-modal.component';
 import {
-  addDaysUtc,
   buildCollectiveHeatmap,
   computeCollectiveCompliance,
   computeCollectiveStreak,
@@ -35,11 +34,11 @@ function formatDateKey(d: Date): string {
   selector: 'app-habits-page',
   standalone: true,
   imports: [
+    DatePickerComponent,
     HabitCardComponent,
     HabitCollectiveSummaryComponent,
     HabitDeleteModalComponent,
     HabitFormModalComponent,
-    LineIconComponent,
     LiquidCreateComponent,
     SegmentedTabsComponent,
   ],
@@ -72,40 +71,14 @@ function formatDateKey(d: Date): string {
           <option value="CUSTOM">{{ i18n.t().habits.rangeCustom }}</option>
         </select>
 
-        <!-- Navegador de fecha retroactivo sincronizado con el heatmap colectivo -->
-        <div class="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            (click)="shiftDate(-1)"
-            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)]"
-          >
-            <app-line-icon name="chevron-left" [size]="14" />
-          </button>
-          <input
-            type="date"
-            [value]="selectedDate()"
-            [max]="todayDate"
-            (change)="onDateChange($any($event.target).value)"
-            class="h-8 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-          />
-          <button
-            type="button"
-            [disabled]="selectedDate() >= todayDate"
-            (click)="shiftDate(1)"
-            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <app-line-icon name="chevron-right" [size]="14" />
-          </button>
-          @if (selectedDate() !== todayDate) {
-            <button
-              type="button"
-              (click)="onDateChange(todayDate)"
-              class="h-8 cursor-pointer rounded-lg border-[1.5px] border-[var(--accent-color)]/60 bg-[var(--bg-primary)] px-2.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
-            >
-              {{ i18n.t().habits.todayLabel }}
-            </button>
-          }
-        </div>
+        <!-- Selector de fecha CADENZE sincronizado con el heatmap colectivo -->
+        <app-date-picker
+          [value]="selectedDate()"
+          [max]="todayDate"
+          [showSteppers]="true"
+          align="right"
+          (valueChange)="onDateChange($event)"
+        />
       </div>
     </header>
 
@@ -324,10 +297,6 @@ export class HabitsPageComponent implements OnInit {
     this.errorMessage.set(null);
     this.selectedDate.set(nextDate);
     await this.loadDayItems();
-  }
-
-  async shiftDate(delta: number): Promise<void> {
-    await this.onDateChange(addDaysUtc(this.selectedDate(), delta));
   }
 
   getHabitAnalytics(habitId: string): HabitAnalyticsSummary | null {

@@ -10,13 +10,13 @@ import { ANALYTICS_GATEWAY } from '../../core/gateways/analytics.gateway';
 import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
-import { LineIconComponent } from '../../shared/ui/line-icon.component';
+import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
 import { RollingNumberComponent } from '../../shared/ui/rolling-number.component';
 import { StateCardComponent } from './state-card.component';
 import { StateDeleteModalComponent } from './state-delete-modal.component';
 import { StateFormModalComponent, type StateFormPayload } from './state-form-modal.component';
-import { addDaysUtc, resolveEffectiveStateChartRange } from './states-chart.helper';
+import { resolveEffectiveStateChartRange } from './states-chart.helper';
 
 function formatDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -26,7 +26,7 @@ function formatDateKey(d: Date): string {
   selector: 'app-states-page',
   standalone: true,
   imports: [
-    LineIconComponent,
+    DatePickerComponent,
     LiquidCreateComponent,
     RollingNumberComponent,
     StateCardComponent,
@@ -83,40 +83,14 @@ function formatDateKey(d: Date): string {
           <option value="CUSTOM">{{ i18n.t().states.rangeCustom }}</option>
         </select>
 
-        <!-- Calendar / retroactive date navigator -->
-        <div class="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            (click)="shiftDate(-1)"
-            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)]"
-          >
-            <app-line-icon name="chevron-left" [size]="14" />
-          </button>
-          <input
-            type="date"
-            [value]="selectedDate()"
-            [max]="todayDate"
-            (change)="onDateChange($any($event.target).value)"
-            class="h-8 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-          />
-          <button
-            type="button"
-            [disabled]="selectedDate() >= todayDate"
-            (click)="shiftDate(1)"
-            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <app-line-icon name="chevron-right" [size]="14" />
-          </button>
-          @if (selectedDate() !== todayDate) {
-            <button
-              type="button"
-              (click)="onDateChange(todayDate)"
-              class="h-8 cursor-pointer rounded-lg border-[1.5px] border-[var(--accent-color)]/60 bg-[var(--bg-primary)] px-2.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
-            >
-              {{ i18n.t().habits.todayLabel }}
-            </button>
-          }
-        </div>
+        <!-- Selector de fecha CADENZE -->
+        <app-date-picker
+          [value]="selectedDate()"
+          [max]="todayDate"
+          [showSteppers]="true"
+          align="right"
+          (valueChange)="onDateChange($event)"
+        />
       </div>
     </header>
 
@@ -292,10 +266,6 @@ export class StatesPageComponent implements OnInit {
     this.errorMessage.set(null);
     this.selectedDate.set(nextDate);
     await this.loadForDate(nextDate);
-  }
-
-  async shiftDate(delta: number): Promise<void> {
-    await this.onDateChange(addDaysUtc(this.selectedDate(), delta));
   }
 
   async onLogValue(stateId: string, value: number | null): Promise<void> {

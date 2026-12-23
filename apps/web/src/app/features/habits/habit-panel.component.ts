@@ -10,12 +10,14 @@ import {
   type HabitFormPayload,
 } from './habit-form-modal.component';
 import { HabitRowComponent } from './habit-row.component';
+import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
 
 @Component({
   selector: 'app-habit-panel',
   standalone: true,
   imports: [
+    DatePickerComponent,
     FormsModule,
     LiquidCreateComponent,
     HabitRowComponent,
@@ -54,12 +56,13 @@ import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
         @if (!embedded()) {
           <!-- Selector de fecha retroactivo solo en pagina dedicada /habits -->
           <div class="flex shrink-0 items-center gap-2 border-b-[1.5px] border-[var(--border-subtle)] px-3 py-2">
-            <input
-              type="date"
-              [ngModel]="selectedDate()"
+            <app-date-picker
+              class="min-w-0 flex-1"
+              [value]="selectedDate()"
               [max]="todayDate()"
-              (ngModelChange)="onDateChange($event)"
-              class="min-w-0 flex-1 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+              [fullWidth]="true"
+              align="right"
+              (valueChange)="onDateChange($event)"
             />
           </div>
         }
