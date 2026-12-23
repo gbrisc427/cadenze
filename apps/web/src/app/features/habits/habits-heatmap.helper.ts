@@ -478,8 +478,8 @@ export function buildHabitMiniHeatmap(
 
 /**
  * Computes compliance % (respecting recurrence) and, for DISCRETE habits,
- * average/min/max strictly across days with recorded data (`value > 0`)
- * within the active period (`WEEK` / `MONTH` / `YEAR`) capped at `todayDate`.
+ * average/min/max across all elapsed days in the active period (`WEEK` / `MONTH` / `YEAR`)
+ * capped at `todayDate`, counting unrecorded days as `0`.
  */
 export function computeHabitPeriodMetrics(
   habit: HabitDefinition,
@@ -521,7 +521,8 @@ export function computeHabitPeriodMetrics(
   const lookup = buildEntryLookup(summary);
   let elapsedDays = 0;
   let completedDays = 0;
-  const recordedValues: number[] = [];
+  let recordedDays = 0;
+  const periodValues: number[] = [];
 
   let cursor = startDate;
   while (cursor <= endDate) {
@@ -530,9 +531,11 @@ export function computeHabitPeriodMetrics(
     if (entry?.completed) {
       completedDays += 1;
     }
-    if (entry !== undefined && entry.value > 0) {
-      recordedValues.push(entry.value);
+    const dayValue = entry?.value ?? 0;
+    if (dayValue > 0) {
+      recordedDays += 1;
     }
+    periodValues.push(dayValue);
     cursor = addDaysUtc(cursor, 1);
   }
 
@@ -560,7 +563,7 @@ export function computeHabitPeriodMetrics(
     Math.round((completedDays / Math.max(1, expectedDays)) * 100),
   );
 
-  if (recordedValues.length === 0) {
+  if (periodValues.length === 0) {
     return {
       complianceRate,
       completedDays,
@@ -572,10 +575,10 @@ export function computeHabitPeriodMetrics(
     };
   }
 
-  const sum = recordedValues.reduce((acc, v) => acc + v, 0);
-  const average = Math.round((sum / recordedValues.length) * 10) / 10;
-  const min = Math.min(...recordedValues);
-  const max = Math.max(...recordedValues);
+  const sum = periodValues.reduce((acc, v) => acc + v, 0);
+  const average = Math.round((sum / periodValues.length) * 10) / 10;
+  const min = Math.min(...periodValues);
+  const max = Math.max(...periodValues);
 
   return {
     complianceRate,
@@ -584,6 +587,6 @@ export function computeHabitPeriodMetrics(
     average,
     min,
     max,
-    recordedDays: recordedValues.length,
+    recordedDays,
   };
 }

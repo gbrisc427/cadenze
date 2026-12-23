@@ -169,7 +169,7 @@ describe('habits-heatmap.helper', () => {
     expect(statsPast.selectedDayPercent).toBe(50);
   });
 
-  it('computes period metrics for BOOLEAN and DISCRETE (only recorded days > 0)', () => {
+  it('computes period metrics for BOOLEAN and DISCRETE (counting unrecorded days as 0)', () => {
     const today = '2026-12-23'; // Wednesday (3 elapsed days in week: Mon 21, Tue 22, Wed 23)
     const boolDaily = makeHabit('b1', '2026-12-01T00:00:00.000Z', { modality: 'BOOLEAN', recurrence: 'DAILY' });
     const boolSummary = makeSummary(boolDaily, ['2026-12-21', '2026-12-23']);
@@ -187,14 +187,14 @@ describe('habits-heatmap.helper', () => {
       ...makeSummary(discrete, []),
       allEntries: [
         { date: '2026-12-21', completed: false, value: 5, level: 2 },
-        { date: '2026-12-22', completed: false, value: 0, level: 0 }, // unrecorded day -> excluded from avg/min/max
+        { date: '2026-12-22', completed: false, value: 0, level: 0 }, // unrecorded day -> counted as 0
         { date: '2026-12-23', completed: true, value: 15, level: 4 },
       ],
     };
     const discreteMetrics = computeHabitPeriodMetrics(discrete, discreteSummary, 'WEEK', today, today);
     expect(discreteMetrics.recordedDays).toBe(2);
-    expect(discreteMetrics.average).toBe(10);
-    expect(discreteMetrics.min).toBe(5);
+    expect(discreteMetrics.average).toBe(6.7);
+    expect(discreteMetrics.min).toBe(0);
     expect(discreteMetrics.max).toBe(15);
     expect(discreteMetrics.complianceRate).toBe(33);
   });

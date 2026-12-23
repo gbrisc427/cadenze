@@ -7,6 +7,7 @@ import type {
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
+import { RollingNumberComponent } from '../../shared/ui/rolling-number.component';
 import { WakeSliderComponent } from '../../shared/ui/wake-slider.component';
 import { StateEvolutionChartComponent } from '../analytics/state-evolution-chart.component';
 import {
@@ -17,7 +18,13 @@ import {
 @Component({
   selector: 'app-state-card',
   standalone: true,
-  imports: [FormsModule, LineIconComponent, StateEvolutionChartComponent, WakeSliderComponent],
+  imports: [
+    FormsModule,
+    LineIconComponent,
+    RollingNumberComponent,
+    StateEvolutionChartComponent,
+    WakeSliderComponent,
+  ],
   host: { class: 'block' },
   template: `
     <article
@@ -71,8 +78,8 @@ import {
                 {{ i18n.t().states.omittedBadge }}
               </span>
             } @else {
-              <span class="shrink-0 font-mono text-lg font-bold text-[var(--accent-color)]">
-                {{ formatValue(currentValue()) }}@if (item().state.unit) {<span class="ml-0.5 text-xs font-normal text-[var(--text-muted)]">{{ item().state.unit }}</span>}
+              <span class="inline-flex shrink-0 items-baseline font-mono text-lg font-bold text-[var(--accent-color)]">
+                <app-rolling-number [value]="currentValue()" [decimals]="decimalPlaces()" />@if (item().state.unit) {<span class="ml-0.5 text-xs font-normal text-[var(--text-muted)]">{{ item().state.unit }}</span>}
               </span>
             }
           </div>
@@ -121,7 +128,7 @@ import {
                 {{ i18n.t().states.avgLabel }}
               </p>
               <p class="mt-1 font-mono text-base font-bold text-[var(--accent-color)]">
-                {{ formatAverage(periodStats().average) }}
+                <app-rolling-number [value]="periodStats().average" [decimals]="avgDecimals()" />
               </p>
             </div>
             <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2.5">
@@ -129,7 +136,7 @@ import {
                 {{ i18n.t().states.minLabel }}
               </p>
               <p class="mt-1 font-mono text-base font-bold text-[var(--text-primary)]">
-                {{ formatValue(periodStats().min) }}
+                <app-rolling-number [value]="periodStats().min" [decimals]="decimalPlaces()" />
               </p>
             </div>
             <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2.5">
@@ -137,7 +144,7 @@ import {
                 {{ i18n.t().states.maxLabel }}
               </p>
               <p class="mt-1 font-mono text-base font-bold text-[var(--text-primary)]">
-                {{ formatValue(periodStats().max) }}
+                <app-rolling-number [value]="periodStats().max" [decimals]="decimalPlaces()" />
               </p>
             </div>
           </div>
@@ -182,6 +189,7 @@ export class StateCardComponent {
   readonly decimalPlaces = computed(() =>
     Math.max(0, Math.min(4, this.item().state.decimalPlaces ?? 0)),
   );
+  readonly avgDecimals = computed(() => Math.max(1, this.decimalPlaces()));
   readonly step = computed(() => 1 / 10 ** this.decimalPlaces());
 
   readonly isOmitted = computed(

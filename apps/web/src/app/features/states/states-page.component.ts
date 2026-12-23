@@ -12,6 +12,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
+import { RollingNumberComponent } from '../../shared/ui/rolling-number.component';
 import { StateCardComponent } from './state-card.component';
 import { StateDeleteModalComponent } from './state-delete-modal.component';
 import { StateFormModalComponent, type StateFormPayload } from './state-form-modal.component';
@@ -27,6 +28,7 @@ function formatDateKey(d: Date): string {
   imports: [
     LineIconComponent,
     LiquidCreateComponent,
+    RollingNumberComponent,
     StateCardComponent,
     StateDeleteModalComponent,
     StateFormModalComponent,
@@ -38,7 +40,7 @@ function formatDateKey(d: Date): string {
       <div class="flex min-w-0 items-center gap-3">
         <!-- Active states count -->
         <span class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 font-mono text-[11px]">
-          <strong class="font-bold text-[var(--text-primary)]">{{ items().length }}</strong>
+          <strong class="font-bold text-[var(--text-primary)]"><app-rolling-number [value]="items().length" /></strong>
           @if (i18n.language() === 'en') {
             <span class="font-semibold text-[var(--accent-color)]">{{ i18n.t().states.activeWord }}</span>
             <span class="text-[var(--text-muted)]">{{ i18n.t().states.activeStatesWord }}</span>
@@ -51,7 +53,7 @@ function formatDateKey(d: Date): string {
         <!-- Logged today indicator -->
         <span class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 font-mono text-[11px] text-[var(--text-muted)]">
           <span>{{ i18n.t().states.recordedToday }}</span>
-          <strong class="text-[var(--accent-color)]">{{ loggedTodayCount() }}/{{ items().length }}</strong>
+          <strong class="inline-flex items-baseline text-[var(--accent-color)]"><app-rolling-number [value]="loggedTodayCount()" />/<app-rolling-number [value]="items().length" /></strong>
         </span>
 
         @if (archivedStates().length > 0) {

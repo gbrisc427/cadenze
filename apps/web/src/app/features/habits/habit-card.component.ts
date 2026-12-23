@@ -161,40 +161,42 @@ import {
         <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 font-mono text-[11px]">
           <span
             data-testid="habit-compliance-metric"
-            class="font-bold"
+            class="group/metric relative inline-flex items-baseline font-bold"
             [style.color]="complianceColor()"
-            [title]="i18n.t().habits.complianceLabel"
           >
             <app-rolling-number [value]="periodMetrics().complianceRate" suffix="%" />
+            <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+              {{ i18n.t().habits.complianceLabel }}
+            </span>
           </span>
 
           @if (item().habit.modality === 'DISCRETE') {
-            <span
-              class="inline-flex items-baseline gap-0.5 text-[var(--text-muted)]"
-              [title]="i18n.t().habits.avgShort"
-            >
+            <span class="group/metric relative inline-flex items-baseline gap-0.5 text-[var(--text-muted)]">
               <span class="opacity-65">Ø</span>
               <app-rolling-number [value]="periodMetrics().average" [decimals]="1" />
+              <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+                {{ i18n.t().habits.avgShort }}
+              </span>
             </span>
-            <span
-              class="inline-flex items-baseline gap-0.5 text-[var(--text-muted)]"
-              [title]="i18n.t().habits.minShort"
-            >
+            <span class="group/metric relative inline-flex items-baseline gap-0.5 text-[var(--text-muted)]">
               <span class="opacity-65">↓</span>
               <app-rolling-number [value]="periodMetrics().min" />
+              <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+                {{ i18n.t().habits.minShort }}
+              </span>
             </span>
-            <span
-              class="inline-flex items-baseline gap-0.5 text-[var(--text-muted)]"
-              [title]="i18n.t().habits.maxShort"
-            >
+            <span class="group/metric relative inline-flex items-baseline gap-0.5 text-[var(--text-muted)]">
               <span class="opacity-65">↑</span>
               <app-rolling-number [value]="periodMetrics().max" />
+              <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+                {{ i18n.t().habits.maxShort }}
+              </span>
             </span>
           }
 
           <span
             data-testid="habit-streak-badge"
-            class="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] font-bold transition-colors"
+            class="group/metric relative inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] font-bold transition-colors"
             [style.background-color]="isCompleted() ? 'var(--surface-aux)' : 'transparent'"
             [style.color]="isCompleted() ? 'var(--text-primary)' : 'var(--text-muted)'"
           >
@@ -208,6 +210,9 @@ import {
               />
             }
             <app-rolling-number [value]="currentStreak()" suffix="d" />
+            <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+              {{ i18n.t().habits.streakLabel }}
+            </span>
           </span>
         </div>
       </div>
