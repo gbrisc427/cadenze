@@ -140,6 +140,10 @@ export interface TranslationDictionary {
     avgShort: string;
     minShort: string;
     maxShort: string;
+    sortCoverageDesc: string;
+    sortCoverageAsc: string;
+    sortCustom: string;
+    dragToReorder: string;
   };
   states: {
     title: string;
@@ -491,6 +495,10 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       avgShort: 'Media',
       minShort: 'Mín',
       maxShort: 'Máx',
+      sortCoverageDesc: 'Mayor cobertura',
+      sortCoverageAsc: 'Menor cobertura',
+      sortCustom: 'Personalizado',
+      dragToReorder: 'Arrastra para reordenar',
     },
     states: {
       title: 'Estados',
@@ -840,6 +848,10 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       avgShort: 'Avg',
       minShort: 'Min',
       maxShort: 'Max',
+      sortCoverageDesc: 'Highest coverage',
+      sortCoverageAsc: 'Lowest coverage',
+      sortCustom: 'Custom',
+      dragToReorder: 'Drag to reorder',
     },
     states: {
       title: 'States',

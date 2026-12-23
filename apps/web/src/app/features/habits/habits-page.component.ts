@@ -5,6 +5,7 @@ import type {
   HabitDefinition,
   HabitGlobalHeatmapFilter,
   HabitHeatmapRange,
+  HabitSortMode,
 } from '@cadenze/shared';
 import { ANALYTICS_GATEWAY } from '../../core/gateways/analytics.gateway';
 import { HABIT_GATEWAY } from '../../core/gateways/habit.gateway';
@@ -21,7 +22,10 @@ import {
   buildCollectiveHeatmap,
   computeCollectiveCompliance,
   computeCollectiveStreak,
+  computeHabitPeriodMetrics,
+  reorderHabitIds,
   resolveEffectiveHeatmapRange,
+  sortHabitItems,
 } from './habits-heatmap.helper';
 
 type HabitFilter = 'ALL' | 'BOOLEAN' | 'DISCRETE' | 'ARCHIVED';
@@ -58,6 +62,18 @@ function formatDateKey(d: Date): string {
       </div>
 
       <div class="flex shrink-0 items-center gap-2">
+        <!-- Sort dropdown (highest coverage / lowest coverage / custom) -->
+        <select
+          data-testid="habits-sort-select"
+          [value]="sortMode()"
+          (change)="onSortModeChange($any($event.target).value)"
+          class="h-8 cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+        >
+          <option value="COVERAGE_DESC">{{ i18n.t().habits.sortCoverageDesc }}</option>
+          <option value="COVERAGE_ASC">{{ i18n.t().habits.sortCoverageAsc }}</option>
+          <option value="CUSTOM">{{ i18n.t().habits.sortCustom }}</option>
+        </select>
+
         <!-- Global mini-heatmap range selector (works like /analytics global filter) -->
         <select
           data-testid="habits-global-heatmap-filter"
@@ -126,25 +142,38 @@ function formatDateKey(d: Date): string {
             (selectDate)="onDateChange($event)"
           />
 
-          <!-- 2-column individual habit card grid -->
-          @if (filteredItems().length === 0) {
+          <!-- 2-column individual habit card grid (drag-to-reorder without resizing) -->
+          @if (sortedItems().length === 0) {
             <div class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-12 text-center text-xs text-[var(--text-muted)]">
               {{ i18n.t().habits.empty }}
             </div>
           } @else {
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-              @for (item of filteredItems(); track item.habit.id) {
-                <app-habit-card
-                  [item]="item"
-                  [summary]="getHabitAnalytics(item.habit.id)"
-                  [heatmapRange]="effectiveRangeFor(item.habit)"
-                  [selectedDate]="selectedDate()"
-                  [todayDate]="todayDate"
-                  (toggleBoolean)="onToggleDayBoolean(item.habit.id, selectedDate(), $event)"
-                  (changeValue)="onLogDiscrete(item.habit.id, selectedDate(), $event)"
-                  (edit)="openEditModal(item.habit)"
-                  (remove)="pendingDeleteHabit.set(item.habit)"
-                />
+              @for (item of sortedItems(); track item.habit.id) {
+                <div
+                  draggable="true"
+                  [attr.data-habit-id]="item.habit.id"
+                  (dragstart)="onDragStart($event, item.habit.id)"
+                  (dragover)="onDragOver($event, item.habit.id)"
+                  (dragleave)="onDragLeave(item.habit.id)"
+                  (drop)="onDrop($event, item.habit.id)"
+                  (dragend)="onDragEnd()"
+                  class="cursor-grab active:cursor-grabbing"
+                >
+                  <app-habit-card
+                    [item]="item"
+                    [summary]="getHabitAnalytics(item.habit.id)"
+                    [heatmapRange]="effectiveRangeFor(item.habit)"
+                    [selectedDate]="selectedDate()"
+                    [todayDate]="todayDate"
+                    [dragging]="draggedHabitId() === item.habit.id"
+                    [dropTarget]="dragOverHabitId() === item.habit.id && draggedHabitId() !== item.habit.id"
+                    (toggleBoolean)="onToggleDayBoolean(item.habit.id, selectedDate(), $event)"
+                    (changeValue)="onLogDiscrete(item.habit.id, selectedDate(), $event)"
+                    (edit)="openEditModal(item.habit)"
+                    (remove)="pendingDeleteHabit.set(item.habit)"
+                  />
+                </div>
               }
             </div>
           }
@@ -212,9 +241,19 @@ export class HabitsPageComponent implements OnInit {
   readonly formError = signal<string | null>(null);
   readonly editingHabit = signal<HabitDefinition | null>(null);
   readonly pendingDeleteHabit = signal<HabitDefinition | null>(null);
+  readonly draggedHabitId = signal<string | null>(null);
+  readonly dragOverHabitId = signal<string | null>(null);
 
   readonly globalHeatmapFilter = computed<HabitGlobalHeatmapFilter>(
     () => this.userConfigStore.config()?.habitsHeatmapFilter ?? 'WEEK',
+  );
+
+  readonly sortMode = computed<HabitSortMode>(
+    () => this.userConfigStore.config()?.habitsSortMode ?? 'CUSTOM',
+  );
+
+  readonly customOrder = computed<string[]>(
+    () => this.userConfigStore.config()?.habitsCustomOrder ?? [],
   );
 
   readonly filterTabs = computed((): SegmentedTabItem[] => {
@@ -238,6 +277,32 @@ export class HabitsPageComponent implements OnInit {
   });
 
   readonly filteredHabits = computed(() => this.filteredItems().map((i) => i.habit));
+
+  readonly complianceById = computed(() => {
+    const map = new Map<string, number>();
+    const analytics = this.analyticsMap();
+    const refDate = this.selectedDate();
+    for (const item of this.filteredItems()) {
+      const metrics = computeHabitPeriodMetrics(
+        item.habit,
+        analytics.get(item.habit.id) ?? null,
+        this.effectiveRangeFor(item.habit),
+        refDate,
+        this.todayDate,
+      );
+      map.set(item.habit.id, metrics.complianceRate);
+    }
+    return map;
+  });
+
+  readonly sortedItems = computed(() =>
+    sortHabitItems(
+      this.filteredItems(),
+      this.sortMode(),
+      this.customOrder(),
+      this.complianceById(),
+    ),
+  );
 
   readonly collectiveHeatmap = computed(() =>
     buildCollectiveHeatmap(
@@ -282,6 +347,69 @@ export class HabitsPageComponent implements OnInit {
     } catch (err) {
       this.errorMessage.set(err instanceof Error ? err.message : String(err));
     }
+  }
+
+  async onSortModeChange(value: string): Promise<void> {
+    if (value !== 'COVERAGE_DESC' && value !== 'COVERAGE_ASC' && value !== 'CUSTOM') {
+      return;
+    }
+    try {
+      await this.userConfigStore.update({ habitsSortMode: value });
+    } catch (err) {
+      this.errorMessage.set(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  onDragStart(event: DragEvent, habitId: string): void {
+    this.draggedHabitId.set(habitId);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', habitId);
+    }
+  }
+
+  onDragOver(event: DragEvent, targetId: string): void {
+    const draggedId = this.draggedHabitId();
+    if (!draggedId || draggedId === targetId) return;
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move';
+    }
+    this.dragOverHabitId.set(targetId);
+  }
+
+  onDragLeave(targetId: string): void {
+    if (this.dragOverHabitId() === targetId) {
+      this.dragOverHabitId.set(null);
+    }
+  }
+
+  async onDrop(event: DragEvent, targetId: string): Promise<void> {
+    event.preventDefault();
+    const draggedId = this.draggedHabitId() ?? event.dataTransfer?.getData('text/plain') ?? null;
+    this.onDragEnd();
+    if (!draggedId || draggedId === targetId) return;
+
+    const nextOrder = reorderHabitIds(
+      this.activeHabits().map((h) => h.id),
+      this.sortedItems().map((i) => i.habit.id),
+      this.customOrder(),
+      draggedId,
+      targetId,
+    );
+    try {
+      await this.userConfigStore.update({
+        habitsSortMode: 'CUSTOM',
+        habitsCustomOrder: nextOrder,
+      });
+    } catch (err) {
+      this.errorMessage.set(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  onDragEnd(): void {
+    this.draggedHabitId.set(null);
+    this.dragOverHabitId.set(null);
   }
 
   effectiveRangeFor(habit: HabitDefinition): HabitHeatmapRange {

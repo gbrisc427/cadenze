@@ -23,6 +23,9 @@ import {
   template: `
     <article
       class="group flex h-full min-h-[144px] flex-col justify-between gap-4 rounded-2xl border-[1.5px] bg-[var(--bg-card)] p-4 transition-colors duration-[220ms]"
+      [class.opacity-50]="dragging()"
+      [class.ring-2]="dropTarget()"
+      [class.ring-[var(--accent-color)]]="dropTarget()"
       [style.border-color]="isCompleted() ? 'var(--accent-color)' : 'var(--border-subtle)'"
     >
       <!-- Top row: input (left) + mini-heatmap (right) -->
@@ -128,6 +131,12 @@ import {
       <!-- Bottom row: name + hover actions (left) + streak (right) -->
       <div class="flex items-end justify-between gap-3 pt-1">
         <div class="flex min-w-0 items-center gap-2">
+          <span
+            class="cursor-grab text-[var(--text-muted)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 active:cursor-grabbing"
+            [title]="i18n.t().habits.dragToReorder"
+          >
+            <app-line-icon name="drag" [size]="12" />
+          </span>
           <div class="min-w-0">
             <p class="truncate text-sm font-bold text-[var(--text-primary)]">
               {{ item().habit.name }}
@@ -165,7 +174,7 @@ import {
             [style.color]="complianceColor()"
           >
             <app-rolling-number [value]="periodMetrics().complianceRate" suffix="%" />
-            <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+            <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
               {{ i18n.t().habits.complianceLabel }}
             </span>
           </span>
@@ -174,21 +183,21 @@ import {
             <span class="group/metric relative inline-flex items-baseline gap-0.5 text-[var(--text-muted)]">
               <span class="opacity-65">Ø</span>
               <app-rolling-number [value]="periodMetrics().average" [decimals]="1" />
-              <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+              <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
                 {{ i18n.t().habits.avgShort }}
               </span>
             </span>
             <span class="group/metric relative inline-flex items-baseline gap-0.5 text-[var(--text-muted)]">
               <span class="opacity-65">↓</span>
               <app-rolling-number [value]="periodMetrics().min" />
-              <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+              <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
                 {{ i18n.t().habits.minShort }}
               </span>
             </span>
             <span class="group/metric relative inline-flex items-baseline gap-0.5 text-[var(--text-muted)]">
               <span class="opacity-65">↑</span>
               <app-rolling-number [value]="periodMetrics().max" />
-              <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+              <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
                 {{ i18n.t().habits.maxShort }}
               </span>
             </span>
@@ -210,7 +219,7 @@ import {
               />
             }
             <app-rolling-number [value]="currentStreak()" suffix="d" />
-            <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-sans text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+            <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
               {{ i18n.t().habits.streakLabel }}
             </span>
           </span>
@@ -227,6 +236,8 @@ export class HabitCardComponent {
   readonly heatmapRange = input<HabitHeatmapRange>('WEEK');
   readonly selectedDate = input.required<string>();
   readonly todayDate = input.required<string>();
+  readonly dragging = input<boolean>(false);
+  readonly dropTarget = input<boolean>(false);
 
   readonly toggleBoolean = output<boolean>();
   readonly changeValue = output<number>();

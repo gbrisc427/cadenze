@@ -1,8 +1,10 @@
 import type {
   HabitAnalyticsSummary,
+  HabitDayItem,
   HabitDefinition,
   HabitGlobalHeatmapFilter,
   HabitHeatmapRange,
+  HabitSortMode,
   HeatmapCell,
 } from '@cadenze/shared';
 
@@ -589,4 +591,88 @@ export function computeHabitPeriodMetrics(
     max,
     recordedDays,
   };
+}
+
+/**
+ * Sorts habit day items according to the active sort mode:
+ * - `COVERAGE_DESC`: highest compliance % first (stable tie-break by custom order then name)
+ * - `COVERAGE_ASC`: lowest compliance % first (stable tie-break by custom order then name)
+ * - `CUSTOM`: persisted drag-and-drop order (newly added habits appended at the end)
+ */
+export function sortHabitItems(
+  items: ReadonlyArray<HabitDayItem>,
+  sortMode: HabitSortMode,
+  customOrder: ReadonlyArray<string>,
+  complianceById: ReadonlyMap<string, number>,
+): HabitDayItem[] {
+  const orderIndex = new Map<string, number>();
+  customOrder.forEach((id, idx) => orderIndex.set(id, idx));
+  const rank = (id: string): number => orderIndex.get(id) ?? Number.MAX_SAFE_INTEGER;
+
+  return items
+    .map((item, idx) => ({ item, idx }))
+    .sort((a, b) => {
+      if (sortMode === 'CUSTOM') {
+        const diff = rank(a.item.habit.id) - rank(b.item.habit.id);
+        return diff !== 0 ? diff : a.idx - b.idx;
+      }
+
+      const covA = complianceById.get(a.item.habit.id) ?? 0;
+      const covB = complianceById.get(b.item.habit.id) ?? 0;
+      const covDiff = sortMode === 'COVERAGE_DESC' ? covB - covA : covA - covB;
+      if (covDiff !== 0) return covDiff;
+
+      const rankDiff = rank(a.item.habit.id) - rank(b.item.habit.id);
+      if (rankDiff !== 0) return rankDiff;
+
+      return a.item.habit.name.localeCompare(b.item.habit.name);
+    })
+    .map((entry) => entry.item);
+}
+
+/**
+ * Reorders `draggedId` to `targetId`'s position within `visibleIds` while preserving
+ * the relative positions of active habits hidden by a tab filter.
+ */
+export function reorderHabitIds(
+  allActiveIds: ReadonlyArray<string>,
+  visibleIds: ReadonlyArray<string>,
+  fullCustomOrder: ReadonlyArray<string>,
+  draggedId: string,
+  targetId: string,
+): string[] {
+  const activeSet = new Set(allActiveIds);
+  const seen = new Set<string>();
+  const baseOrder: string[] = [];
+
+  for (const id of fullCustomOrder) {
+    if (activeSet.has(id) && !seen.has(id)) {
+      baseOrder.push(id);
+      seen.add(id);
+    }
+  }
+  for (const id of allActiveIds) {
+    if (!seen.has(id)) {
+      baseOrder.push(id);
+      seen.add(id);
+    }
+  }
+
+  if (draggedId === targetId) return baseOrder;
+  const fromIdx = visibleIds.indexOf(draggedId);
+  const toIdx = visibleIds.indexOf(targetId);
+  if (fromIdx === -1 || toIdx === -1) return baseOrder;
+
+  const reorderedVisible = [...visibleIds];
+  const [moved] = reorderedVisible.splice(fromIdx, 1);
+  reorderedVisible.splice(toIdx, 0, moved!);
+
+  const visibleSet = new Set(visibleIds);
+  let visibleCursor = 0;
+  return baseOrder.map((id) => {
+    if (!visibleSet.has(id)) return id;
+    const next = reorderedVisible[visibleCursor]!;
+    visibleCursor += 1;
+    return next;
+  });
 }

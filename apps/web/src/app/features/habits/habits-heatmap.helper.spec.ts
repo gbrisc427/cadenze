@@ -8,7 +8,9 @@ import {
   computeCollectiveLevel,
   computeCollectiveStreak,
   computeHabitPeriodMetrics,
+  reorderHabitIds,
   resolveEffectiveHeatmapRange,
+  sortHabitItems,
 } from './habits-heatmap.helper';
 
 function makeHabit(id: string, createdAt: string, overrides: Partial<HabitDefinition> = {}): HabitDefinition {
@@ -197,5 +199,31 @@ describe('habits-heatmap.helper', () => {
     expect(discreteMetrics.min).toBe(0);
     expect(discreteMetrics.max).toBe(15);
     expect(discreteMetrics.complianceRate).toBe(33);
+  });
+
+  it('sorts habit items by COVERAGE_DESC, COVERAGE_ASC, and CUSTOM order', () => {
+    const makeItem = (id: string, name: string) => ({
+      habit: makeHabit(id, '2026-12-01T00:00:00.000Z', { name }),
+      entry: null,
+      monthlyStats: { completedDays: 0, totalVolume: 0, adherenceRate: 0, currentStreak: 0, maxStreak: 0 },
+    });
+
+    const items = [makeItem('a', 'Alpha'), makeItem('b', 'Beta'), makeItem('c', 'Gamma')];
+    const coverage = new Map<string, number>([['a', 40], ['b', 90], ['c', 10]]);
+
+    expect(sortHabitItems(items, 'COVERAGE_DESC', [], coverage).map((i) => i.habit.id)).toEqual(['b', 'a', 'c']);
+    expect(sortHabitItems(items, 'COVERAGE_ASC', [], coverage).map((i) => i.habit.id)).toEqual(['c', 'a', 'b']);
+    // Habit 'b' not in custom order -> appended at the end
+    expect(sortHabitItems(items, 'CUSTOM', ['c', 'a'], coverage).map((i) => i.habit.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('reorders visible habit IDs while preserving hidden habits positions', () => {
+    const all = ['a', 'b', 'c', 'd'];
+    // Suppose 'b' is hidden by a filter, visible are ['a', 'c', 'd']
+    const movedForward = reorderHabitIds(all, ['a', 'c', 'd'], ['a', 'b', 'c', 'd'], 'a', 'd');
+    expect(movedForward).toEqual(['c', 'b', 'd', 'a']);
+
+    const movedBackward = reorderHabitIds(all, ['a', 'c', 'd'], ['a', 'b', 'c', 'd'], 'd', 'a');
+    expect(movedBackward).toEqual(['d', 'b', 'a', 'c']);
   });
 });

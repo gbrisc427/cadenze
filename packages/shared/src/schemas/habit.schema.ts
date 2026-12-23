@@ -5,6 +5,7 @@ export const HabitModalitySchema = z.enum(['BOOLEAN', 'DISCRETE']);
 export const HabitRecurrenceSchema = z.enum(['DAILY', 'WEEKLY', 'MONTHLY']);
 export const HabitHeatmapRangeSchema = z.enum(['WEEK', 'MONTH', 'YEAR']);
 export const HabitGlobalHeatmapFilterSchema = z.enum(['WEEK', 'MONTH', 'YEAR', 'CUSTOM']);
+export const HabitSortModeSchema = z.enum(['COVERAGE_DESC', 'COVERAGE_ASC', 'CUSTOM']);
 
 export const HabitDefinitionSchema = z.object({
   id: z.string().uuid(),
@@ -101,6 +102,7 @@ export type HabitModality = z.infer<typeof HabitModalitySchema>;
 export type HabitRecurrence = z.infer<typeof HabitRecurrenceSchema>;
 export type HabitHeatmapRange = z.infer<typeof HabitHeatmapRangeSchema>;
 export type HabitGlobalHeatmapFilter = z.infer<typeof HabitGlobalHeatmapFilterSchema>;
+export type HabitSortMode = z.infer<typeof HabitSortModeSchema>;
 export type HabitDefinition = z.infer<typeof HabitDefinitionSchema>;
 export type HabitDayEntry = z.infer<typeof HabitDayEntrySchema>;
 export type HabitMonthlyStats = z.infer<typeof HabitMonthlyStatsSchema>;
