@@ -7,12 +7,18 @@ import type {
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
 import { RollingCounterComponent } from '../../shared/ui/rolling-counter.component';
-import { buildHabitMiniHeatmap, individualLevelColor } from './habits-heatmap.helper';
+import { RollingNumberComponent } from '../../shared/ui/rolling-number.component';
+import {
+  buildHabitMiniHeatmap,
+  complianceTextColor,
+  computeHabitPeriodMetrics,
+  individualLevelColor,
+} from './habits-heatmap.helper';
 
 @Component({
   selector: 'app-habit-card',
   standalone: true,
-  imports: [LineIconComponent, RollingCounterComponent],
+  imports: [LineIconComponent, RollingCounterComponent, RollingNumberComponent],
   host: { class: 'block h-full' },
   template: `
     <article
@@ -152,23 +158,58 @@ import { buildHabitMiniHeatmap, individualLevelColor } from './habits-heatmap.he
           </div>
         </div>
 
-        <span
-          data-testid="habit-streak-badge"
-          class="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] font-bold transition-colors"
-          [style.background-color]="isCompleted() ? 'var(--surface-aux)' : 'transparent'"
-          [style.color]="isCompleted() ? 'var(--text-primary)' : 'var(--text-muted)'"
-        >
-          @if (currentStreak() > 0) {
-            <app-line-icon
-              data-testid="habit-streak-flame"
-              name="flame"
-              [size]="12"
-              [animated]="isCompleted()"
-              [style.color]="isCompleted() ? 'var(--accent-color)' : 'var(--text-muted)'"
-            />
+        <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 font-mono text-[11px]">
+          <span
+            data-testid="habit-compliance-metric"
+            class="font-bold"
+            [style.color]="complianceColor()"
+            [title]="i18n.t().habits.complianceLabel"
+          >
+            <app-rolling-number [value]="periodMetrics().complianceRate" suffix="%" />
+          </span>
+
+          @if (item().habit.modality === 'DISCRETE') {
+            <span
+              class="inline-flex items-baseline gap-0.5 text-[var(--text-muted)]"
+              [title]="i18n.t().habits.avgShort"
+            >
+              <span class="opacity-65">Ø</span>
+              <app-rolling-number [value]="periodMetrics().average" [decimals]="1" />
+            </span>
+            <span
+              class="inline-flex items-baseline gap-0.5 text-[var(--text-muted)]"
+              [title]="i18n.t().habits.minShort"
+            >
+              <span class="opacity-65">↓</span>
+              <app-rolling-number [value]="periodMetrics().min" />
+            </span>
+            <span
+              class="inline-flex items-baseline gap-0.5 text-[var(--text-muted)]"
+              [title]="i18n.t().habits.maxShort"
+            >
+              <span class="opacity-65">↑</span>
+              <app-rolling-number [value]="periodMetrics().max" />
+            </span>
           }
-          <span>{{ currentStreak() }}d</span>
-        </span>
+
+          <span
+            data-testid="habit-streak-badge"
+            class="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] font-bold transition-colors"
+            [style.background-color]="isCompleted() ? 'var(--surface-aux)' : 'transparent'"
+            [style.color]="isCompleted() ? 'var(--text-primary)' : 'var(--text-muted)'"
+          >
+            @if (currentStreak() > 0) {
+              <app-line-icon
+                data-testid="habit-streak-flame"
+                name="flame"
+                [size]="12"
+                [animated]="isCompleted()"
+                [style.color]="isCompleted() ? 'var(--accent-color)' : 'var(--text-muted)'"
+              />
+            }
+            <app-rolling-number [value]="currentStreak()" suffix="d" />
+          </span>
+        </div>
       </div>
     </article>
   `,
@@ -199,6 +240,20 @@ export class HabitCardComponent {
       this.todayDate(),
       this.i18n.language(),
     ),
+  );
+
+  readonly periodMetrics = computed(() =>
+    computeHabitPeriodMetrics(
+      this.item().habit,
+      this.summary(),
+      this.heatmapRange(),
+      this.selectedDate(),
+      this.todayDate(),
+    ),
+  );
+
+  readonly complianceColor = computed(() =>
+    complianceTextColor(this.periodMetrics().complianceRate),
   );
 
   readonly offsetBlanks = computed(() =>

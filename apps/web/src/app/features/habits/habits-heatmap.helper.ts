@@ -56,6 +56,23 @@ export interface HabitMiniHeatmapData {
   totalCols: number;
 }
 
+export interface CollectiveComplianceStats {
+  periodPercent: number;
+  selectedDayPercent: number;
+  selectedDayCompleted: number;
+  totalActive: number;
+}
+
+export interface HabitPeriodMetrics {
+  complianceRate: number;
+  completedDays: number;
+  expectedDays: number;
+  average: number | null;
+  min: number | null;
+  max: number | null;
+  recordedDays: number;
+}
+
 function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
@@ -130,6 +147,57 @@ export function individualLevelColor(level: number): string {
     default:
       return 'var(--accent-color)';
   }
+}
+
+/**
+ * Maps a 0..100 compliance percentage to a text color following the exact same
+ * 5-step coverage scale as the collective heatmap (translucent/muted at 0%,
+ * never harsh white, up to `var(--accent-color)` at 76-100%).
+ */
+export function complianceTextColor(percent: number): string {
+  const level = computeCollectiveLevel(percent);
+  switch (level) {
+    case 0:
+      return 'rgba(238, 227, 225, 0.34)';
+    case 1:
+      return 'color-mix(in srgb, var(--accent-color) 42%, rgba(238, 227, 225, 0.32))';
+    case 2:
+      return 'color-mix(in srgb, var(--accent-color) 62%, rgba(238, 227, 225, 0.25))';
+    case 3:
+      return 'color-mix(in srgb, var(--accent-color) 82%, rgba(238, 227, 225, 0.12))';
+    case 4:
+      return 'var(--accent-color)';
+  }
+}
+
+/**
+ * Computes collective compliance for the summary panel:
+ * - Option A (`periodPercent`): average daily % across visible days up to `selectedDate`.
+ * - Option B (`selectedDayPercent`): % completed on `selectedDate`.
+ */
+export function computeCollectiveCompliance(
+  heatmap: CollectiveHeatmapData,
+  selectedDate: string,
+): CollectiveComplianceStats {
+  const relevantCells = heatmap.cells.filter((c) => c.visible && c.date <= selectedDate);
+  const periodPercent =
+    relevantCells.length === 0
+      ? 0
+      : Math.round(
+          relevantCells.reduce((sum, c) => sum + c.percent, 0) / relevantCells.length,
+        );
+
+  const dayCell = heatmap.cells.find((c) => c.visible && c.date === selectedDate);
+  const selectedDayPercent = dayCell?.percent ?? 0;
+  const selectedDayCompleted = dayCell?.completedCount ?? 0;
+  const totalActive = dayCell?.totalActive ?? relevantCells[0]?.totalActive ?? 0;
+
+  return {
+    periodPercent,
+    selectedDayPercent,
+    selectedDayCompleted,
+    totalActive,
+  };
 }
 
 function buildCompletedByDateMap(
@@ -406,4 +474,116 @@ export function buildHabitMiniHeatmap(
   }
 
   return { range, offsetBlanks: 0, cells, totalCols: maxCol + 1 };
+}
+
+/**
+ * Computes compliance % (respecting recurrence) and, for DISCRETE habits,
+ * average/min/max strictly across days with recorded data (`value > 0`)
+ * within the active period (`WEEK` / `MONTH` / `YEAR`) capped at `todayDate`.
+ */
+export function computeHabitPeriodMetrics(
+  habit: HabitDefinition,
+  summary: HabitAnalyticsSummary | null,
+  range: HabitHeatmapRange,
+  referenceDate: string,
+  todayDate: string,
+): HabitPeriodMetrics {
+  let startDate: string;
+  let periodEnd: string;
+
+  if (range === 'WEEK') {
+    startDate = getMondayOfWeekUtc(referenceDate);
+    periodEnd = addDaysUtc(startDate, 6);
+  } else if (range === 'MONTH') {
+    const year = Number(referenceDate.slice(0, 4)) || 2026;
+    const month = Number(referenceDate.slice(5, 7)) || 1;
+    startDate = `${year}-${pad2(month)}-01`;
+    periodEnd = `${year}-${pad2(month)}-${pad2(getDaysInMonthUtc(year, month))}`;
+  } else {
+    const year = Number(referenceDate.slice(0, 4)) || 2026;
+    startDate = `${year}-01-01`;
+    periodEnd = `${year}-12-31`;
+  }
+
+  const endDate = periodEnd > todayDate ? todayDate : periodEnd;
+  if (endDate < startDate) {
+    return {
+      complianceRate: 0,
+      completedDays: 0,
+      expectedDays: 0,
+      average: null,
+      min: null,
+      max: null,
+      recordedDays: 0,
+    };
+  }
+
+  const lookup = buildEntryLookup(summary);
+  let elapsedDays = 0;
+  let completedDays = 0;
+  const recordedValues: number[] = [];
+
+  let cursor = startDate;
+  while (cursor <= endDate) {
+    elapsedDays += 1;
+    const entry = lookup.get(cursor);
+    if (entry?.completed) {
+      completedDays += 1;
+    }
+    if (entry !== undefined && entry.value > 0) {
+      recordedValues.push(entry.value);
+    }
+    cursor = addDaysUtc(cursor, 1);
+  }
+
+  let expectedDays: number;
+  if (habit.recurrence === 'DAILY') {
+    expectedDays = elapsedDays;
+  } else if (habit.recurrence === 'WEEKLY') {
+    expectedDays = Math.max(
+      1,
+      Math.min(elapsedDays, Math.ceil((habit.targetThreshold * elapsedDays) / 7)),
+    );
+  } else if (range === 'WEEK') {
+    expectedDays = 1;
+  } else if (range === 'MONTH') {
+    expectedDays = Math.max(1, Math.min(elapsedDays, Math.round(habit.targetThreshold)));
+  } else {
+    expectedDays = Math.max(
+      1,
+      Math.min(elapsedDays, Math.round((habit.targetThreshold * elapsedDays) / 30)),
+    );
+  }
+
+  const complianceRate = Math.min(
+    100,
+    Math.round((completedDays / Math.max(1, expectedDays)) * 100),
+  );
+
+  if (recordedValues.length === 0) {
+    return {
+      complianceRate,
+      completedDays,
+      expectedDays,
+      average: null,
+      min: null,
+      max: null,
+      recordedDays: 0,
+    };
+  }
+
+  const sum = recordedValues.reduce((acc, v) => acc + v, 0);
+  const average = Math.round((sum / recordedValues.length) * 10) / 10;
+  const min = Math.min(...recordedValues);
+  const max = Math.max(...recordedValues);
+
+  return {
+    complianceRate,
+    completedDays,
+    expectedDays,
+    average,
+    min,
+    max,
+    recordedDays: recordedValues.length,
+  };
 }

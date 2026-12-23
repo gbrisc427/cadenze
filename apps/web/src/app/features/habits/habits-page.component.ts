@@ -20,6 +20,7 @@ import { HabitFormModalComponent, type HabitFormPayload } from './habit-form-mod
 import {
   addDaysUtc,
   buildCollectiveHeatmap,
+  computeCollectiveCompliance,
   computeCollectiveStreak,
   resolveEffectiveHeatmapRange,
 } from './habits-heatmap.helper';
@@ -143,8 +144,9 @@ function formatDateKey(d: Date): string {
         } @else {
           <!-- Fixed full-width collective summary -->
           <app-habit-collective-summary
-            [activeCount]="activeHabits().length"
+            [activeCount]="filteredHabits().length"
             [heatmap]="collectiveHeatmap()"
+            [compliance]="collectiveCompliance()"
             [collectiveStreak]="collectiveStreak()"
             [selectedDate]="selectedDate()"
             [todayDate]="todayDate"
@@ -262,17 +264,23 @@ export class HabitsPageComponent implements OnInit {
     return list;
   });
 
+  readonly filteredHabits = computed(() => this.filteredItems().map((i) => i.habit));
+
   readonly collectiveHeatmap = computed(() =>
     buildCollectiveHeatmap(
-      this.activeHabits(),
+      this.filteredHabits(),
       this.analyticsMap(),
       this.todayDate,
       this.i18n.language(),
     ),
   );
 
+  readonly collectiveCompliance = computed(() =>
+    computeCollectiveCompliance(this.collectiveHeatmap(), this.selectedDate()),
+  );
+
   readonly collectiveStreak = computed(() =>
-    computeCollectiveStreak(this.activeHabits(), this.analyticsMap(), this.todayDate),
+    computeCollectiveStreak(this.filteredHabits(), this.analyticsMap(), this.todayDate),
   );
 
   async ngOnInit(): Promise<void> {

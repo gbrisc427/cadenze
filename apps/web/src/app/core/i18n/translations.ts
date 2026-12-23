@@ -136,6 +136,10 @@ export interface TranslationDictionary {
     rangeMonth: string;
     rangeYear: string;
     rangeCustom: string;
+    complianceLabel: string;
+    avgShort: string;
+    minShort: string;
+    maxShort: string;
   };
   states: {
     title: string;
@@ -483,6 +487,10 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       rangeMonth: 'Mes',
       rangeYear: 'Año',
       rangeCustom: 'Personalizado',
+      complianceLabel: 'cumplimiento',
+      avgShort: 'Media',
+      minShort: 'Mín',
+      maxShort: 'Máx',
     },
     states: {
       title: 'Estados',
@@ -828,6 +836,10 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       rangeMonth: 'Month',
       rangeYear: 'Year',
       rangeCustom: 'Custom',
+      complianceLabel: 'compliance',
+      avgShort: 'Avg',
+      minShort: 'Min',
+      maxShort: 'Max',
     },
     states: {
       title: 'States',

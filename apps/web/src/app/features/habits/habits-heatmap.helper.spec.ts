@@ -3,8 +3,11 @@ import type { HabitAnalyticsSummary, HabitDefinition, HeatmapCell } from '@caden
 import {
   buildCollectiveHeatmap,
   buildHabitMiniHeatmap,
+  complianceTextColor,
+  computeCollectiveCompliance,
   computeCollectiveLevel,
   computeCollectiveStreak,
+  computeHabitPeriodMetrics,
   resolveEffectiveHeatmapRange,
 } from './habits-heatmap.helper';
 
@@ -131,5 +134,68 @@ describe('habits-heatmap.helper', () => {
     const year = buildHabitMiniHeatmap(summary, 'YEAR', '2026-12-22', '2026-12-22', 'es');
     expect(year.cells).toHaveLength(365);
     expect(year.cells.find((c) => c.date === '2026-12-22')?.completed).toBe(true);
+  });
+
+  it('maps compliance percent to 5 text color tiers matching the heatmap scale', () => {
+    expect(complianceTextColor(0)).toBe('rgba(238, 227, 225, 0.34)');
+    expect(complianceTextColor(25)).toContain('42%');
+    expect(complianceTextColor(50)).toContain('62%');
+    expect(complianceTextColor(75)).toContain('82%');
+    expect(complianceTextColor(100)).toBe('var(--accent-color)');
+  });
+
+  it('computes collective compliance Option A (period average up to selectedDate) and Option B (selected day)', () => {
+    const today = '2026-12-22';
+    const h1 = makeHabit('h1', '2026-12-20T00:00:00.000Z');
+    const h2 = makeHabit('h2', '2026-12-20T00:00:00.000Z');
+    const map = new Map<string, HabitAnalyticsSummary>([
+      [h1.id, makeSummary(h1, ['2026-12-20', '2026-12-21', '2026-12-22'])],
+      [h2.id, makeSummary(h2, ['2026-12-20'])],
+    ]);
+
+    const heatmap = buildCollectiveHeatmap([h1, h2], map, today, 'es');
+    // Days: Dec 20 = 100%, Dec 21 = 50%, Dec 22 = 50% -> avg = 67%, day(22) = 50%
+    const statsToday = computeCollectiveCompliance(heatmap, '2026-12-22');
+    expect(statsToday).toEqual({
+      periodPercent: 67,
+      selectedDayPercent: 50,
+      selectedDayCompleted: 1,
+      totalActive: 2,
+    });
+
+    // Filtering by Dec 21 -> avg(100, 50) = 75%, day(21) = 50%
+    const statsPast = computeCollectiveCompliance(heatmap, '2026-12-21');
+    expect(statsPast.periodPercent).toBe(75);
+    expect(statsPast.selectedDayPercent).toBe(50);
+  });
+
+  it('computes period metrics for BOOLEAN and DISCRETE (only recorded days > 0)', () => {
+    const today = '2026-12-23'; // Wednesday (3 elapsed days in week: Mon 21, Tue 22, Wed 23)
+    const boolDaily = makeHabit('b1', '2026-12-01T00:00:00.000Z', { modality: 'BOOLEAN', recurrence: 'DAILY' });
+    const boolSummary = makeSummary(boolDaily, ['2026-12-21', '2026-12-23']);
+    const boolMetrics = computeHabitPeriodMetrics(boolDaily, boolSummary, 'WEEK', today, today);
+    expect(boolMetrics.completedDays).toBe(2);
+    expect(boolMetrics.expectedDays).toBe(3);
+    expect(boolMetrics.complianceRate).toBe(67);
+
+    const boolWeekly = makeHabit('b2', '2026-12-01T00:00:00.000Z', { modality: 'BOOLEAN', recurrence: 'WEEKLY', targetThreshold: 1 });
+    const weeklyMetrics = computeHabitPeriodMetrics(boolWeekly, makeSummary(boolWeekly, ['2026-12-21']), 'WEEK', today, today);
+    expect(weeklyMetrics.complianceRate).toBe(100);
+
+    const discrete = makeHabit('d1', '2026-12-01T00:00:00.000Z', { modality: 'DISCRETE', recurrence: 'DAILY', targetThreshold: 10 });
+    const discreteSummary: HabitAnalyticsSummary = {
+      ...makeSummary(discrete, []),
+      allEntries: [
+        { date: '2026-12-21', completed: false, value: 5, level: 2 },
+        { date: '2026-12-22', completed: false, value: 0, level: 0 }, // unrecorded day -> excluded from avg/min/max
+        { date: '2026-12-23', completed: true, value: 15, level: 4 },
+      ],
+    };
+    const discreteMetrics = computeHabitPeriodMetrics(discrete, discreteSummary, 'WEEK', today, today);
+    expect(discreteMetrics.recordedDays).toBe(2);
+    expect(discreteMetrics.average).toBe(10);
+    expect(discreteMetrics.min).toBe(5);
+    expect(discreteMetrics.max).toBe(15);
+    expect(discreteMetrics.complianceRate).toBe(33);
   });
 });

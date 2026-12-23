@@ -1,8 +1,11 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
+import { RollingNumberComponent } from '../../shared/ui/rolling-number.component';
 import {
   collectiveLevelColor,
+  complianceTextColor,
+  type CollectiveComplianceStats,
   type CollectiveHeatmapCell,
   type CollectiveHeatmapData,
   type CollectiveHeatmapLevel,
@@ -11,7 +14,7 @@ import {
 @Component({
   selector: 'app-habit-collective-summary',
   standalone: true,
-  imports: [LineIconComponent],
+  imports: [LineIconComponent, RollingNumberComponent],
   host: { class: 'block' },
   template: `
     <section
@@ -19,21 +22,58 @@ import {
       class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-5"
     >
       <div class="flex flex-col gap-5 lg:flex-row lg:items-stretch">
-        <!-- Left block: N active habits -->
-        <div class="flex shrink-0 flex-row items-end justify-between gap-4 lg:w-40 lg:flex-col lg:items-start lg:justify-between">
-          <div>
-            <p class="font-mono text-5xl font-bold leading-none tracking-tight text-[var(--text-primary)]">
-              {{ activeCount() }}
-            </p>
-            <p class="mt-2 text-sm leading-snug text-[var(--text-muted)]">
-              @if (i18n.language() === 'en') {
-                <span class="font-semibold text-[var(--accent-color)]">{{ i18n.t().habits.activeWord }}</span>
-                <span> {{ i18n.t().habits.activeHabitsWord }}</span>
-              } @else {
-                <span>{{ i18n.t().habits.activeHabitsWord }} </span>
-                <span class="font-semibold text-[var(--accent-color)]">{{ i18n.t().habits.activeWord }}</span>
-              }
-            </p>
+        <!-- Left block: N active habits + M% compliance (A) + daily % (B) -->
+        <div class="flex shrink-0 flex-row items-end justify-between gap-4 lg:w-44 lg:flex-col lg:items-start lg:justify-between">
+          <div class="space-y-4">
+            <div>
+              <p class="font-mono text-5xl font-bold leading-none tracking-tight text-[var(--text-primary)]">
+                <app-rolling-number [value]="activeCount()" />
+              </p>
+              <p class="mt-1.5 text-sm leading-snug text-[var(--text-muted)]">
+                @if (i18n.language() === 'en') {
+                  <span class="font-semibold text-[var(--accent-color)]">{{ i18n.t().habits.activeWord }}</span>
+                  <span> {{ i18n.t().habits.activeHabitsWord }}</span>
+                } @else {
+                  <span>{{ i18n.t().habits.activeHabitsWord }} </span>
+                  <span class="font-semibold text-[var(--accent-color)]">{{ i18n.t().habits.activeWord }}</span>
+                }
+              </p>
+            </div>
+
+            <!-- Option A: M% cumplimiento (translucent coverage scale color, 7/10 % sign) -->
+            <div>
+              <p
+                data-testid="collective-compliance-period"
+                class="font-mono text-2xl font-bold leading-none"
+                [style.color]="periodComplianceColor()"
+              >
+                <app-rolling-number
+                  [value]="compliance().periodPercent"
+                  suffix="%"
+                  [suffixScale]="0.7"
+                />
+              </p>
+              <p class="mt-1 text-xs leading-tight text-[var(--text-muted)]">
+                {{ i18n.t().habits.complianceLabel }}
+              </p>
+
+              <!-- Option B: % completed on selected day / today (smaller underneath) -->
+              <p
+                data-testid="collective-compliance-day"
+                class="mt-1.5 flex items-baseline gap-1.5 font-mono text-[11px]"
+              >
+                <span class="font-bold" [style.color]="dayComplianceColor()">
+                  <app-rolling-number
+                    [value]="compliance().selectedDayPercent"
+                    suffix="%"
+                    [suffixScale]="0.7"
+                  />
+                </span>
+                <span class="text-[var(--text-muted)]">
+                  {{ selectedDate() === todayDate() ? i18n.t().habits.todayLabel.toLowerCase() : selectedDate() }}
+                </span>
+              </p>
+            </div>
           </div>
 
           @if (selectedDate() !== todayDate()) {
@@ -146,7 +186,7 @@ import {
                 [animated]="collectiveStreak() > 0"
                 [style.color]="collectiveStreak() > 0 ? 'var(--accent-color)' : 'var(--text-muted)'"
               />
-              <span>{{ collectiveStreak() }}d</span>
+              <app-rolling-number [value]="collectiveStreak()" suffix="d" />
             </span>
           </div>
         </div>
@@ -159,6 +199,7 @@ export class HabitCollectiveSummaryComponent {
 
   readonly activeCount = input.required<number>();
   readonly heatmap = input.required<CollectiveHeatmapData>();
+  readonly compliance = input.required<CollectiveComplianceStats>();
   readonly collectiveStreak = input.required<number>();
   readonly selectedDate = input.required<string>();
   readonly todayDate = input.required<string>();
@@ -167,6 +208,14 @@ export class HabitCollectiveSummaryComponent {
 
   readonly hovered = signal<CollectiveHeatmapCell | null>(null);
   readonly legendLevels: ReadonlyArray<CollectiveHeatmapLevel> = [0, 1, 2, 3, 4];
+
+  readonly periodComplianceColor = computed(() =>
+    complianceTextColor(this.compliance().periodPercent),
+  );
+
+  readonly dayComplianceColor = computed(() =>
+    complianceTextColor(this.compliance().selectedDayPercent),
+  );
 
   levelColor(level: CollectiveHeatmapLevel): string {
     return collectiveLevelColor(level);
