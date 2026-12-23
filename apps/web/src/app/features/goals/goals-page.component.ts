@@ -1,7 +1,8 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import type {
   GoalComputationType,
   GoalDefinition,
+  GoalSortMode,
   GoalStatus,
   GoalWithProgress,
   HabitDefinition,
@@ -11,17 +12,22 @@ import { GOAL_GATEWAY } from '../../core/gateways/goal.gateway';
 import { HABIT_GATEWAY } from '../../core/gateways/habit.gateway';
 import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
-import { LineIconComponent } from '../../shared/ui/line-icon.component';
+import { UserConfigStoreService } from '../../core/services/user-config-store.service';
+import { FilterSelectComponent, type FilterSelectOption } from '../../shared/ui/filter-select.component';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
+import { PointerReorderController, mergeVisibleOrder } from '../../shared/ui/pointer-reorder.helper';
 import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
 import { GoalCardComponent } from './goal-card.component';
+import { GoalCollectiveSummaryComponent } from './goal-collective-summary.component';
 import { GoalDeleteModalComponent } from './goal-delete-modal.component';
 import { GoalFormModalComponent, type GoalFormSubmitPayload } from './goal-form-modal.component';
+import { sortGoalItems } from './goals-sort.helper';
 
 type TypeFilter = 'ALL' | GoalComputationType;
 type ViewMode = 'board' | 'list';
 
-const STATUS_COLUMNS: GoalStatus[] = ['ACTIVE', 'DRAFT', 'COMPLETED', 'ABANDONED'];
+const STATUS_COLUMNS: GoalStatus[] = ['DRAFT', 'ACTIVE', 'COMPLETED', 'ABANDONED'];
+const INTERACTIVE_SELECTOR = 'input, button, select, textarea, a, [data-no-drag]';
 
 function todayKey(): string {
   const d = new Date();
@@ -32,48 +38,37 @@ function todayKey(): string {
   selector: 'app-goals-page',
   standalone: true,
   imports: [
+    FilterSelectComponent,
     GoalCardComponent,
+    GoalCollectiveSummaryComponent,
     GoalDeleteModalComponent,
     GoalFormModalComponent,
-    LineIconComponent,
     LiquidCreateComponent,
     SegmentedTabsComponent,
   ],
   host: { class: 'relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-sidebar)]' },
   template: `
-    <!-- Studio Header -->
+    <!-- Studio Header: type tabs + floating-tag ORDEN dropdown + board/list toggle -->
     <header class="flex h-14 shrink-0 items-center justify-between gap-4 bg-[var(--bg-sidebar)] px-5">
-      <div class="flex min-w-0 items-center gap-3 font-mono text-[11px]">
-        <div class="flex items-center gap-2 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1">
-          <span class="text-[var(--text-muted)]">{{ i18n.t().goals.avgProgress }}</span>
-          <strong class="text-[var(--accent-color)]">{{ avgActiveProgress() }}%</strong>
-        </div>
-        @if (nearestDeadlineDays() !== null) {
-          <div class="hidden items-center gap-1.5 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1 sm:flex">
-            <app-line-icon name="calendar" [size]="12" />
-            <span class="text-[var(--text-muted)]">{{ i18n.t().goals.nearestDeadline }}:</span>
-            <strong class="text-[var(--text-primary)]">{{ nearestDeadlineDays() }}d</strong>
-          </div>
-        }
+      <div class="w-[420px] max-w-full shrink-0">
+        <app-segmented-tabs
+          [tabs]="typeTabs()"
+          [activeId]="typeFilter()"
+          size="sm"
+          (selectTab)="onTypeChange($event)"
+        />
       </div>
 
-      <div class="flex items-center gap-3">
-        <!-- Filtro por mecanismo de computo -->
-        <div class="hidden items-center gap-1 md:flex">
-          @for (f of typeFilters(); track f.value) {
-            <button
-              type="button"
-              (click)="typeFilter.set(f.value)"
-              [style.background-color]="typeFilter() === f.value ? 'var(--surface-aux)' : 'transparent'"
-              [style.color]="typeFilter() === f.value ? 'var(--text-primary)' : 'var(--text-muted)'"
-              class="cursor-pointer rounded-lg px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors hover:text-[var(--text-primary)]"
-            >
-              {{ f.label }}
-            </button>
-          }
-        </div>
+      <div class="flex shrink-0 items-center gap-2.5">
+        <app-filter-select
+          [label]="i18n.t().ui.filterSortLabel"
+          [value]="sortMode()"
+          [options]="sortOptions()"
+          testId="goals-sort-select"
+          (valueChange)="onSortModeChange($event)"
+        />
 
-        <div class="w-44 shrink-0">
+        <div class="w-52 shrink-0">
           <app-segmented-tabs
             [tabs]="viewTabs()"
             [activeId]="viewMode()"
@@ -84,74 +79,96 @@ function todayKey(): string {
       </div>
     </header>
 
-    @if (errorMessage()) {
-      <div class="mx-6 mt-3 rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] px-4 py-2 text-xs text-[var(--text-primary)]">
-        {{ errorMessage() }}
-      </div>
-    }
-
     <div class="flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-6 pb-24">
-      @if (viewMode() === 'board') {
-        <!-- Tablero Kanban con Drag & Drop -->
-        <div class="mx-auto grid max-w-[1600px] grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-          @for (status of columns; track status) {
-            <section
-              (dragover)="onDragOver($event, status)"
-              (dragleave)="onDragLeave(status)"
-              (drop)="onDropOnColumn(status)"
-              class="flex min-h-[260px] flex-col rounded-2xl border-[1.5px] bg-[var(--bg-sidebar)]/60 p-3.5 transition-colors duration-[180ms]"
-              [style.border-color]="dragOverStatus() === status ? 'var(--accent-color)' : 'var(--border-subtle)'"
-            >
-              <header class="mb-3 flex items-center justify-between px-1">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
-                  {{ columnLabel(status) }}
-                </span>
-                <span class="rounded-md bg-[var(--bg-primary)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-color)]">
-                  {{ goalsByStatus(status).length }}
-                </span>
-              </header>
+      <div class="mx-auto max-w-[1600px] space-y-5">
+        @if (errorMessage()) {
+          <div class="rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] px-4 py-2 text-xs text-[var(--text-primary)]">
+            {{ errorMessage() }}
+          </div>
+        }
 
-              <div class="flex-1 space-y-4">
-                @for (item of goalsByStatus(status); track item.goal.id) {
-                  <div
-                    draggable="true"
-                    (dragstart)="onDragStart(item.goal)"
-                    (dragend)="onDragEnd()"
-                    class="cursor-grab active:cursor-grabbing"
-                  >
-                    <app-goal-card
-                      [item]="item"
-                      (edit)="openEditModal($event)"
-                      (remove)="pendingDeleteGoal.set($event.goal)"
-                      (toggleMilestone)="onToggleMilestone($event)"
-                      (transition)="onTransitionStatus($event)"
-                    />
-                  </div>
-                }
-              </div>
-            </section>
-          }
-        </div>
-      } @else {
-        <!-- Vista de lista ordenada por fecha limite -->
-        <div class="mx-auto grid max-w-6xl grid-cols-1 gap-4 md:grid-cols-2">
-          @if (filteredGoalsSorted().length === 0) {
-            <div class="col-span-full rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-10 text-center text-xs text-[var(--text-muted)]">
+        <!-- Fixed full-width collective summary -->
+        <app-goal-collective-summary
+          [activeCount]="activeCount()"
+          [draftCount]="draftCount()"
+          [completedCount]="completedCount()"
+          [abandonedCount]="abandonedCount()"
+          [avgActiveProgress]="avgActiveProgress()"
+          [nearestDeadlineDays]="nearestDeadlineDays()"
+        />
+
+        @if (viewMode() === 'board') {
+          <!-- Kanban board driven purely by Pointer Events (zero OS drag ghost) -->
+          <div #kanbanBoard class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+            @for (status of columns; track status) {
+              <section
+                [attr.data-kanban-column]="status"
+                class="flex min-h-[260px] flex-col rounded-2xl border-[1.5px] bg-[var(--bg-sidebar)]/60 p-3.5 transition-colors duration-[180ms]"
+                [style.border-color]="dragOverStatus() === status ? 'var(--accent-color)' : 'var(--border-subtle)'"
+                [class.ring-2]="dragOverStatus() === status"
+                [class.ring-[var(--accent-color)]]="dragOverStatus() === status"
+              >
+                <header class="mb-3 flex items-center justify-between px-1">
+                  <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    {{ columnLabel(status) }}
+                  </span>
+                  <span class="rounded-md bg-[var(--bg-primary)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--accent-color)]">
+                    {{ goalsByStatus(status).length }}
+                  </span>
+                </header>
+
+                <div class="flex-1 space-y-3.5">
+                  @for (item of goalsByStatus(status); track item.goal.id) {
+                    <div
+                      [attr.data-board-goal-id]="item.goal.id"
+                      [attr.data-board-goal-status]="status"
+                      (pointerdown)="onBoardCardPointerDown($event, item)"
+                      class="cursor-grab active:cursor-grabbing"
+                    >
+                      <app-goal-card
+                        [item]="item"
+                        viewMode="board"
+                        [dragging]="boardDraggingId() === item.goal.id"
+                        (edit)="openEditModal($event)"
+                        (remove)="pendingDeleteGoal.set($event.goal)"
+                        (toggleMilestone)="onToggleMilestone($event)"
+                        (transition)="onTransitionStatus($event)"
+                      />
+                    </div>
+                  }
+                </div>
+              </section>
+            }
+          </div>
+        } @else {
+          <!-- 2-column list view with live Pointer Events reordering -->
+          @if (displayedListGoals().length === 0) {
+            <div class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-12 text-center text-xs text-[var(--text-muted)]">
               {{ i18n.t().goals.empty }}
             </div>
           } @else {
-            @for (item of filteredGoalsSorted(); track item.goal.id) {
-              <app-goal-card
-                [item]="item"
-                (edit)="openEditModal($event)"
-                (remove)="pendingDeleteGoal.set($event.goal)"
-                (toggleMilestone)="onToggleMilestone($event)"
-                (transition)="onTransitionStatus($event)"
-              />
-            }
+            <div #goalsList class="grid grid-cols-1 gap-4 md:grid-cols-2">
+              @for (item of displayedListGoals(); track item.goal.id) {
+                <div
+                  [attr.data-reorder-id]="item.goal.id"
+                  (pointerdown)="onListCardPointerDown($event, item.goal.id)"
+                  class="cursor-grab active:cursor-grabbing"
+                >
+                  <app-goal-card
+                    [item]="item"
+                    viewMode="list"
+                    [dragging]="listReorder.draggingId() === item.goal.id"
+                    (edit)="openEditModal($event)"
+                    (remove)="pendingDeleteGoal.set($event.goal)"
+                    (toggleMilestone)="onToggleMilestone($event)"
+                    (transition)="onTransitionStatus($event)"
+                  />
+                </div>
+              }
+            </div>
           }
-        </div>
-      }
+        }
+      </div>
     </div>
 
     <!-- Creacion liquida inline -->
@@ -196,11 +213,16 @@ function todayKey(): string {
     }
   `,
 })
-export class GoalsPageComponent implements OnInit {
+export class GoalsPageComponent implements OnInit, OnDestroy {
+  @ViewChild('goalsList') private goalsListRef?: ElementRef<HTMLElement>;
+  @ViewChild('kanbanBoard') private kanbanBoardRef?: ElementRef<HTMLElement>;
+
   private readonly goalGateway = inject(GOAL_GATEWAY);
   private readonly habitGateway = inject(HABIT_GATEWAY);
   private readonly stateGateway = inject(STATE_GATEWAY);
+  private readonly userConfigStore = inject(UserConfigStoreService);
   readonly i18n = inject(I18nService);
+  readonly listReorder = new PointerReorderController();
 
   readonly todayDate = todayKey();
   readonly columns = STATUS_COLUMNS;
@@ -209,7 +231,7 @@ export class GoalsPageComponent implements OnInit {
   readonly habits = signal<HabitDefinition[]>([]);
   readonly states = signal<StateDefinition[]>([]);
   readonly typeFilter = signal<TypeFilter>('ALL');
-  readonly viewMode = signal<ViewMode>('board');
+  readonly viewMode = signal<ViewMode>('list');
 
   readonly createOpen = signal(false);
   readonly showFormModal = signal(false);
@@ -218,21 +240,40 @@ export class GoalsPageComponent implements OnInit {
   readonly formError = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
 
+  readonly boardDraggingId = signal<string | null>(null);
   readonly dragOverStatus = signal<GoalStatus | null>(null);
-  private draggedGoal: GoalDefinition | null = null;
+  private cleanupBoardDrag: (() => void) | null = null;
+
+  readonly sortMode = computed<GoalSortMode>(
+    () => this.userConfigStore.config()?.goalsSortMode ?? 'CUSTOM',
+  );
+
+  readonly customOrder = computed<string[]>(
+    () => this.userConfigStore.config()?.goalsCustomOrder ?? [],
+  );
+
+  readonly typeTabs = computed((): SegmentedTabItem[] => {
+    const t = this.i18n.t().goals;
+    return [
+      { id: 'ALL', label: t.allTypes },
+      { id: 'MILESTONES', label: t.typeMilestones },
+      { id: 'HABIT_ACCUMULATION', label: t.typeHabit },
+      { id: 'STATE_TRACKING', label: t.typeState },
+    ];
+  });
 
   readonly viewTabs = computed((): SegmentedTabItem[] => [
     { id: 'board', label: this.i18n.t().goals.boardView },
     { id: 'list', label: this.i18n.t().goals.listView },
   ]);
 
-  readonly typeFilters = computed((): Array<{ value: TypeFilter; label: string }> => {
+  readonly sortOptions = computed((): FilterSelectOption[] => {
     const t = this.i18n.t().goals;
     return [
-      { value: 'ALL', label: t.allTypes },
-      { value: 'MILESTONES', label: t.typeMilestones },
-      { value: 'HABIT_ACCUMULATION', label: t.typeHabit },
-      { value: 'STATE_TRACKING', label: t.typeState },
+      { value: 'PROGRESS_DESC', label: t.sortProgressDesc },
+      { value: 'PROGRESS_ASC', label: t.sortProgressAsc },
+      { value: 'DEADLINE_ASC', label: t.sortDeadlineAsc },
+      { value: 'CUSTOM', label: t.sortCustom },
     ];
   });
 
@@ -243,18 +284,39 @@ export class GoalsPageComponent implements OnInit {
     return list.filter((g) => g.goal.computationType === tf);
   });
 
-  readonly filteredGoalsSorted = computed(() =>
-    [...this.filteredGoals()].sort((a, b) => a.goal.deadline.localeCompare(b.goal.deadline)),
+  readonly sortedGoals = computed(() =>
+    sortGoalItems(this.filteredGoals(), this.sortMode(), this.customOrder()),
+  );
+
+  readonly displayedListGoals = computed(() => {
+    const live = this.listReorder.liveOrder();
+    const base = this.sortedGoals();
+    if (!live) return base;
+    const byId = new Map(base.map((item) => [item.goal.id, item]));
+    return live.map((id) => byId.get(id)).filter((item): item is GoalWithProgress => Boolean(item));
+  });
+
+  readonly activeCount = computed(
+    () => this.filteredGoals().filter((g) => g.goal.status === 'ACTIVE').length,
+  );
+  readonly draftCount = computed(
+    () => this.filteredGoals().filter((g) => g.goal.status === 'DRAFT').length,
+  );
+  readonly completedCount = computed(
+    () => this.filteredGoals().filter((g) => g.goal.status === 'COMPLETED').length,
+  );
+  readonly abandonedCount = computed(
+    () => this.filteredGoals().filter((g) => g.goal.status === 'ABANDONED').length,
   );
 
   readonly avgActiveProgress = computed(() => {
-    const active = this.goals().filter((g) => g.goal.status === 'ACTIVE');
+    const active = this.filteredGoals().filter((g) => g.goal.status === 'ACTIVE');
     if (active.length === 0) return 0;
     return Math.round(active.reduce((s, g) => s + g.overallProgress, 0) / active.length);
   });
 
   readonly nearestDeadlineDays = computed((): number | null => {
-    const active = this.goals().filter((g) => g.goal.status === 'ACTIVE');
+    const active = this.filteredGoals().filter((g) => g.goal.status === 'ACTIVE');
     if (active.length === 0) return null;
     const now = new Date();
     const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
@@ -269,12 +331,46 @@ export class GoalsPageComponent implements OnInit {
   });
 
   async ngOnInit(): Promise<void> {
+    if (!this.userConfigStore.config()) {
+      try {
+        await this.userConfigStore.load();
+      } catch {
+        // Fallback to defaults if config unavailable
+      }
+    }
     await this.loadData();
+  }
+
+  ngOnDestroy(): void {
+    this.listReorder.destroy();
+    this.stopBoardDrag();
+  }
+
+  onTypeChange(id: string): void {
+    if (id === 'ALL' || id === 'MILESTONES' || id === 'HABIT_ACCUMULATION' || id === 'STATE_TRACKING') {
+      this.typeFilter.set(id);
+    }
   }
 
   onViewChange(id: string): void {
     if (id === 'board' || id === 'list') {
       this.viewMode.set(id);
+    }
+  }
+
+  async onSortModeChange(value: string): Promise<void> {
+    if (
+      value !== 'PROGRESS_DESC' &&
+      value !== 'PROGRESS_ASC' &&
+      value !== 'DEADLINE_ASC' &&
+      value !== 'CUSTOM'
+    ) {
+      return;
+    }
+    try {
+      await this.userConfigStore.update({ goalsSortMode: value });
+    } catch (err) {
+      this.errorMessage.set(err instanceof Error ? err.message : String(err));
     }
   }
 
@@ -293,36 +389,182 @@ export class GoalsPageComponent implements OnInit {
   }
 
   goalsByStatus(status: GoalStatus): GoalWithProgress[] {
-    return this.filteredGoals().filter((g) => g.goal.status === status);
+    return this.sortedGoals().filter((g) => g.goal.status === status);
   }
 
-  onDragStart(goal: GoalDefinition): void {
-    this.draggedGoal = goal;
+  onListCardPointerDown(event: PointerEvent, goalId: string): void {
+    const visibleIds = this.sortedGoals().map((g) => g.goal.id);
+    this.listReorder.start(event, goalId, visibleIds, this.goalsListRef?.nativeElement, (nextVisible) => {
+      void this.commitGoalOrder(nextVisible);
+    });
   }
 
-  onDragEnd(): void {
-    this.draggedGoal = null;
-    this.dragOverStatus.set(null);
+  isValidBoardTransition(item: GoalWithProgress, nextStatus: GoalStatus): boolean {
+    const current = item.goal.status;
+    if (current === nextStatus) return false;
+    switch (current) {
+      case 'DRAFT':
+        if (item.overallProgress >= 100) {
+          return nextStatus === 'COMPLETED';
+        }
+        return nextStatus === 'ACTIVE' || nextStatus === 'ABANDONED';
+      case 'ACTIVE':
+        return nextStatus === 'DRAFT' || nextStatus === 'ABANDONED';
+      case 'COMPLETED':
+        return nextStatus === 'DRAFT';
+      case 'ABANDONED':
+        return nextStatus === 'ACTIVE' || nextStatus === 'DRAFT';
+    }
   }
 
-  onDragOver(event: DragEvent, status: GoalStatus): void {
-    if (!this.draggedGoal || this.draggedGoal.status === status) return;
-    event.preventDefault();
-    this.dragOverStatus.set(status);
+  onBoardCardPointerDown(event: PointerEvent, item: GoalWithProgress): void {
+    const goal = item.goal;
+    if (event.button !== 0) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest(INTERACTIVE_SELECTOR)) return;
+
+    const boardEl = this.kanbanBoardRef?.nativeElement;
+    if (!boardEl) return;
+
+    this.stopBoardDrag();
+
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let started = false;
+    let prevUserSelect = '';
+    let prevCursor = '';
+    let hoveredStatus: GoalStatus | null = null;
+    let hoveredGoalId: string | null = null;
+
+    const onMove = (e: PointerEvent): void => {
+      if (!started) {
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) < 6) {
+          return;
+        }
+        started = true;
+        this.boardDraggingId.set(goal.id);
+        prevUserSelect = document.body.style.userSelect;
+        prevCursor = document.body.style.cursor;
+        document.body.style.userSelect = 'none';
+        document.body.style.cursor = 'grabbing';
+      }
+
+      hoveredStatus = null;
+      const columns = boardEl.querySelectorAll<HTMLElement>('[data-kanban-column]');
+      for (const col of Array.from(columns)) {
+        const rect = col.getBoundingClientRect();
+        if (
+          e.clientX >= rect.left &&
+          e.clientX <= rect.right &&
+          e.clientY >= rect.top &&
+          e.clientY <= rect.bottom
+        ) {
+          const raw = col.getAttribute('data-kanban-column');
+          if (raw === 'ACTIVE' || raw === 'DRAFT' || raw === 'COMPLETED' || raw === 'ABANDONED') {
+            hoveredStatus = raw;
+          }
+          break;
+        }
+      }
+      this.dragOverStatus.set(
+        hoveredStatus && this.isValidBoardTransition(item, hoveredStatus)
+          ? hoveredStatus
+          : null,
+      );
+
+      hoveredGoalId = null;
+      if (hoveredStatus === goal.status) {
+        const cards = boardEl.querySelectorAll<HTMLElement>(
+          `[data-board-goal-status="${goal.status}"]`,
+        );
+        for (const card of Array.from(cards)) {
+          const rect = card.getBoundingClientRect();
+          if (
+            e.clientX >= rect.left &&
+            e.clientX <= rect.right &&
+            e.clientY >= rect.top &&
+            e.clientY <= rect.bottom
+          ) {
+            hoveredGoalId = card.getAttribute('data-board-goal-id');
+            break;
+          }
+        }
+      }
+    };
+
+    const finish = (): void => {
+      const wasStarted = started;
+      const dropStatus = hoveredStatus;
+      const dropGoalId = hoveredGoalId;
+
+      if (started) {
+        document.body.style.userSelect = prevUserSelect;
+        document.body.style.cursor = prevCursor;
+      }
+      this.stopBoardDrag();
+
+      if (!wasStarted) return;
+
+      if (dropStatus && this.isValidBoardTransition(item, dropStatus)) {
+        void this.onTransitionStatus({ id: goal.id, nextStatus: dropStatus });
+        return;
+      }
+
+      if (dropStatus === goal.status && dropGoalId && dropGoalId !== goal.id) {
+        const columnIds = this.goalsByStatus(goal.status).map((g) => g.goal.id);
+        const fromIdx = columnIds.indexOf(goal.id);
+        const toIdx = columnIds.indexOf(dropGoalId);
+        if (fromIdx !== -1 && toIdx !== -1) {
+          const reordered = [...columnIds];
+          const [moved] = reordered.splice(fromIdx, 1);
+          reordered.splice(toIdx, 0, moved!);
+          void this.commitGoalOrder(reordered);
+        }
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+
+    this.cleanupBoardDrag = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      if (started) {
+        document.body.style.userSelect = prevUserSelect;
+        document.body.style.cursor = prevCursor;
+      }
+      this.boardDraggingId.set(null);
+      this.dragOverStatus.set(null);
+    };
   }
 
-  onDragLeave(status: GoalStatus): void {
-    if (this.dragOverStatus() === status) {
+  private stopBoardDrag(): void {
+    const fn = this.cleanupBoardDrag;
+    this.cleanupBoardDrag = null;
+    if (fn) {
+      fn();
+    } else {
+      this.boardDraggingId.set(null);
       this.dragOverStatus.set(null);
     }
   }
 
-  async onDropOnColumn(targetStatus: GoalStatus): Promise<void> {
-    const goal = this.draggedGoal;
-    this.draggedGoal = null;
-    this.dragOverStatus.set(null);
-    if (!goal || goal.status === targetStatus) return;
-    await this.onTransitionStatus({ id: goal.id, nextStatus: targetStatus });
+  private async commitGoalOrder(reorderedVisibleIds: string[]): Promise<void> {
+    const nextOrder = mergeVisibleOrder(
+      this.goals().map((g) => g.goal.id),
+      this.customOrder(),
+      reorderedVisibleIds,
+    );
+    try {
+      await this.userConfigStore.update({
+        goalsSortMode: 'CUSTOM',
+        goalsCustomOrder: nextOrder,
+      });
+    } catch (err) {
+      this.errorMessage.set(err instanceof Error ? err.message : String(err));
+    }
   }
 
   async loadData(): Promise<void> {

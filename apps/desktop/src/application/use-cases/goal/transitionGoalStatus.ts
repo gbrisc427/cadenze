@@ -5,7 +5,10 @@ import type {
   HabitRepositoryPort,
   StateRepositoryPort,
 } from '../../ports';
-import { assertGoalTransitionAllowed } from '../../../domain/goal/goalRules';
+import {
+  assertGoalTransitionAllowed,
+  shouldAutoCompleteGoal,
+} from '../../../domain/goal/goalRules';
 import { hydrateGoals, requireActiveVaultPath } from './helpers';
 
 export async function transitionGoalStatus(
@@ -23,17 +26,28 @@ export async function transitionGoalStatus(
   }
 
   const current = goals[idx]!;
-  assertGoalTransitionAllowed(current.status, request.nextStatus);
+  const [currentHydrated] = await hydrateGoals(vaultRoot, [current], habitRepo, stateRepo);
+  assertGoalTransitionAllowed(current.status, request.nextStatus, currentHydrated!.overallProgress);
+
+  const candidate = {
+    ...current,
+    status: request.nextStatus,
+  };
+  const nextStatus = shouldAutoCompleteGoal(candidate, currentHydrated!.overallProgress)
+    ? 'COMPLETED'
+    : request.nextStatus;
 
   const updated = {
     ...current,
-    status: request.nextStatus,
+    status: nextStatus,
   };
 
   const nextGoals = [...goals];
   nextGoals[idx] = updated;
   await goalRepo.writeGoals(vaultRoot, nextGoals);
 
-  const [hydrated] = await hydrateGoals(vaultRoot, [updated], habitRepo, stateRepo);
-  return hydrated!;
+  return {
+    ...currentHydrated!,
+    goal: updated,
+  };
 }

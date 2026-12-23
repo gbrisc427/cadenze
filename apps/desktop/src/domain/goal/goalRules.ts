@@ -10,9 +10,9 @@ import { roundToDecimalPlaces } from '../state/stateRules';
 
 export const ALLOWED_GOAL_TRANSITIONS: Record<GoalStatus, ReadonlyArray<GoalStatus>> = {
   DRAFT: ['ACTIVE', 'ABANDONED'],
-  ACTIVE: ['COMPLETED', 'ABANDONED', 'DRAFT'],
-  COMPLETED: ['ACTIVE'],
-  ABANDONED: ['DRAFT'],
+  ACTIVE: ['DRAFT', 'ABANDONED'],
+  COMPLETED: ['DRAFT'],
+  ABANDONED: ['ACTIVE', 'DRAFT'],
 };
 
 export interface GoalComputationHabitEntry {
@@ -51,17 +51,45 @@ export function assertGoalDatesValid(startDate: string, deadline: string): void 
 }
 
 /**
+ * Devuelve las transiciones permitidas desde un estado considerando el progreso actual.
+ * Una meta en DRAFT al 100% solo puede volver a COMPLETED.
+ */
+export function getAllowedGoalTransitions(
+  current: GoalStatus,
+  overallProgress: number = 0,
+): ReadonlyArray<GoalStatus> {
+  if (current === 'DRAFT' && overallProgress >= 100) {
+    return ['COMPLETED'];
+  }
+  return ALLOWED_GOAL_TRANSITIONS[current];
+}
+
+/**
  * Valida la maquina de 4 estados (RF-MET-03).
  */
-export function assertGoalTransitionAllowed(current: GoalStatus, next: GoalStatus): void {
+export function assertGoalTransitionAllowed(
+  current: GoalStatus,
+  next: GoalStatus,
+  overallProgress: number = 0,
+): void {
   if (current === next) {
     return;
   }
 
-  const allowed = ALLOWED_GOAL_TRANSITIONS[current];
+  const allowed = getAllowedGoalTransitions(current, overallProgress);
   if (!allowed.includes(next)) {
     throw new Error(`INVALID_GOAL_TRANSITION: ${current} -> ${next}`);
   }
+}
+
+/**
+ * Determina si una meta ACTIVA debe pasar automaticamente a COMPLETED al alcanzar el 100%.
+ */
+export function shouldAutoCompleteGoal(
+  goal: GoalDefinition,
+  overallProgress: number,
+): boolean {
+  return goal.status === 'ACTIVE' && overallProgress >= 100;
 }
 
 export interface GoalComputationValidationInput {

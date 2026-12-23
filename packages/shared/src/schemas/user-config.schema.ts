@@ -4,6 +4,7 @@ import {
   AnalyticsDashboardConfigSchema,
   DEFAULT_ANALYTICS_DASHBOARD_CONFIG,
 } from './analytics.schema';
+import { GoalSortModeSchema } from './goal.schema';
 import { HabitGlobalHeatmapFilterSchema, HabitSortModeSchema } from './habit.schema';
 import { StateGlobalChartFilterSchema, StateSortModeSchema } from './state.schema';
 
@@ -26,6 +27,8 @@ export const UserConfigSchema = z.object({
   statesChartFilter: StateGlobalChartFilterSchema.default('MONTH'),
   statesSortMode: StateSortModeSchema.default('CUSTOM'),
   statesCustomOrder: z.array(z.string().uuid()).default([]),
+  goalsSortMode: GoalSortModeSchema.default('CUSTOM'),
+  goalsCustomOrder: z.array(z.string().uuid()).default([]),
   updatedAt: z.string().datetime(),
 });
 
@@ -41,6 +44,8 @@ export const UserConfigUpdateSchema = z.object({
   statesChartFilter: StateGlobalChartFilterSchema.optional(),
   statesSortMode: StateSortModeSchema.optional(),
   statesCustomOrder: z.array(z.string().uuid()).optional(),
+  goalsSortMode: GoalSortModeSchema.optional(),
+  goalsCustomOrder: z.array(z.string().uuid()).optional(),
 });
 
 export type UserConfig = z.infer<typeof UserConfigSchema>;

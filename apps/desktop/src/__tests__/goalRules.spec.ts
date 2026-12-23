@@ -156,15 +156,41 @@ describe('goalRules (TF-I5-01 & TF-I5-02)', () => {
     expect(() => assertGoalDatesValid('2026-12-10', '2026-12-09')).toThrow('INVALID_GOAL_DATES');
     expect(() => assertGoalDatesValid('2026-12-10', '2026-12-10')).not.toThrow();
 
-    expect(() => assertGoalTransitionAllowed('DRAFT', 'ACTIVE')).not.toThrow();
-    expect(() => assertGoalTransitionAllowed('ACTIVE', 'COMPLETED')).not.toThrow();
-    expect(() => assertGoalTransitionAllowed('ACTIVE', 'ABANDONED')).not.toThrow();
-    expect(() => assertGoalTransitionAllowed('COMPLETED', 'ACTIVE')).not.toThrow();
-    expect(() => assertGoalTransitionAllowed('ABANDONED', 'DRAFT')).not.toThrow();
-
-    expect(() => assertGoalTransitionAllowed('DRAFT', 'COMPLETED')).toThrow(
+    // DRAFT (< 100%)
+    expect(() => assertGoalTransitionAllowed('DRAFT', 'ACTIVE', 50)).not.toThrow();
+    expect(() => assertGoalTransitionAllowed('DRAFT', 'ABANDONED', 50)).not.toThrow();
+    expect(() => assertGoalTransitionAllowed('DRAFT', 'COMPLETED', 50)).toThrow(
       'INVALID_GOAL_TRANSITION',
     );
+
+    // DRAFT (100%): solo puede volver a COMPLETED
+    expect(() => assertGoalTransitionAllowed('DRAFT', 'COMPLETED', 100)).not.toThrow();
+    expect(() => assertGoalTransitionAllowed('DRAFT', 'ACTIVE', 100)).toThrow(
+      'INVALID_GOAL_TRANSITION',
+    );
+    expect(() => assertGoalTransitionAllowed('DRAFT', 'ABANDONED', 100)).toThrow(
+      'INVALID_GOAL_TRANSITION',
+    );
+
+    // ACTIVE: solo a DRAFT y ABANDONED (COMPLETED es automatico)
+    expect(() => assertGoalTransitionAllowed('ACTIVE', 'DRAFT')).not.toThrow();
+    expect(() => assertGoalTransitionAllowed('ACTIVE', 'ABANDONED')).not.toThrow();
+    expect(() => assertGoalTransitionAllowed('ACTIVE', 'COMPLETED')).toThrow(
+      'INVALID_GOAL_TRANSITION',
+    );
+
+    // COMPLETED: solo a DRAFT
+    expect(() => assertGoalTransitionAllowed('COMPLETED', 'DRAFT', 100)).not.toThrow();
+    expect(() => assertGoalTransitionAllowed('COMPLETED', 'ACTIVE', 100)).toThrow(
+      'INVALID_GOAL_TRANSITION',
+    );
+    expect(() => assertGoalTransitionAllowed('COMPLETED', 'ABANDONED', 100)).toThrow(
+      'INVALID_GOAL_TRANSITION',
+    );
+
+    // ABANDONED: a ACTIVE y DRAFT
+    expect(() => assertGoalTransitionAllowed('ABANDONED', 'ACTIVE')).not.toThrow();
+    expect(() => assertGoalTransitionAllowed('ABANDONED', 'DRAFT')).not.toThrow();
     expect(() => assertGoalTransitionAllowed('ABANDONED', 'COMPLETED')).toThrow(
       'INVALID_GOAL_TRANSITION',
     );

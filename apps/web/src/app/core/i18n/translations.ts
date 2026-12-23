@@ -244,6 +244,12 @@ export interface TranslationDictionary {
     nearestDeadline: string;
     avgProgress: string;
     moreActions: string;
+    activeGoalsWord: string;
+    activeWord: string;
+    sortProgressDesc: string;
+    sortProgressAsc: string;
+    sortDeadlineAsc: string;
+    sortCustom: string;
   };
   analytics: {
     title: string;
@@ -603,6 +609,12 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       nearestDeadline: 'Próximo límite',
       avgProgress: 'Progreso medio',
       moreActions: 'Más acciones',
+      activeGoalsWord: 'metas',
+      activeWord: 'activas',
+      sortProgressDesc: 'Mayor progreso',
+      sortProgressAsc: 'Menor progreso',
+      sortDeadlineAsc: 'Próximo límite',
+      sortCustom: 'Personalizado',
     },
     analytics: {
       title: 'Analítica y Grafo',
@@ -960,6 +972,12 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       nearestDeadline: 'Next deadline',
       avgProgress: 'Avg progress',
       moreActions: 'More actions',
+      activeGoalsWord: 'goals',
+      activeWord: 'active',
+      sortProgressDesc: 'Highest progress',
+      sortProgressAsc: 'Lowest progress',
+      sortDeadlineAsc: 'Nearest deadline',
+      sortCustom: 'Custom',
     },
     analytics: {
       title: 'Analytics & Graph',

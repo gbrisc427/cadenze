@@ -1,4 +1,5 @@
 import type { GoalListRequest, GoalWithProgress } from '@cadenze/shared';
+import { shouldAutoCompleteGoal } from '../../../domain/goal/goalRules';
 import type {
   AppStatePort,
   GoalRepositoryPort,
@@ -16,10 +17,30 @@ export async function listGoals(
 ): Promise<GoalWithProgress[]> {
   const vaultRoot = await requireActiveVaultPath(appStatePort);
   const allGoals = await goalRepo.readGoals(vaultRoot);
-  const filtered = request?.status
-    ? allGoals.filter((goal) => goal.status === request.status)
-    : allGoals;
+  const hydratedAll = await hydrateGoals(vaultRoot, allGoals, habitRepo, stateRepo);
 
-  const hydrated = await hydrateGoals(vaultRoot, filtered, habitRepo, stateRepo);
-  return sortHydratedGoals(hydrated);
+  const autoCompletedIds = new Set(
+    hydratedAll
+      .filter((item) => shouldAutoCompleteGoal(item.goal, item.overallProgress))
+      .map((item) => item.goal.id),
+  );
+
+  let synced = hydratedAll;
+  if (autoCompletedIds.size > 0) {
+    const updatedAllGoals = allGoals.map((goal) =>
+      autoCompletedIds.has(goal.id) ? { ...goal, status: 'COMPLETED' as const } : goal,
+    );
+    await goalRepo.writeGoals(vaultRoot, updatedAllGoals);
+    synced = hydratedAll.map((item) =>
+      autoCompletedIds.has(item.goal.id)
+        ? { ...item, goal: { ...item.goal, status: 'COMPLETED' as const } }
+        : item,
+    );
+  }
+
+  const filtered = request?.status
+    ? synced.filter((item) => item.goal.status === request.status)
+    : synced;
+
+  return sortHydratedGoals(filtered);
 }

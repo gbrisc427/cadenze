@@ -194,4 +194,181 @@ describe('goalUseCases (TF-I5-01 & TF-I5-02)', () => {
     expect(stateGoal?.currentMetricValue).toBe(4);
     expect(stateGoal?.overallProgress).toBe(50);
   });
+
+  it('autocompleta metas ACTIVE al alcanzar 100% por hitos o por habitos', async () => {
+    const milestoneGoal = await createGoal(
+      {
+        title: 'Completar hitos',
+        status: 'ACTIVE',
+        computationType: 'MILESTONES',
+        startDate: '2026-12-01',
+        deadline: '2026-12-31',
+        milestones: [
+          { title: 'Hito 1', completed: false },
+          { title: 'Hito 2', completed: false },
+        ],
+        targetDirection: 'AT_LEAST',
+      },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+
+    const afterFirst = await toggleGoalMilestone(
+      {
+        goalId: milestoneGoal.goal.id,
+        milestoneId: milestoneGoal.goal.milestones[0]!.id,
+        completed: true,
+      },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    expect(afterFirst.goal.status).toBe('ACTIVE');
+    expect(afterFirst.overallProgress).toBe(50);
+
+    const afterSecond = await toggleGoalMilestone(
+      {
+        goalId: milestoneGoal.goal.id,
+        milestoneId: milestoneGoal.goal.milestones[1]!.id,
+        completed: true,
+      },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    expect(afterSecond.goal.status).toBe('COMPLETED');
+    expect(afterSecond.overallProgress).toBe(100);
+
+    const habit = await createHabit(
+      {
+        name: 'Leer',
+        modality: 'DISCRETE',
+        recurrence: 'DAILY',
+        targetThreshold: 10,
+        unit: 'pag',
+      },
+      appStatePort,
+      habitRepo,
+    );
+    const now = new Date('2026-12-20T12:00:00.000Z');
+    const habitGoal = await createGoal(
+      {
+        title: 'Leer 20 paginas',
+        status: 'ACTIVE',
+        computationType: 'HABIT_ACCUMULATION',
+        startDate: '2026-12-01',
+        deadline: '2026-12-31',
+        milestones: [],
+        linkedHabitId: habit.id,
+        targetMetricValue: 20,
+        targetDirection: 'AT_LEAST',
+      },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+      now,
+    );
+
+    await logHabitDay({ habitId: habit.id, date: '2026-12-10', value: 20 }, appStatePort, habitRepo, now);
+
+    const listedAfterHabit = await listGoals(
+      { status: 'COMPLETED' },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    expect(listedAfterHabit.map((g) => g.goal.id)).toContain(milestoneGoal.goal.id);
+    expect(listedAfterHabit.map((g) => g.goal.id)).toContain(habitGoal.goal.id);
+
+    const persistedGoals = await goalRepo.readGoals(vaultDir);
+    expect(persistedGoals.find((g) => g.id === milestoneGoal.goal.id)?.status).toBe('COMPLETED');
+    expect(persistedGoals.find((g) => g.id === habitGoal.goal.id)?.status).toBe('COMPLETED');
+
+    // COMPLETED -> DRAFT permitido; en DRAFT al 100% solo puede volver a COMPLETED
+    const toDraft = await transitionGoalStatus(
+      { id: milestoneGoal.goal.id, nextStatus: 'DRAFT' },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    expect(toDraft.goal.status).toBe('DRAFT');
+
+    await expect(
+      transitionGoalStatus(
+        { id: milestoneGoal.goal.id, nextStatus: 'ACTIVE' },
+        appStatePort,
+        goalRepo,
+        habitRepo,
+        stateRepo,
+      ),
+    ).rejects.toThrow('INVALID_GOAL_TRANSITION');
+    await expect(
+      transitionGoalStatus(
+        { id: milestoneGoal.goal.id, nextStatus: 'ABANDONED' },
+        appStatePort,
+        goalRepo,
+        habitRepo,
+        stateRepo,
+      ),
+    ).rejects.toThrow('INVALID_GOAL_TRANSITION');
+
+    const backToCompleted = await transitionGoalStatus(
+      { id: milestoneGoal.goal.id, nextStatus: 'COMPLETED' },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    expect(backToCompleted.goal.status).toBe('COMPLETED');
+
+    // ABANDONED -> ACTIVE y ABANDONED -> DRAFT permitidos
+    const abandonedSource = await createGoal(
+      {
+        title: 'Meta pausada',
+        status: 'ABANDONED',
+        computationType: 'MILESTONES',
+        startDate: '2026-12-01',
+        deadline: '2026-12-31',
+        milestones: [{ title: 'Hito unico', completed: false }],
+        targetDirection: 'AT_LEAST',
+      },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    const reactivated = await transitionGoalStatus(
+      { id: abandonedSource.goal.id, nextStatus: 'ACTIVE' },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    expect(reactivated.goal.status).toBe('ACTIVE');
+
+    const reAbandoned = await transitionGoalStatus(
+      { id: abandonedSource.goal.id, nextStatus: 'ABANDONED' },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    expect(reAbandoned.goal.status).toBe('ABANDONED');
+
+    const abandonedToDraft = await transitionGoalStatus(
+      { id: abandonedSource.goal.id, nextStatus: 'DRAFT' },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    expect(abandonedToDraft.goal.status).toBe('DRAFT');
+  });
 });

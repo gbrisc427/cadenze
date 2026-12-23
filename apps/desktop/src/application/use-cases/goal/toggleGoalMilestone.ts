@@ -1,4 +1,5 @@
 import type { GoalToggleMilestoneRequest, GoalWithProgress } from '@cadenze/shared';
+import { shouldAutoCompleteGoal } from '../../../domain/goal/goalRules';
 import type {
   AppStatePort,
   GoalRepositoryPort,
@@ -41,10 +42,23 @@ export async function toggleGoalMilestone(
     milestones,
   };
 
+  const [hydrated] = await hydrateGoals(vaultRoot, [updated], habitRepo, stateRepo);
   const nextGoals = [...goals];
+
+  if (shouldAutoCompleteGoal(updated, hydrated!.overallProgress)) {
+    const completedGoal = {
+      ...updated,
+      status: 'COMPLETED' as const,
+    };
+    nextGoals[idx] = completedGoal;
+    await goalRepo.writeGoals(vaultRoot, nextGoals);
+    return {
+      ...hydrated!,
+      goal: completedGoal,
+    };
+  }
+
   nextGoals[idx] = updated;
   await goalRepo.writeGoals(vaultRoot, nextGoals);
-
-  const [hydrated] = await hydrateGoals(vaultRoot, [updated], habitRepo, stateRepo);
   return hydrated!;
 }

@@ -8,6 +8,12 @@ export const GoalComputationTypeSchema = z.enum([
   'STATE_TRACKING',
 ]);
 export const GoalTargetDirectionSchema = z.enum(['AT_LEAST', 'AT_MOST']);
+export const GoalSortModeSchema = z.enum([
+  'PROGRESS_DESC',
+  'PROGRESS_ASC',
+  'DEADLINE_ASC',
+  'CUSTOM',
+]);
 
 export const GoalMilestoneSchema = z.object({
   id: z.string().uuid(),
@@ -100,6 +106,7 @@ export const GoalIdRequestSchema = z.object({
 export type GoalStatus = z.infer<typeof GoalStatusSchema>;
 export type GoalComputationType = z.infer<typeof GoalComputationTypeSchema>;
 export type GoalTargetDirection = z.infer<typeof GoalTargetDirectionSchema>;
+export type GoalSortMode = z.infer<typeof GoalSortModeSchema>;
 export type GoalMilestone = z.infer<typeof GoalMilestoneSchema>;
 export type GoalMilestoneInput = z.infer<typeof GoalMilestoneInputSchema>;
 export type GoalDefinition = z.infer<typeof GoalDefinitionSchema>;
