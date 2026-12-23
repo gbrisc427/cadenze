@@ -186,6 +186,8 @@ export interface TranslationDictionary {
     rangeCustom: string;
     minLabel: string;
     maxLabel: string;
+    sortAvgDesc: string;
+    sortAvgAsc: string;
   };
   goals: {
     title: string;
@@ -345,6 +347,8 @@ export interface TranslationDictionary {
     shortcutToggleRight: string;
     shortcutNewSection: string;
     shortcutHelp: string;
+    filterSortLabel: string;
+    filterRangeLabel: string;
   };
   placeholders: {
     dashboardTitle: string;
@@ -541,6 +545,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       rangeCustom: 'Personalizado',
       minLabel: 'Mínimo',
       maxLabel: 'Máximo',
+      sortAvgDesc: 'Mayor media',
+      sortAvgAsc: 'Menor media',
     },
     goals: {
       title: 'Metas',
@@ -700,6 +706,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       shortcutToggleRight: 'Alternar inspector lateral',
       shortcutNewSection: 'Nueva sección en el diario',
       shortcutHelp: 'Mostrar esta guía',
+      filterSortLabel: 'Orden',
+      filterRangeLabel: 'Rango',
     },
     placeholders: {
       dashboardTitle: 'Hub Diario',
@@ -894,6 +902,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       rangeCustom: 'Custom',
       minLabel: 'Min',
       maxLabel: 'Max',
+      sortAvgDesc: 'Highest average',
+      sortAvgAsc: 'Lowest average',
     },
     goals: {
       title: 'Goals',
@@ -1053,6 +1063,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       shortcutToggleRight: 'Toggle right inspector',
       shortcutNewSection: 'New journal section',
       shortcutHelp: 'Show this guide',
+      filterSortLabel: 'Sort',
+      filterRangeLabel: 'Range',
     },
     placeholders: {
       dashboardTitle: 'Daily Hub',

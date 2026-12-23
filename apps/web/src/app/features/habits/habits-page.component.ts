@@ -12,6 +12,7 @@ import { HABIT_GATEWAY } from '../../core/gateways/habit.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { DatePickerComponent } from '../../shared/ui/date-picker.component';
+import { FilterSelectComponent, type FilterSelectOption } from '../../shared/ui/filter-select.component';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
 import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
 import { HabitCardComponent } from './habit-card.component';
@@ -30,6 +31,16 @@ import {
 
 type HabitFilter = 'ALL' | 'BOOLEAN' | 'DISCRETE' | 'ARCHIVED';
 
+let emptyHabitDragImage: HTMLCanvasElement | null = null;
+function getEmptyDragImage(): HTMLCanvasElement {
+  if (!emptyHabitDragImage) {
+    emptyHabitDragImage = document.createElement('canvas');
+    emptyHabitDragImage.width = 1;
+    emptyHabitDragImage.height = 1;
+  }
+  return emptyHabitDragImage;
+}
+
 function formatDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -39,6 +50,7 @@ function formatDateKey(d: Date): string {
   standalone: true,
   imports: [
     DatePickerComponent,
+    FilterSelectComponent,
     HabitCardComponent,
     HabitCollectiveSummaryComponent,
     HabitDeleteModalComponent,
@@ -63,29 +75,22 @@ function formatDateKey(d: Date): string {
 
       <div class="flex shrink-0 items-center gap-2">
         <!-- Sort dropdown (highest coverage / lowest coverage / custom) -->
-        <select
-          data-testid="habits-sort-select"
+        <app-filter-select
+          [label]="i18n.t().ui.filterSortLabel"
           [value]="sortMode()"
-          (change)="onSortModeChange($any($event.target).value)"
-          class="h-8 cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-        >
-          <option value="COVERAGE_DESC">{{ i18n.t().habits.sortCoverageDesc }}</option>
-          <option value="COVERAGE_ASC">{{ i18n.t().habits.sortCoverageAsc }}</option>
-          <option value="CUSTOM">{{ i18n.t().habits.sortCustom }}</option>
-        </select>
+          [options]="sortOptions()"
+          testId="habits-sort-select"
+          (valueChange)="onSortModeChange($event)"
+        />
 
         <!-- Global mini-heatmap range selector (works like /analytics global filter) -->
-        <select
-          data-testid="habits-global-heatmap-filter"
+        <app-filter-select
+          [label]="i18n.t().ui.filterRangeLabel"
           [value]="globalHeatmapFilter()"
-          (change)="onGlobalHeatmapFilterChange($any($event.target).value)"
-          class="h-8 cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-        >
-          <option value="WEEK">{{ i18n.t().habits.rangeWeek }}</option>
-          <option value="MONTH">{{ i18n.t().habits.rangeMonth }}</option>
-          <option value="YEAR">{{ i18n.t().habits.rangeYear }}</option>
-          <option value="CUSTOM">{{ i18n.t().habits.rangeCustom }}</option>
-        </select>
+          [options]="heatmapRangeOptions()"
+          testId="habits-global-heatmap-filter"
+          (valueChange)="onGlobalHeatmapFilterChange($event)"
+        />
 
         <!-- Selector de fecha CADENZE sincronizado con el heatmap colectivo -->
         <app-date-picker
@@ -256,6 +261,25 @@ export class HabitsPageComponent implements OnInit {
     () => this.userConfigStore.config()?.habitsCustomOrder ?? [],
   );
 
+  readonly sortOptions = computed((): FilterSelectOption[] => {
+    const t = this.i18n.t().habits;
+    return [
+      { value: 'COVERAGE_DESC', label: t.sortCoverageDesc },
+      { value: 'COVERAGE_ASC', label: t.sortCoverageAsc },
+      { value: 'CUSTOM', label: t.sortCustom },
+    ];
+  });
+
+  readonly heatmapRangeOptions = computed((): FilterSelectOption[] => {
+    const t = this.i18n.t().habits;
+    return [
+      { value: 'WEEK', label: t.rangeWeek },
+      { value: 'MONTH', label: t.rangeMonth },
+      { value: 'YEAR', label: t.rangeYear },
+      { value: 'CUSTOM', label: t.rangeCustom },
+    ];
+  });
+
   readonly filterTabs = computed((): SegmentedTabItem[] => {
     const t = this.i18n.t().habits;
     return [
@@ -361,10 +385,16 @@ export class HabitsPageComponent implements OnInit {
   }
 
   onDragStart(event: DragEvent, habitId: string): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, button, select, textarea')) {
+      event.preventDefault();
+      return;
+    }
     this.draggedHabitId.set(habitId);
     if (event.dataTransfer) {
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData('text/plain', habitId);
+      event.dataTransfer.setDragImage(getEmptyDragImage(), 0, 0);
     }
   }
 

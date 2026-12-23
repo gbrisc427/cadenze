@@ -3,6 +3,13 @@ import { DateKeySchema, MonthKeySchema } from './journal.schema';
 
 export const StateChartRangeSchema = z.enum(['WEEK', 'MONTH', 'YEAR']);
 export const StateGlobalChartFilterSchema = z.enum(['WEEK', 'MONTH', 'YEAR', 'CUSTOM']);
+export const StateSortModeSchema = z.enum([
+  'COVERAGE_DESC',
+  'COVERAGE_ASC',
+  'AVG_DESC',
+  'AVG_ASC',
+  'CUSTOM',
+]);
 
 export const StateDefinitionSchema = z.object({
   id: z.string().uuid(),
@@ -109,6 +116,7 @@ export const StateHistoryResultSchema = z.object({
 
 export type StateChartRange = z.infer<typeof StateChartRangeSchema>;
 export type StateGlobalChartFilter = z.infer<typeof StateGlobalChartFilterSchema>;
+export type StateSortMode = z.infer<typeof StateSortModeSchema>;
 export type StateDefinition = z.infer<typeof StateDefinitionSchema>;
 export type StateDayEntry = z.infer<typeof StateDayEntrySchema>;
 export type StateMonthlyStats = z.infer<typeof StateMonthlyStatsSchema>;

@@ -21,6 +21,7 @@ import { ANALYTICS_GATEWAY } from '../../core/gateways/analytics.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { VaultStoreService } from '../../core/services/vault-store.service';
+import { FilterSelectComponent, type FilterSelectOption } from '../../shared/ui/filter-select.component';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
 import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
 import {
@@ -137,6 +138,7 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
   imports: [
     AnalyticsWidgetCardComponent,
     AnalyticsWidgetModalComponent,
+    FilterSelectComponent,
     LineIconComponent,
     RelationshipGraphComponent,
     SegmentedTabsComponent,
@@ -156,21 +158,13 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
 
       <div class="flex items-center gap-2">
         @if (activeTab() === 'overview') {
-          <select
+          <app-filter-select
+            [label]="i18n.t().ui.filterRangeLabel"
             [value]="dashboardConfig().globalFilter"
-            (change)="onGlobalFilterChange($any($event.target).value)"
-            data-testid="analytics-global-filter"
-            class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-          >
-            <option value="1d">{{ i18n.t().analytics.range1d }}</option>
-            <option value="7d">{{ i18n.t().analytics.range7d }}</option>
-            <option value="30d">{{ i18n.t().analytics.range30d }}</option>
-            <option value="90d">{{ i18n.t().analytics.range90d }}</option>
-            <option value="180d">{{ i18n.t().analytics.range180d }}</option>
-            <option value="365d">{{ i18n.t().analytics.range365d }}</option>
-            <option value="all">{{ i18n.t().analytics.rangeAll }}</option>
-            <option value="custom">{{ i18n.t().analytics.rangeCustom }}</option>
-          </select>
+            [options]="globalFilterOptions()"
+            testId="analytics-global-filter"
+            (valueChange)="onGlobalFilterChange($any($event))"
+          />
 
           <button
             type="button"
@@ -308,6 +302,20 @@ export class AnalyticsComponent implements OnInit {
     { id: 'overview', label: this.i18n.t().ui.tabOverview },
     { id: 'graph', label: this.i18n.t().analytics.tabGraphShort },
   ]);
+
+  readonly globalFilterOptions = computed((): FilterSelectOption[] => {
+    const t = this.i18n.t().analytics;
+    return [
+      { value: '1d', label: t.range1d },
+      { value: '7d', label: t.range7d },
+      { value: '30d', label: t.range30d },
+      { value: '90d', label: t.range90d },
+      { value: '180d', label: t.range180d },
+      { value: '365d', label: t.range365d },
+      { value: 'all', label: t.rangeAll },
+      { value: 'custom', label: t.rangeCustom },
+    ];
+  });
 
   onSelectTab(id: string): void {
     if (id === 'overview' || id === 'graph') {

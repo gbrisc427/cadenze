@@ -5,18 +5,37 @@ import type {
   StateDayItem,
   StateDefinition,
   StateGlobalChartFilter,
+  StateSortMode,
 } from '@cadenze/shared';
 import { ANALYTICS_GATEWAY } from '../../core/gateways/analytics.gateway';
 import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { DatePickerComponent } from '../../shared/ui/date-picker.component';
+import { FilterSelectComponent, type FilterSelectOption } from '../../shared/ui/filter-select.component';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
 import { RollingNumberComponent } from '../../shared/ui/rolling-number.component';
 import { StateCardComponent } from './state-card.component';
 import { StateDeleteModalComponent } from './state-delete-modal.component';
 import { StateFormModalComponent, type StateFormPayload } from './state-form-modal.component';
-import { resolveEffectiveStateChartRange } from './states-chart.helper';
+import {
+  computeStatePeriodCoverage,
+  computeStatePeriodStats,
+  filterStatePointsForPeriod,
+  reorderStateIds,
+  resolveEffectiveStateChartRange,
+  sortStateItems,
+} from './states-chart.helper';
+
+let emptyStateDragImage: HTMLCanvasElement | null = null;
+function getEmptyDragImage(): HTMLCanvasElement {
+  if (!emptyStateDragImage) {
+    emptyStateDragImage = document.createElement('canvas');
+    emptyStateDragImage.width = 1;
+    emptyStateDragImage.height = 1;
+  }
+  return emptyStateDragImage;
+}
 
 function formatDateKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -27,6 +46,7 @@ function formatDateKey(d: Date): string {
   standalone: true,
   imports: [
     DatePickerComponent,
+    FilterSelectComponent,
     LiquidCreateComponent,
     RollingNumberComponent,
     StateCardComponent,
@@ -70,18 +90,23 @@ function formatDateKey(d: Date): string {
       </div>
 
       <div class="flex shrink-0 items-center gap-2">
+        <!-- Sort dropdown (highest coverage / lowest coverage / custom) -->
+        <app-filter-select
+          [label]="i18n.t().ui.filterSortLabel"
+          [value]="sortMode()"
+          [options]="sortOptions()"
+          testId="states-sort-select"
+          (valueChange)="onSortModeChange($event)"
+        />
+
         <!-- Global chart range filter (same dynamic as /habits) -->
-        <select
-          data-testid="states-global-chart-filter"
+        <app-filter-select
+          [label]="i18n.t().ui.filterRangeLabel"
           [value]="globalChartFilter()"
-          (change)="onGlobalChartFilterChange($any($event.target).value)"
-          class="h-8 cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-        >
-          <option value="WEEK">{{ i18n.t().states.rangeWeek }}</option>
-          <option value="MONTH">{{ i18n.t().states.rangeMonth }}</option>
-          <option value="YEAR">{{ i18n.t().states.rangeYear }}</option>
-          <option value="CUSTOM">{{ i18n.t().states.rangeCustom }}</option>
-        </select>
+          [options]="chartRangeOptions()"
+          testId="states-global-chart-filter"
+          (valueChange)="onGlobalChartFilterChange($event)"
+        />
 
         <!-- Selector de fecha CADENZE -->
         <app-date-picker
@@ -133,24 +158,37 @@ function formatDateKey(d: Date): string {
             </div>
           }
         } @else {
-          @if (items().length === 0) {
+          @if (sortedItems().length === 0) {
             <div class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-12 text-center text-xs text-[var(--text-muted)]">
               {{ i18n.t().states.empty }}
             </div>
           } @else {
             <div class="space-y-5">
-              @for (item of items(); track item.state.id) {
-                <app-state-card
-                  [item]="item"
-                  [series]="getStateSeries(item.state.id)"
-                  [chartRange]="effectiveRangeFor(item.state)"
-                  [selectedDate]="selectedDate()"
-                  [todayDate]="todayDate"
-                  (changeValue)="onLogValue(item.state.id, $event)"
-                  (selectDate)="onDateChange($event)"
-                  (edit)="openEditModal(item.state)"
-                  (remove)="pendingDeleteState.set(item.state)"
-                />
+              @for (item of sortedItems(); track item.state.id) {
+                <div
+                  draggable="true"
+                  [attr.data-state-id]="item.state.id"
+                  (dragstart)="onDragStart($event, item.state.id)"
+                  (dragover)="onDragOver($event, item.state.id)"
+                  (dragleave)="onDragLeave(item.state.id)"
+                  (drop)="onDrop($event, item.state.id)"
+                  (dragend)="onDragEnd()"
+                  class="cursor-grab active:cursor-grabbing"
+                >
+                  <app-state-card
+                    [item]="item"
+                    [series]="getStateSeries(item.state.id)"
+                    [chartRange]="effectiveRangeFor(item.state)"
+                    [selectedDate]="selectedDate()"
+                    [todayDate]="todayDate"
+                    [dragging]="draggedStateId() === item.state.id"
+                    [dropTarget]="dragOverStateId() === item.state.id && draggedStateId() !== item.state.id"
+                    (changeValue)="onLogValue(item.state.id, $event)"
+                    (selectDate)="onDateChange($event)"
+                    (edit)="openEditModal(item.state)"
+                    (remove)="pendingDeleteState.set(item.state)"
+                  />
+                </div>
               }
             </div>
           }
@@ -218,13 +256,88 @@ export class StatesPageComponent implements OnInit {
   readonly formError = signal<string | null>(null);
   readonly editingState = signal<StateDefinition | null>(null);
   readonly pendingDeleteState = signal<StateDefinition | null>(null);
+  readonly draggedStateId = signal<string | null>(null);
+  readonly dragOverStateId = signal<string | null>(null);
 
   readonly globalChartFilter = computed<StateGlobalChartFilter>(
     () => this.userConfigStore.config()?.statesChartFilter ?? 'MONTH',
   );
 
+  readonly sortMode = computed<StateSortMode>(
+    () => this.userConfigStore.config()?.statesSortMode ?? 'CUSTOM',
+  );
+
+  readonly customOrder = computed<string[]>(
+    () => this.userConfigStore.config()?.statesCustomOrder ?? [],
+  );
+
+  readonly sortOptions = computed((): FilterSelectOption[] => {
+    const t = this.i18n.t().habits;
+    const st = this.i18n.t().states;
+    return [
+      { value: 'COVERAGE_DESC', label: t.sortCoverageDesc },
+      { value: 'COVERAGE_ASC', label: t.sortCoverageAsc },
+      { value: 'AVG_DESC', label: st.sortAvgDesc },
+      { value: 'AVG_ASC', label: st.sortAvgAsc },
+      { value: 'CUSTOM', label: t.sortCustom },
+    ];
+  });
+
+  readonly chartRangeOptions = computed((): FilterSelectOption[] => {
+    const t = this.i18n.t().states;
+    return [
+      { value: 'WEEK', label: t.rangeWeek },
+      { value: 'MONTH', label: t.rangeMonth },
+      { value: 'YEAR', label: t.rangeYear },
+      { value: 'CUSTOM', label: t.rangeCustom },
+    ];
+  });
+
   readonly loggedTodayCount = computed(
     () => this.items().filter((i) => i.entry !== null && i.entry.value !== null).length,
+  );
+
+  readonly coverageById = computed(() => {
+    const map = new Map<string, number>();
+    const series = this.seriesMap();
+    const refDate = this.selectedDate();
+    for (const item of this.items()) {
+      const cov = computeStatePeriodCoverage(
+        series.get(item.state.id)?.points ?? [],
+        this.effectiveRangeFor(item.state),
+        refDate,
+        this.todayDate,
+      );
+      map.set(item.state.id, cov);
+    }
+    return map;
+  });
+
+  readonly averageById = computed(() => {
+    const map = new Map<string, number | null>();
+    const series = this.seriesMap();
+    const refDate = this.selectedDate();
+    for (const item of this.items()) {
+      const points = filterStatePointsForPeriod(
+        series.get(item.state.id)?.points ?? [],
+        this.effectiveRangeFor(item.state),
+        refDate,
+        this.todayDate,
+      );
+      const stats = computeStatePeriodStats(points, item.state.decimalPlaces ?? 0);
+      map.set(item.state.id, stats.average);
+    }
+    return map;
+  });
+
+  readonly sortedItems = computed(() =>
+    sortStateItems(
+      this.items(),
+      this.sortMode(),
+      this.customOrder(),
+      this.coverageById(),
+      this.averageById(),
+    ),
   );
 
   async ngOnInit(): Promise<void> {
@@ -247,6 +360,80 @@ export class StatesPageComponent implements OnInit {
     } catch (err) {
       this.errorMessage.set(err instanceof Error ? err.message : String(err));
     }
+  }
+
+  async onSortModeChange(value: string): Promise<void> {
+    if (
+      value !== 'COVERAGE_DESC' &&
+      value !== 'COVERAGE_ASC' &&
+      value !== 'AVG_DESC' &&
+      value !== 'AVG_ASC' &&
+      value !== 'CUSTOM'
+    ) {
+      return;
+    }
+    try {
+      await this.userConfigStore.update({ statesSortMode: value });
+    } catch (err) {
+      this.errorMessage.set(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  onDragStart(event: DragEvent, stateId: string): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, button, select, textarea')) {
+      event.preventDefault();
+      return;
+    }
+    this.draggedStateId.set(stateId);
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', stateId);
+      event.dataTransfer.setDragImage(getEmptyDragImage(), 0, 0);
+    }
+  }
+
+  onDragOver(event: DragEvent, targetId: string): void {
+    const draggedId = this.draggedStateId();
+    if (!draggedId || draggedId === targetId) return;
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move';
+    }
+    this.dragOverStateId.set(targetId);
+  }
+
+  onDragLeave(targetId: string): void {
+    if (this.dragOverStateId() === targetId) {
+      this.dragOverStateId.set(null);
+    }
+  }
+
+  async onDrop(event: DragEvent, targetId: string): Promise<void> {
+    event.preventDefault();
+    const draggedId = this.draggedStateId() ?? event.dataTransfer?.getData('text/plain') ?? null;
+    this.onDragEnd();
+    if (!draggedId || draggedId === targetId) return;
+
+    const nextOrder = reorderStateIds(
+      this.items().map((i) => i.state.id),
+      this.customOrder(),
+      draggedId,
+      targetId,
+    );
+    try {
+      await this.userConfigStore.update({
+        statesSortMode: 'CUSTOM',
+        statesCustomOrder: nextOrder,
+      });
+    } catch (err) {
+      this.errorMessage.set(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  onDragEnd(): void {
+    this.draggedStateId.set(null);
+    this.dragOverStateId.set(null);
   }
 
   effectiveRangeFor(state: StateDefinition): StateChartRange {

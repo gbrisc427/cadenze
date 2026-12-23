@@ -30,6 +30,9 @@ import {
     <article
       class="group rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 transition-colors duration-[220ms] hover:border-[var(--border-strong)]"
       [class.omitted-pattern]="isOmitted()"
+      [class.opacity-50]="dragging()"
+      [class.ring-2]="dropTarget()"
+      [class.ring-[var(--accent-color)]]="dropTarget()"
     >
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
         <!-- Left column: name, daily input, avg/min/max KPIs -->
@@ -37,6 +40,12 @@ import {
           <!-- Name + actions + value badge -->
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-2">
+              <span
+                class="cursor-grab text-[var(--text-muted)] opacity-0 transition-opacity duration-150 group-hover:opacity-100 active:cursor-grabbing"
+                [title]="i18n.t().habits.dragToReorder"
+              >
+                <app-line-icon name="drag" [size]="12" />
+              </span>
               <div class="min-w-0">
                 <h2 class="truncate text-base font-bold text-[var(--text-primary)]">
                   {{ item().state.name }}
@@ -180,6 +189,8 @@ export class StateCardComponent {
   readonly chartRange = input<StateChartRange>('MONTH');
   readonly selectedDate = input.required<string>();
   readonly todayDate = input.required<string>();
+  readonly dragging = input<boolean>(false);
+  readonly dropTarget = input<boolean>(false);
 
   readonly changeValue = output<number | null>();
   readonly selectDate = output<string>();
