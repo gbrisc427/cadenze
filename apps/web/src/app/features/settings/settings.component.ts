@@ -8,10 +8,12 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { VaultStoreService } from '../../core/services/vault-store.service';
+import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
 
 @Component({
   selector: 'app-settings',
   standalone: true,
+  imports: [FloatingInputComponent],
   host: { class: 'flex h-full min-w-0 flex-1 flex-col overflow-hidden' },
   template: `
     <div class="flex h-full flex-col overflow-hidden bg-[var(--bg-primary)]">
@@ -49,13 +51,13 @@ import { VaultStoreService } from '../../core/services/vault-store.service';
               </div>
             </div>
 
-            <div class="flex items-end gap-2">
-              <input
-                type="text"
+            <div class="flex items-end gap-2 pt-1">
+              <app-floating-input
+                class="flex-1"
+                [label]="i18n.t().settings.profileTitle"
+                testId="settings-username-input"
                 [value]="usernameDraft"
-                (input)="usernameDraft = $any($event.target).value"
-                data-testid="settings-username-input"
-                class="flex-1 rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 py-2 text-sm font-medium text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+                (valueChange)="usernameDraft = $event"
               />
               <button
                 type="button"
@@ -140,13 +142,14 @@ import { VaultStoreService } from '../../core/services/vault-store.service';
               }
             </div>
 
-            <div class="flex items-end gap-2">
-              <input
-                type="text"
+            <div class="flex items-end gap-2 pt-1">
+              <app-floating-input
+                class="flex-1"
+                [label]="i18n.t().settings.journalTitle"
+                testId="settings-separator-input"
+                [monoValue]="true"
                 [value]="separatorDraft"
-                (input)="separatorDraft = $any($event.target).value"
-                data-testid="settings-separator-input"
-                class="flex-1 rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 py-2 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+                (valueChange)="separatorDraft = $event"
               />
               <button
                 type="button"

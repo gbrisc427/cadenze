@@ -370,5 +370,57 @@ describe('goalUseCases (TF-I5-01 & TF-I5-02)', () => {
       stateRepo,
     );
     expect(abandonedToDraft.goal.status).toBe('DRAFT');
+
+    // Desmarcar un hito de una meta COMPLETED vuelve automaticamente a ACTIVE
+    const unchecked = await toggleGoalMilestone(
+      {
+        goalId: milestoneGoal.goal.id,
+        milestoneId: milestoneGoal.goal.milestones[0]!.id,
+        completed: false,
+      },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    expect(unchecked.overallProgress).toBe(50);
+    expect(unchecked.goal.status).toBe('ACTIVE');
+
+    // Volver a marcarlo la autocompleta, y anadir un hito nuevo la devuelve a ACTIVE
+    const recompleted = await toggleGoalMilestone(
+      {
+        goalId: milestoneGoal.goal.id,
+        milestoneId: milestoneGoal.goal.milestones[0]!.id,
+        completed: true,
+      },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    expect(recompleted.goal.status).toBe('COMPLETED');
+
+    const withNewMilestone = await updateGoal(
+      {
+        id: milestoneGoal.goal.id,
+        milestones: [
+          ...recompleted.goal.milestones,
+          { title: 'Hito 3', completed: false },
+        ],
+      },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    expect(withNewMilestone.overallProgress).toBeLessThan(100);
+    expect(withNewMilestone.goal.status).toBe('ACTIVE');
+
+    // Reducir el progreso de un habito vinculado por debajo de 100% reabre la meta en listGoals
+    await logHabitDay({ habitId: habit.id, date: '2026-12-10', value: 10 }, appStatePort, habitRepo, now);
+    const listedAfterHabitDrop = await listGoals({}, appStatePort, goalRepo, habitRepo, stateRepo);
+    const reopenedHabitGoal = listedAfterHabitDrop.find((g) => g.goal.id === habitGoal.goal.id);
+    expect(reopenedHabitGoal?.overallProgress).toBe(50);
+    expect(reopenedHabitGoal?.goal.status).toBe('ACTIVE');
   });
 });

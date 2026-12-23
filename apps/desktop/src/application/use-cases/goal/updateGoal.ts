@@ -9,6 +9,7 @@ import type {
 import {
   assertGoalComputationConfigValid,
   assertGoalDatesValid,
+  resolveGoalAutoStatus,
 } from '../../../domain/goal/goalRules';
 import { hydrateGoals, requireActiveVaultPath } from './helpers';
 
@@ -100,10 +101,16 @@ export async function updateGoal(
     createdAt: current.createdAt,
   };
 
+  const [hydrated] = await hydrateGoals(vaultRoot, [updated], habitRepo, stateRepo);
+  const nextStatus = resolveGoalAutoStatus(updated, hydrated!.overallProgress);
+  const finalGoal = nextStatus !== updated.status ? { ...updated, status: nextStatus } : updated;
+
   const nextGoals = [...existingGoals];
-  nextGoals[idx] = updated;
+  nextGoals[idx] = finalGoal;
   await goalRepo.writeGoals(vaultRoot, nextGoals);
 
-  const [hydrated] = await hydrateGoals(vaultRoot, [updated], habitRepo, stateRepo);
-  return hydrated!;
+  return {
+    ...hydrated!,
+    goal: finalGoal,
+  };
 }

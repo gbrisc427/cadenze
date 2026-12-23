@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import type { StateChartRange, StateDefinition } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
 
 export interface StateFormPayload {
   id?: string;
@@ -15,50 +16,41 @@ export interface StateFormPayload {
 @Component({
   selector: 'app-state-form-modal',
   standalone: true,
+  imports: [FloatingInputComponent],
   template: `
     @if (inline()) {
       <form
         novalidate
         data-testid="state-form-modal"
-        class="space-y-3"
+        class="space-y-3.5 pt-1"
         (submit)="$event.preventDefault(); onSubmit()"
       >
-        <label class="block space-y-1">
-          <span class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().states.nameLabel }}</span>
-          <input
-            type="text"
-            data-testid="state-form-name"
-            [value]="name()"
-            (input)="name.set(readInputValue($event))"
-            [placeholder]="i18n.t().states.namePlaceholder"
-            class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-          />
-        </label>
+        <app-floating-input
+          [label]="i18n.t().states.nameLabel"
+          testId="state-form-name"
+          [value]="name()"
+          [placeholder]="i18n.t().states.namePlaceholder"
+          (valueChange)="name.set($event)"
+        />
 
         <div class="grid grid-cols-2 gap-2.5">
-          <label class="block space-y-1">
-            <span class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().states.minScaleLabel }}</span>
-            <input
-              type="text"
-              inputmode="decimal"
-              data-testid="state-form-min"
-              [value]="minScale()"
-              (input)="minScale.set(readInputValue($event))"
-              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-            />
-          </label>
+          <app-floating-input
+            [label]="i18n.t().states.minScaleLabel"
+            inputMode="decimal"
+            testId="state-form-min"
+            [monoValue]="true"
+            [value]="minScale()"
+            (valueChange)="minScale.set($event)"
+          />
 
-          <label class="block space-y-1">
-            <span class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().states.maxScaleLabel }}</span>
-            <input
-              type="text"
-              inputmode="decimal"
-              data-testid="state-form-max"
-              [value]="maxScale()"
-              (input)="maxScale.set(readInputValue($event))"
-              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-            />
-          </label>
+          <app-floating-input
+            [label]="i18n.t().states.maxScaleLabel"
+            inputMode="decimal"
+            testId="state-form-max"
+            [monoValue]="true"
+            [value]="maxScale()"
+            (valueChange)="maxScale.set($event)"
+          />
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)]/60 px-3 py-2">
@@ -90,17 +82,13 @@ export interface StateFormPayload {
           }
         </div>
 
-        <label class="block space-y-1">
-          <span class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().states.unitLabel }}</span>
-          <input
-            type="text"
-            data-testid="state-form-unit"
-            [value]="unit()"
-            (input)="unit.set(readInputValue($event))"
-            [placeholder]="i18n.t().states.unitPlaceholder"
-            class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-          />
-        </label>
+        <app-floating-input
+          [label]="i18n.t().states.unitLabel"
+          testId="state-form-unit"
+          [value]="unit()"
+          [placeholder]="i18n.t().states.unitPlaceholder"
+          (valueChange)="unit.set($event)"
+        />
 
         @if (error() || externalError()) {
           <p
@@ -146,42 +134,32 @@ export interface StateFormPayload {
             {{ state() ? i18n.t().states.editState : i18n.t().states.newState }}
           </h3>
 
-          <label class="block space-y-1">
-            <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().states.nameLabel }}</span>
-            <input
-              type="text"
-              data-testid="state-form-name"
-              [value]="name()"
-              (input)="name.set(readInputValue($event))"
-              [placeholder]="i18n.t().states.namePlaceholder"
-              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-            />
-          </label>
+          <app-floating-input
+            [label]="i18n.t().states.nameLabel"
+            testId="state-form-name"
+            [value]="name()"
+            [placeholder]="i18n.t().states.namePlaceholder"
+            (valueChange)="name.set($event)"
+          />
 
           <div class="grid grid-cols-2 gap-3">
-            <label class="block space-y-1">
-              <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().states.minScaleLabel }}</span>
-              <input
-                type="text"
-                inputmode="decimal"
-                data-testid="state-form-min"
-                [value]="minScale()"
-                (input)="minScale.set(readInputValue($event))"
-                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-              />
-            </label>
+            <app-floating-input
+              [label]="i18n.t().states.minScaleLabel"
+              inputMode="decimal"
+              testId="state-form-min"
+              [monoValue]="true"
+              [value]="minScale()"
+              (valueChange)="minScale.set($event)"
+            />
 
-            <label class="block space-y-1">
-              <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().states.maxScaleLabel }}</span>
-              <input
-                type="text"
-                inputmode="decimal"
-                data-testid="state-form-max"
-                [value]="maxScale()"
-                (input)="maxScale.set(readInputValue($event))"
-                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-              />
-            </label>
+            <app-floating-input
+              [label]="i18n.t().states.maxScaleLabel"
+              inputMode="decimal"
+              testId="state-form-max"
+              [monoValue]="true"
+              [value]="maxScale()"
+              (valueChange)="maxScale.set($event)"
+            />
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 px-3 py-2.5">
@@ -213,17 +191,13 @@ export interface StateFormPayload {
             }
           </div>
 
-          <label class="block space-y-1">
-            <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().states.unitLabel }}</span>
-            <input
-              type="text"
-              data-testid="state-form-unit"
-              [value]="unit()"
-              (input)="unit.set(readInputValue($event))"
-              [placeholder]="i18n.t().states.unitPlaceholder"
-              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-            />
-          </label>
+          <app-floating-input
+            [label]="i18n.t().states.unitLabel"
+            testId="state-form-unit"
+            [value]="unit()"
+            [placeholder]="i18n.t().states.unitPlaceholder"
+            (valueChange)="unit.set($event)"
+          />
 
           @if (state()) {
             <label class="block space-y-1">

@@ -354,6 +354,7 @@ export interface TranslationDictionary {
     shortcutNewSection: string;
     shortcutHelp: string;
     filterSortLabel: string;
+    filterStatusLabel: string;
     filterRangeLabel: string;
   };
   placeholders: {
@@ -719,6 +720,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       shortcutNewSection: 'Nueva sección en el diario',
       shortcutHelp: 'Mostrar esta guía',
       filterSortLabel: 'Orden',
+      filterStatusLabel: 'Estado',
       filterRangeLabel: 'Rango',
     },
     placeholders: {
@@ -1082,6 +1084,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       shortcutNewSection: 'New journal section',
       shortcutHelp: 'Show this guide',
       filterSortLabel: 'Sort',
+      filterStatusLabel: 'Status',
       filterRangeLabel: 'Range',
     },
     placeholders: {

@@ -24,6 +24,7 @@ import { GoalFormModalComponent, type GoalFormSubmitPayload } from './goal-form-
 import { sortGoalItems } from './goals-sort.helper';
 
 type TypeFilter = 'ALL' | GoalComputationType;
+type StatusFilter = 'ALL' | GoalStatus;
 type ViewMode = 'board' | 'list';
 
 const STATUS_COLUMNS: GoalStatus[] = ['DRAFT', 'ACTIVE', 'COMPLETED', 'ABANDONED'];
@@ -60,6 +61,16 @@ function todayKey(): string {
       </div>
 
       <div class="flex shrink-0 items-center gap-2.5">
+        @if (viewMode() === 'list') {
+          <app-filter-select
+            [label]="i18n.t().ui.filterStatusLabel"
+            [value]="statusFilter()"
+            [options]="statusOptions()"
+            testId="goals-status-select"
+            (valueChange)="onStatusFilterChange($event)"
+          />
+        }
+
         <app-filter-select
           [label]="i18n.t().ui.filterSortLabel"
           [value]="sortMode()"
@@ -147,12 +158,12 @@ function todayKey(): string {
               {{ i18n.t().goals.empty }}
             </div>
           } @else {
-            <div #goalsList class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div #goalsList class="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
               @for (item of displayedListGoals(); track item.goal.id) {
                 <div
                   [attr.data-reorder-id]="item.goal.id"
                   (pointerdown)="onListCardPointerDown($event, item.goal.id)"
-                  class="cursor-grab active:cursor-grabbing"
+                  class="h-full cursor-grab active:cursor-grabbing"
                 >
                   <app-goal-card
                     [item]="item"
@@ -176,7 +187,7 @@ function todayKey(): string {
       [open]="createOpen()"
       [title]="i18n.t().goals.newGoal"
       triggerTestId="goal-add-btn"
-      panelWidthClass="w-[360px] max-w-[calc(100vw-2rem)]"
+      panelWidthClass="w-[460px] max-w-[calc(100vw-2rem)]"
       (openChange)="onCreateToggle($event)"
     >
       @if (createOpen()) {
@@ -231,6 +242,7 @@ export class GoalsPageComponent implements OnInit, OnDestroy {
   readonly habits = signal<HabitDefinition[]>([]);
   readonly states = signal<StateDefinition[]>([]);
   readonly typeFilter = signal<TypeFilter>('ALL');
+  readonly statusFilter = signal<StatusFilter>('ALL');
   readonly viewMode = signal<ViewMode>('list');
 
   readonly createOpen = signal(false);
@@ -267,6 +279,17 @@ export class GoalsPageComponent implements OnInit, OnDestroy {
     { id: 'list', label: this.i18n.t().goals.listView },
   ]);
 
+  readonly statusOptions = computed((): FilterSelectOption[] => {
+    const t = this.i18n.t().goals;
+    return [
+      { value: 'ALL', label: t.filterAll },
+      { value: 'DRAFT', label: t.statusDraft },
+      { value: 'ACTIVE', label: t.statusActive },
+      { value: 'COMPLETED', label: t.statusCompleted },
+      { value: 'ABANDONED', label: t.statusAbandoned },
+    ];
+  });
+
   readonly sortOptions = computed((): FilterSelectOption[] => {
     const t = this.i18n.t().goals;
     return [
@@ -288,9 +311,16 @@ export class GoalsPageComponent implements OnInit, OnDestroy {
     sortGoalItems(this.filteredGoals(), this.sortMode(), this.customOrder()),
   );
 
+  readonly listFilteredGoals = computed(() => {
+    const sf = this.statusFilter();
+    const list = this.sortedGoals();
+    if (sf === 'ALL') return list;
+    return list.filter((g) => g.goal.status === sf);
+  });
+
   readonly displayedListGoals = computed(() => {
     const live = this.listReorder.liveOrder();
-    const base = this.sortedGoals();
+    const base = this.listFilteredGoals();
     if (!live) return base;
     const byId = new Map(base.map((item) => [item.goal.id, item]));
     return live.map((id) => byId.get(id)).filter((item): item is GoalWithProgress => Boolean(item));
@@ -352,6 +382,18 @@ export class GoalsPageComponent implements OnInit, OnDestroy {
     }
   }
 
+  onStatusFilterChange(value: string): void {
+    if (
+      value === 'ALL' ||
+      value === 'DRAFT' ||
+      value === 'ACTIVE' ||
+      value === 'COMPLETED' ||
+      value === 'ABANDONED'
+    ) {
+      this.statusFilter.set(value);
+    }
+  }
+
   onViewChange(id: string): void {
     if (id === 'board' || id === 'list') {
       this.viewMode.set(id);
@@ -393,7 +435,7 @@ export class GoalsPageComponent implements OnInit, OnDestroy {
   }
 
   onListCardPointerDown(event: PointerEvent, goalId: string): void {
-    const visibleIds = this.sortedGoals().map((g) => g.goal.id);
+    const visibleIds = this.listFilteredGoals().map((g) => g.goal.id);
     this.listReorder.start(event, goalId, visibleIds, this.goalsListRef?.nativeElement, (nextVisible) => {
       void this.commitGoalOrder(nextVisible);
     });

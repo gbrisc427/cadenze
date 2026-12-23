@@ -1,5 +1,5 @@
-import type { GoalListRequest, GoalWithProgress } from '@cadenze/shared';
-import { shouldAutoCompleteGoal } from '../../../domain/goal/goalRules';
+import type { GoalListRequest, GoalStatus, GoalWithProgress } from '@cadenze/shared';
+import { resolveGoalAutoStatus } from '../../../domain/goal/goalRules';
 import type {
   AppStatePort,
   GoalRepositoryPort,
@@ -19,23 +19,25 @@ export async function listGoals(
   const allGoals = await goalRepo.readGoals(vaultRoot);
   const hydratedAll = await hydrateGoals(vaultRoot, allGoals, habitRepo, stateRepo);
 
-  const autoCompletedIds = new Set(
-    hydratedAll
-      .filter((item) => shouldAutoCompleteGoal(item.goal, item.overallProgress))
-      .map((item) => item.goal.id),
-  );
+  const statusChanges = new Map<string, GoalStatus>();
+  for (const item of hydratedAll) {
+    const nextStatus = resolveGoalAutoStatus(item.goal, item.overallProgress);
+    if (nextStatus !== item.goal.status) {
+      statusChanges.set(item.goal.id, nextStatus);
+    }
+  }
 
   let synced = hydratedAll;
-  if (autoCompletedIds.size > 0) {
-    const updatedAllGoals = allGoals.map((goal) =>
-      autoCompletedIds.has(goal.id) ? { ...goal, status: 'COMPLETED' as const } : goal,
-    );
+  if (statusChanges.size > 0) {
+    const updatedAllGoals = allGoals.map((goal) => {
+      const nextStatus = statusChanges.get(goal.id);
+      return nextStatus ? { ...goal, status: nextStatus } : goal;
+    });
     await goalRepo.writeGoals(vaultRoot, updatedAllGoals);
-    synced = hydratedAll.map((item) =>
-      autoCompletedIds.has(item.goal.id)
-        ? { ...item, goal: { ...item.goal, status: 'COMPLETED' as const } }
-        : item,
-    );
+    synced = hydratedAll.map((item) => {
+      const nextStatus = statusChanges.get(item.goal.id);
+      return nextStatus ? { ...item, goal: { ...item.goal, status: nextStatus } } : item;
+    });
   }
 
   const filtered = request?.status

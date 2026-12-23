@@ -12,10 +12,10 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
   selector: 'app-goal-card',
   standalone: true,
   imports: [LineIconComponent, RollingNumberComponent],
-  host: { class: 'block' },
+  host: { class: 'block h-full' },
   template: `
     <article
-      class="group relative rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 transition-all duration-[180ms] hover:border-[var(--border-strong)]"
+      class="group relative flex h-full flex-col rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 transition-all duration-[180ms] hover:border-[var(--border-strong)]"
       [style.border-color]="item().goal.status === 'COMPLETED' ? 'var(--accent-color)' : null"
       [class.omitted-pattern]="item().goal.status === 'DRAFT'"
       [class.opacity-85]="dragging()"
@@ -78,11 +78,6 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
               {{ item().goal.title }}
             </h4>
           </div>
-          @if (viewMode() !== 'board' && item().goal.description) {
-            <p class="mt-0.5 line-clamp-1 text-[11px] text-[var(--text-muted)]">
-              {{ item().goal.description }}
-            </p>
-          }
           <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
             @if (viewMode() !== 'board') {
               <span
@@ -142,117 +137,174 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
         </div>
       </div>
 
-      <!-- Cuerpo segun mecanismo de computo -->
-      @if (item().goal.computationType === 'MILESTONES' && item().goal.milestones.length > 0) {
-        <div class="mt-3 space-y-2.5">
-          <!-- Barra segmentada por hito -->
-          <div class="flex items-center gap-1">
-            @for (milestone of item().goal.milestones; track milestone.id) {
-              <span
-                class="h-2 flex-1 rounded-full transition-colors duration-[220ms]"
-                [style.background-color]="milestone.completed ? (item().goal.status === 'ABANDONED' ? 'var(--text-primary)' : 'var(--accent-color)') : 'rgba(238,227,225,0.12)'"
-              ></span>
-            }
-          </div>
-
-          @if (viewMode() !== 'board' || expanded()) {
-            <ul class="space-y-1">
-              @for (milestone of item().goal.milestones; track milestone.id) {
-                <li>
-                  <button
-                    type="button"
-                    (click)="toggleMilestone.emit({ goalId: item().goal.id, milestoneId: milestone.id, completed: !milestone.completed })"
-                    class="flex w-full cursor-pointer items-start gap-2 rounded-lg px-1.5 py-1 text-left text-[11px] transition-colors hover:bg-[var(--bg-elevated)]"
-                  >
-                    <span
-                      class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md border-[1.5px] transition-colors duration-[180ms]"
-                      [style.border-color]="milestone.completed ? 'var(--accent-color)' : 'var(--border-strong)'"
-                      [style.background-color]="milestone.completed ? 'var(--accent-color)' : 'transparent'"
-                      [style.color]="'var(--bg-primary)'"
-                    >
-                      @if (milestone.completed) {
-                        <app-line-icon name="check" [size]="11" [strokeWidth]="3" />
-                      }
-                    </span>
-                    <span
-                      class="break-words leading-snug transition-colors"
-                      [class.line-through]="milestone.completed"
-                      [class.text-[var(--text-muted)]]="milestone.completed"
-                      [class.text-[var(--text-primary)]]="!milestone.completed"
-                    >
-                      {{ milestone.title }}
-                    </span>
-                  </button>
-                </li>
-              }
-            </ul>
-          }
-        </div>
-      } @else {
-        <div class="mt-3 space-y-1.5">
-          @if (viewMode() !== 'board' || expanded()) {
-            <div class="flex items-start justify-between gap-2 font-mono text-[10px]">
-              <span class="inline-flex min-w-0 items-start gap-1.5 text-[var(--text-muted)]">
-                <span class="mt-0.5 shrink-0">
-                  <app-line-icon [name]="computationIcon()" [size]="12" />
-                </span>
-                <span class="break-words leading-snug">{{ metricSummary() }}</span>
-              </span>
-            </div>
-          }
-          <div class="h-2.5 w-full overflow-hidden rounded-full bg-[rgba(238,227,225,0.1)]">
-            <div
-              class="h-full rounded-full transition-all duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-              [style.background-color]="item().goal.status === 'ABANDONED' ? 'var(--text-primary)' : 'var(--accent-color)'"
-              [style.width.%]="item().overallProgress"
-            ></div>
-          </div>
-        </div>
+      @if (viewMode() !== 'board') {
+        <p class="mt-2.5 min-h-[3.25rem] break-words text-[11px] leading-relaxed text-[var(--text-muted)]">
+          {{ item().goal.description || '' }}
+        </p>
       }
 
-      <!-- Accion principal + menu compacto secundario (solo en modo Lista) -->
-      @if (viewMode() !== 'board') {
-        <div class="mt-3 flex items-center justify-between gap-2 border-t-[1.5px] border-[var(--border-subtle)] pt-2.5">
-          @if (primaryAction(); as primary) {
-            <button
-              type="button"
-              (click)="onTransition(primary.nextStatus)"
-              class="cursor-pointer rounded-lg border-[1.5px] border-[var(--accent-color)]/60 bg-[var(--bg-primary)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-primary)] transition-colors hover:border-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
-            >
-              {{ primary.label }}
-            </button>
-          }
-
-          @if (secondaryActions().length > 0) {
-            <div class="relative">
-              <button
-                type="button"
-                (click)="menuOpen.set(!menuOpen())"
-                [title]="i18n.t().goals.moreActions"
-                class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-              >
-                <app-line-icon name="more" [size]="14" />
-              </button>
-
-              @if (menuOpen()) {
-                <div
-                  class="absolute bottom-8 right-0 z-20 min-w-[120px] rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] p-1 shadow-xl"
+      <!-- Bloque inferior alineado (progreso + acciones en modo Lista) -->
+      <div class="mt-auto">
+        <!-- Cuerpo segun mecanismo de computo -->
+        @if (item().goal.computationType === 'MILESTONES' && item().goal.milestones.length > 0) {
+          <div class="mt-3 space-y-2">
+            @if (viewMode() !== 'board') {
+              <div class="flex items-center justify-between gap-2 font-mono text-[10px]">
+                <span class="inline-flex min-w-0 items-center gap-1.5 text-[var(--text-muted)]">
+                  <app-line-icon name="goals" [size]="12" />
+                  <span>{{ metricSummary() }}</span>
+                </span>
+                <button
+                  type="button"
+                  (click)="expanded.set(!expanded())"
+                  [attr.aria-expanded]="expanded()"
+                  data-testid="goal-list-expand-btn"
+                  class="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                 >
-                  @for (action of secondaryActions(); track action.nextStatus) {
+                  <span
+                    class="inline-flex transition-transform duration-200"
+                    [class.rotate-90]="!expanded()"
+                    [class.-rotate-90]="expanded()"
+                  >
+                    <app-line-icon name="chevron-right" [size]="11" />
+                  </span>
+                </button>
+              </div>
+            }
+            <!-- Barra segmentada por hito -->
+            <div class="flex items-center gap-1">
+              @for (milestone of item().goal.milestones; track milestone.id) {
+                <span
+                  class="h-2 flex-1 rounded-full transition-colors duration-[220ms]"
+                  [style.background-color]="milestone.completed ? (item().goal.status === 'ABANDONED' ? 'var(--text-primary)' : 'var(--accent-color)') : 'rgba(238,227,225,0.12)'"
+                ></span>
+              }
+            </div>
+
+            @if (expanded()) {
+              <ul class="space-y-1">
+                @for (milestone of item().goal.milestones; track milestone.id) {
+                  <li>
                     <button
                       type="button"
-                      (click)="onTransition(action.nextStatus)"
-                      class="flex w-full cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+                      (click)="toggleMilestone.emit({ goalId: item().goal.id, milestoneId: milestone.id, completed: !milestone.completed })"
+                      class="flex w-full cursor-pointer items-start gap-2 rounded-lg px-1.5 py-1 text-left text-[11px] transition-colors hover:bg-[var(--bg-elevated)]"
                     >
-                      {{ action.label }}
+                      <span
+                        class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md border-[1.5px] transition-colors duration-[180ms]"
+                        [style.border-color]="milestone.completed ? 'var(--accent-color)' : 'var(--border-strong)'"
+                        [style.background-color]="milestone.completed ? 'var(--accent-color)' : 'transparent'"
+                        [style.color]="'var(--bg-primary)'"
+                      >
+                        @if (milestone.completed) {
+                          <app-line-icon name="check" [size]="11" [strokeWidth]="3" />
+                        }
+                      </span>
+                      <span
+                        class="break-words leading-snug transition-colors"
+                        [class.line-through]="milestone.completed"
+                        [class.text-[var(--text-muted)]]="milestone.completed"
+                        [class.text-[var(--text-primary)]]="!milestone.completed"
+                      >
+                        {{ milestone.title }}
+                      </span>
                     </button>
-                  }
-                </div>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        } @else if (item().goal.computationType === 'HABIT_ACCUMULATION') {
+          <div class="mt-3 space-y-1.5">
+            @if (viewMode() !== 'board' || expanded()) {
+              <div class="flex items-start justify-between gap-2 font-mono text-[10px]">
+                <span class="inline-flex min-w-0 items-start gap-1.5 text-[var(--text-muted)]">
+                  <span class="mt-0.5 shrink-0">
+                    <app-line-icon name="habits" [size]="12" />
+                  </span>
+                  <span class="break-words leading-snug">{{ metricSummary() }}</span>
+                </span>
+              </div>
+            }
+            <div
+              class="flex items-center"
+              [class.gap-1]="habitSegments().length <= 20"
+              [class.gap-[2px]]="habitSegments().length > 20"
+            >
+              @for (filled of habitSegments(); track $index) {
+                <span
+                  class="h-2 flex-1 rounded-full transition-colors duration-[220ms]"
+                  [style.background-color]="filled ? (item().goal.status === 'ABANDONED' ? 'var(--text-primary)' : 'var(--accent-color)') : 'rgba(238,227,225,0.12)'"
+                ></span>
               }
             </div>
-          }
-        </div>
-      }
+          </div>
+        } @else {
+          <div class="mt-3 space-y-1.5">
+            @if (viewMode() !== 'board' || expanded()) {
+              <div class="flex items-start justify-between gap-2 font-mono text-[10px]">
+                <span class="inline-flex min-w-0 items-start gap-1.5 text-[var(--text-muted)]">
+                  <span class="mt-0.5 shrink-0">
+                    <app-line-icon [name]="computationIcon()" [size]="12" />
+                  </span>
+                  <span class="break-words leading-snug">{{ metricSummary() }}</span>
+                </span>
+              </div>
+            }
+            <div class="h-2.5 w-full overflow-hidden rounded-full bg-[rgba(238,227,225,0.1)]">
+              <div
+                class="h-full rounded-full transition-all duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                [style.background-color]="item().goal.status === 'ABANDONED' ? 'var(--text-primary)' : 'var(--accent-color)'"
+                [style.width.%]="item().overallProgress"
+              ></div>
+            </div>
+          </div>
+        }
+
+        <!-- Accion principal + menu compacto secundario (solo en modo Lista) -->
+        @if (viewMode() !== 'board') {
+          <div class="mt-3 flex items-center justify-between gap-2 border-t-[1.5px] border-[var(--border-subtle)] pt-2.5">
+            @if (primaryAction(); as primary) {
+              <button
+                type="button"
+                (click)="onTransition(primary.nextStatus)"
+                class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-primary)] transition-colors hover:border-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
+              >
+                {{ primary.label }}
+              </button>
+            }
+
+            @if (secondaryActions().length > 0) {
+              <div class="relative">
+                <button
+                  type="button"
+                  (click)="menuOpen.set(!menuOpen())"
+                  [title]="i18n.t().goals.moreActions"
+                  class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                >
+                  <app-line-icon name="more" [size]="14" />
+                </button>
+
+                @if (menuOpen()) {
+                  <div
+                    class="absolute bottom-8 right-0 z-20 min-w-[120px] rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] p-1 shadow-xl"
+                  >
+                    @for (action of secondaryActions(); track action.nextStatus) {
+                      <button
+                        type="button"
+                        (click)="onTransition(action.nextStatus)"
+                        class="flex w-full cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-card)] hover:text-[var(--text-primary)]"
+                      >
+                        {{ action.label }}
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
     </article>
   `,
 })
@@ -274,6 +326,18 @@ export class GoalCardComponent {
 
   readonly roundedProgress = computed(() => Math.round(this.item().overallProgress));
   readonly progressColor = computed(() => complianceTextColor(this.roundedProgress()));
+
+  readonly habitSegments = computed((): boolean[] => {
+    const target = Math.max(1, Math.round(this.item().targetMetricValue ?? 1));
+    const current = Math.max(0, this.item().currentMetricValue ?? 0);
+    if (target <= 60) {
+      const filledCount = Math.floor(current);
+      return Array.from({ length: target }, (_, i) => i < filledCount);
+    }
+    const maxSegments = 60;
+    const filledCount = Math.round((Math.min(current, target) / target) * maxSegments);
+    return Array.from({ length: maxSegments }, (_, i) => i < filledCount);
+  });
 
   readonly ringDashOffset = computed(() => {
     const pct = Math.max(0, Math.min(100, this.item().overallProgress));

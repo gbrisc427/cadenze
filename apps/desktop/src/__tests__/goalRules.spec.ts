@@ -4,6 +4,7 @@ import {
   assertGoalDatesValid,
   assertGoalTransitionAllowed,
   computeGoalProgress,
+  resolveGoalAutoStatus,
 } from '../domain/goal/goalRules';
 
 const baseHabit: HabitDefinition = {
@@ -194,5 +195,13 @@ describe('goalRules (TF-I5-01 & TF-I5-02)', () => {
     expect(() => assertGoalTransitionAllowed('ABANDONED', 'COMPLETED')).toThrow(
       'INVALID_GOAL_TRANSITION',
     );
+
+    // resolveGoalAutoStatus: bidireccional entre ACTIVE y COMPLETED
+    expect(resolveGoalAutoStatus(makeGoal({ status: 'ACTIVE' }), 100)).toBe('COMPLETED');
+    expect(resolveGoalAutoStatus(makeGoal({ status: 'ACTIVE' }), 50)).toBe('ACTIVE');
+    expect(resolveGoalAutoStatus(makeGoal({ status: 'COMPLETED' }), 99)).toBe('ACTIVE');
+    expect(resolveGoalAutoStatus(makeGoal({ status: 'COMPLETED' }), 100)).toBe('COMPLETED');
+    expect(resolveGoalAutoStatus(makeGoal({ status: 'DRAFT' }), 100)).toBe('DRAFT');
+    expect(resolveGoalAutoStatus(makeGoal({ status: 'ABANDONED' }), 100)).toBe('ABANDONED');
   });
 });

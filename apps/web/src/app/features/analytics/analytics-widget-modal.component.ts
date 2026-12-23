@@ -8,13 +8,14 @@ import type {
   StateAnalyticsSeries,
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
 import { HoldButtonComponent } from '../../shared/ui/hold-button.component';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
 
 @Component({
   selector: 'app-analytics-widget-modal',
   standalone: true,
-  imports: [HoldButtonComponent, LineIconComponent],
+  imports: [FloatingInputComponent, HoldButtonComponent, LineIconComponent],
   template: `
     <div
       class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
@@ -37,30 +38,18 @@ import { LineIconComponent } from '../../shared/ui/line-icon.component';
           </button>
         </div>
 
-        <form novalidate (submit)="onSubmit($event)" class="flex-1 space-y-3.5 overflow-y-auto px-5 py-4">
-          <label class="block space-y-1">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              {{ i18n.t().analytics.widgetTitleLabel }}
-            </span>
-            <input
-              type="text"
-              [value]="title()"
-              (input)="title.set($any($event.target).value)"
-              class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-            />
-          </label>
+        <form novalidate (submit)="onSubmit($event)" class="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <app-floating-input
+            [label]="i18n.t().analytics.widgetTitleLabel"
+            [value]="title()"
+            (valueChange)="title.set($event)"
+          />
 
-          <label class="block space-y-1">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              {{ i18n.t().analytics.widgetDescLabel }}
-            </span>
-            <input
-              type="text"
-              [value]="description()"
-              (input)="description.set($any($event.target).value)"
-              class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-            />
-          </label>
+          <app-floating-input
+            [label]="i18n.t().analytics.widgetDescLabel"
+            [value]="description()"
+            (valueChange)="description.set($event)"
+          />
 
           <div class="grid grid-cols-2 gap-3">
             <label class="block space-y-1">

@@ -92,6 +92,24 @@ export function shouldAutoCompleteGoal(
   return goal.status === 'ACTIVE' && overallProgress >= 100;
 }
 
+/**
+ * Resuelve el estado automatico segun progreso:
+ * - ACTIVE con >= 100% -> COMPLETED
+ * - COMPLETED con < 100% -> ACTIVE
+ */
+export function resolveGoalAutoStatus(
+  goal: GoalDefinition,
+  overallProgress: number,
+): GoalStatus {
+  if (goal.status === 'ACTIVE' && overallProgress >= 100) {
+    return 'COMPLETED';
+  }
+  if (goal.status === 'COMPLETED' && overallProgress < 100) {
+    return 'ACTIVE';
+  }
+  return goal.status;
+}
+
 export interface GoalComputationValidationInput {
   computationType: GoalComputationType;
   targetMetricValue?: number;

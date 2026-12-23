@@ -6,6 +6,7 @@ import type {
   HabitRecurrence,
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
 
 export interface HabitFormPayload {
   id?: string;
@@ -20,23 +21,20 @@ export interface HabitFormPayload {
 @Component({
   selector: 'app-habit-form-modal',
   standalone: true,
+  imports: [FloatingInputComponent],
   template: `
     @if (inline()) {
       <form
         novalidate
-        class="space-y-3"
+        class="space-y-3.5 pt-1"
         (submit)="$event.preventDefault(); onSubmit()"
       >
-        <label class="block space-y-1">
-          <span class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().habits.nameLabel }}</span>
-          <input
-            type="text"
-            [value]="name()"
-            (input)="name.set(readValue($event))"
-            [placeholder]="i18n.t().habits.namePlaceholder"
-            class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-          />
-        </label>
+        <app-floating-input
+          [label]="i18n.t().habits.nameLabel"
+          [value]="name()"
+          [placeholder]="i18n.t().habits.namePlaceholder"
+          (valueChange)="name.set($event)"
+        />
 
         <div class="grid grid-cols-2 gap-2.5">
           <label class="block space-y-1">
@@ -66,28 +64,22 @@ export interface HabitFormPayload {
         </div>
 
         @if (modality() === 'DISCRETE') {
-          <div class="grid grid-cols-2 gap-2.5">
-            <label class="block space-y-1">
-              <span class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().habits.thresholdLabel }}</span>
-              <input
-                type="number"
-                min="1"
-                [value]="targetThreshold()"
-                (input)="targetThreshold.set(readValue($event))"
-                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-              />
-            </label>
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <app-floating-input
+              [label]="i18n.t().habits.thresholdLabel"
+              type="number"
+              [min]="1"
+              [monoValue]="true"
+              [value]="targetThreshold()"
+              (valueChange)="targetThreshold.set($event)"
+            />
 
-            <label class="block space-y-1">
-              <span class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().habits.unitLabel }}</span>
-              <input
-                type="text"
-                [value]="unit()"
-                (input)="unit.set(readValue($event))"
-                [placeholder]="i18n.t().habits.unitPlaceholder"
-                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-              />
-            </label>
+            <app-floating-input
+              [label]="i18n.t().habits.unitLabel"
+              [value]="unit()"
+              [placeholder]="i18n.t().habits.unitPlaceholder"
+              (valueChange)="unit.set($event)"
+            />
           </div>
         }
 
@@ -130,16 +122,12 @@ export interface HabitFormPayload {
             {{ habit() ? i18n.t().habits.editHabit : i18n.t().habits.newHabit }}
           </h3>
 
-          <label class="block space-y-1">
-            <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.nameLabel }}</span>
-            <input
-              type="text"
-              [value]="name()"
-              (input)="name.set(readValue($event))"
-              [placeholder]="i18n.t().habits.namePlaceholder"
-              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-            />
-          </label>
+          <app-floating-input
+            [label]="i18n.t().habits.nameLabel"
+            [value]="name()"
+            [placeholder]="i18n.t().habits.namePlaceholder"
+            (valueChange)="name.set($event)"
+          />
 
           <div class="grid grid-cols-2 gap-3">
             <label class="block space-y-1">
@@ -169,28 +157,22 @@ export interface HabitFormPayload {
           </div>
 
           @if (modality() === 'DISCRETE') {
-            <div class="grid grid-cols-2 gap-3">
-              <label class="block space-y-1">
-                <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.thresholdLabel }}</span>
-                <input
-                  type="number"
-                  min="1"
-                  [value]="targetThreshold()"
-                  (input)="targetThreshold.set(readValue($event))"
-                  class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-                />
-              </label>
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <app-floating-input
+                [label]="i18n.t().habits.thresholdLabel"
+                type="number"
+                [min]="1"
+                [monoValue]="true"
+                [value]="targetThreshold()"
+                (valueChange)="targetThreshold.set($event)"
+              />
 
-              <label class="block space-y-1">
-                <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.unitLabel }}</span>
-                <input
-                  type="text"
-                  [value]="unit()"
-                  (input)="unit.set(readValue($event))"
-                  [placeholder]="i18n.t().habits.unitPlaceholder"
-                  class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-                />
-              </label>
+              <app-floating-input
+                [label]="i18n.t().habits.unitLabel"
+                [value]="unit()"
+                [placeholder]="i18n.t().habits.unitPlaceholder"
+                (valueChange)="unit.set($event)"
+              />
             </div>
           }
 
