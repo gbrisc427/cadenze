@@ -35,6 +35,10 @@ export interface TranslationDictionary {
     spanish: string;
     english: string;
     journalTitle: string;
+    journalFontLabel: string;
+    journalFontPrimary: string;
+    journalFontSecondary: string;
+    journalFontSample: string;
     separatorLabel: string;
     customSeparatorLabel: string;
     separatorPreview: string;
@@ -45,6 +49,9 @@ export interface TranslationDictionary {
     relocateConfirmTitle: string;
     confirmBtn: string;
     cancelBtn: string;
+    shortcutsCardTitle: string;
+    shortcutsCardHint: string;
+    openShortcutsBtn: string;
   };
   journal: {
     title: string;
@@ -327,6 +334,7 @@ export interface TranslationDictionary {
     profileLanguage: string;
     profileOpenSettings: string;
     profileShortcuts: string;
+    profileManualSoon: string;
     profileConnected: string;
     profileOffline: string;
     dailyPulse: string;
@@ -345,14 +353,33 @@ export interface TranslationDictionary {
     graphZoomOut: string;
     shortcutsTitle: string;
     shortcutsSubtitle: string;
+    shortcutsGroupNav: string;
+    shortcutsGroupJournal: string;
+    shortcutsGroupSystem: string;
     shortcutPalette: string;
+    shortcutPaletteDesc: string;
     shortcutNavDashboard: string;
+    shortcutNavDashboardDesc: string;
+    shortcutNavHabits: string;
+    shortcutNavHabitsDesc: string;
+    shortcutNavStates: string;
+    shortcutNavStatesDesc: string;
+    shortcutNavGoals: string;
+    shortcutNavGoalsDesc: string;
     shortcutNavAnalytics: string;
+    shortcutNavAnalyticsDesc: string;
     shortcutNavSettings: string;
+    shortcutNavSettingsDesc: string;
     shortcutToggleLeft: string;
+    shortcutToggleLeftDesc: string;
     shortcutToggleRight: string;
+    shortcutToggleRightDesc: string;
     shortcutNewSection: string;
+    shortcutNewSectionDesc: string;
     shortcutHelp: string;
+    shortcutHelpDesc: string;
+    shortcutEscape: string;
+    shortcutEscapeDesc: string;
     filterSortLabel: string;
     filterStatusLabel: string;
     filterRangeLabel: string;
@@ -400,7 +427,11 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       languageLabel: 'Idioma del sistema',
       spanish: 'Español',
       english: 'Inglés',
-      journalTitle: 'Separador de Journaling',
+      journalTitle: 'Diario y Tipografía',
+      journalFontLabel: 'Tipografía del diario',
+      journalFontPrimary: 'Sora (Primaria)',
+      journalFontSecondary: 'Source Code Pro (Secundaria)',
+      journalFontSample: 'Reflexión del día — foco sostenido y claridad mental.',
       separatorLabel: 'Opciones predefinidas',
       customSeparatorLabel: 'Separador personalizado',
       separatorPreview: 'Vista previa en el diario',
@@ -411,6 +442,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       relocateConfirmTitle: '¿Confirmas cambiar la bóveda activa a esta carpeta?',
       confirmBtn: 'Confirmar y recargar',
       cancelBtn: 'Cancelar',
+      shortcutsCardTitle: 'Atajos de teclado',
+      shortcutsCardHint: 'Consulta todos los comandos disponibles por módulo.',
+      openShortcutsBtn: 'Ver todos los atajos',
     },
     journal: {
       title: 'Diario',
@@ -693,6 +727,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       profileLanguage: 'Idioma',
       profileOpenSettings: 'Ajustes completos',
       profileShortcuts: 'Atajos de teclado',
+      profileManualSoon: 'Manual de instrucciones (próximamente)',
       profileConnected: 'IPC conectado',
       profileOffline: '100% local',
       dailyPulse: 'Pulso del día',
@@ -711,14 +746,33 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       graphZoomOut: 'Alejar',
       shortcutsTitle: 'Atajos de teclado',
       shortcutsSubtitle: 'Navega por CADENZE sin soltar el teclado.',
-      shortcutPalette: 'Abrir paleta de comandos',
-      shortcutNavDashboard: 'Ir a Diario',
-      shortcutNavAnalytics: 'Ir a Analítica',
-      shortcutNavSettings: 'Ir a Ajustes',
-      shortcutToggleLeft: 'Alternar barra de diarios',
-      shortcutToggleRight: 'Alternar inspector lateral',
+      shortcutsGroupNav: 'Navegación',
+      shortcutsGroupJournal: 'Diario y Paneles',
+      shortcutsGroupSystem: 'Sistema',
+      shortcutPalette: 'Paleta de comandos',
+      shortcutPaletteDesc: 'Busca vistas, acciones rápidas o entradas de tu diario.',
+      shortcutNavDashboard: 'Diario',
+      shortcutNavDashboardDesc: 'Vista principal con editor continuo, hábitos y estados del día.',
+      shortcutNavHabits: 'Hábitos',
+      shortcutNavHabitsDesc: 'Studio de hábitos, rachas y adherencia.',
+      shortcutNavStates: 'Estados',
+      shortcutNavStatesDesc: 'Studio de métricas subjetivas y evolución temporal.',
+      shortcutNavGoals: 'Metas',
+      shortcutNavGoalsDesc: 'Lista y tablero Kanban de objetivos y hitos.',
+      shortcutNavAnalytics: 'Analítica',
+      shortcutNavAnalyticsDesc: 'Bento Grid 2D, mapas de calor y grafo de relaciones.',
+      shortcutNavSettings: 'Ajustes',
+      shortcutNavSettingsDesc: 'Perfil, apariencia, tipografía del diario y bóveda.',
+      shortcutToggleLeft: 'Barra lateral de diarios',
+      shortcutToggleLeftDesc: 'Muestra u oculta el árbol de diarios en el Dashboard.',
+      shortcutToggleRight: 'Inspector lateral',
+      shortcutToggleRightDesc: 'Muestra u oculta el panel de hábitos y estados en el Dashboard.',
       shortcutNewSection: 'Nueva sección en el diario',
-      shortcutHelp: 'Mostrar esta guía',
+      shortcutNewSectionDesc: 'Inserta un bloque con la hora actual (HH:mm) y el separador activo.',
+      shortcutHelp: 'Guía de atajos',
+      shortcutHelpDesc: 'Abre o cierra esta ventana de referencia rápida.',
+      shortcutEscape: 'Cerrar ventana activa',
+      shortcutEscapeDesc: 'Cierra la paleta de comandos o el modal abierto.',
       filterSortLabel: 'Orden',
       filterStatusLabel: 'Estado',
       filterRangeLabel: 'Rango',
@@ -764,7 +818,11 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       languageLabel: 'System language',
       spanish: 'Spanish',
       english: 'English',
-      journalTitle: 'Journal Section Separator',
+      journalTitle: 'Journal & Typography',
+      journalFontLabel: 'Journal typography',
+      journalFontPrimary: 'Sora (Primary)',
+      journalFontSecondary: 'Source Code Pro (Secondary)',
+      journalFontSample: 'Daily reflection — sustained focus and mental clarity.',
       separatorLabel: 'Preset separators',
       customSeparatorLabel: 'Custom separator',
       separatorPreview: 'Journal preview',
@@ -775,6 +833,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       relocateConfirmTitle: 'Confirm switching active vault to this folder?',
       confirmBtn: 'Confirm & reload',
       cancelBtn: 'Cancel',
+      shortcutsCardTitle: 'Keyboard shortcuts',
+      shortcutsCardHint: 'Browse all available commands across modules.',
+      openShortcutsBtn: 'View all shortcuts',
     },
     journal: {
       title: 'Journal',
@@ -1057,6 +1118,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       profileLanguage: 'Language',
       profileOpenSettings: 'Full settings',
       profileShortcuts: 'Keyboard shortcuts',
+      profileManualSoon: 'Instruction manual (coming soon)',
       profileConnected: 'IPC connected',
       profileOffline: '100% local',
       dailyPulse: 'Daily pulse',
@@ -1075,14 +1137,33 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       graphZoomOut: 'Zoom out',
       shortcutsTitle: 'Keyboard shortcuts',
       shortcutsSubtitle: 'Move through CADENZE without leaving the keyboard.',
-      shortcutPalette: 'Open command palette',
-      shortcutNavDashboard: 'Go to Journal',
-      shortcutNavAnalytics: 'Go to Analytics',
-      shortcutNavSettings: 'Go to Settings',
-      shortcutToggleLeft: 'Toggle journal sidebar',
-      shortcutToggleRight: 'Toggle right inspector',
+      shortcutsGroupNav: 'Navigation',
+      shortcutsGroupJournal: 'Journal & Panels',
+      shortcutsGroupSystem: 'System',
+      shortcutPalette: 'Command palette',
+      shortcutPaletteDesc: 'Jump to views, quick actions or search your journal entries.',
+      shortcutNavDashboard: 'Journal',
+      shortcutNavDashboardDesc: 'Main view with continuous editor, daily habits and states.',
+      shortcutNavHabits: 'Habits',
+      shortcutNavHabitsDesc: 'Habits studio, streaks and adherence.',
+      shortcutNavStates: 'States',
+      shortcutNavStatesDesc: 'Subjective metrics studio and trend charts.',
+      shortcutNavGoals: 'Goals',
+      shortcutNavGoalsDesc: 'List and Kanban board for goals and milestones.',
+      shortcutNavAnalytics: 'Analytics',
+      shortcutNavAnalyticsDesc: '2D Bento Grid, heatmaps and relationship graph.',
+      shortcutNavSettings: 'Settings',
+      shortcutNavSettingsDesc: 'Profile, appearance, journal typography and vault.',
+      shortcutToggleLeft: 'Journal sidebar',
+      shortcutToggleLeftDesc: 'Show or hide the journal tree in the Dashboard.',
+      shortcutToggleRight: 'Right inspector',
+      shortcutToggleRightDesc: 'Show or hide the habits and states panel in the Dashboard.',
       shortcutNewSection: 'New journal section',
-      shortcutHelp: 'Show this guide',
+      shortcutNewSectionDesc: 'Insert a block with current time (HH:mm) and active separator.',
+      shortcutHelp: 'Shortcuts guide',
+      shortcutHelpDesc: 'Toggle this quick-reference keyboard modal.',
+      shortcutEscape: 'Close active overlay',
+      shortcutEscapeDesc: 'Dismiss the command palette or open modal.',
       filterSortLabel: 'Sort',
       filterStatusLabel: 'Status',
       filterRangeLabel: 'Range',

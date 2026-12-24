@@ -11,6 +11,9 @@ import { StateGlobalChartFilterSchema, StateSortModeSchema } from './state.schem
 export const LanguageSchema = z.enum(['es', 'en']);
 export type Language = z.infer<typeof LanguageSchema>;
 
+export const JournalFontSchema = z.enum(['sans', 'mono']);
+export type JournalFont = z.infer<typeof JournalFontSchema>;
+
 export const AccentColorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
 
 export const UserConfigSchema = z.object({
@@ -19,6 +22,7 @@ export const UserConfigSchema = z.object({
   theme: z.literal('dark').default('dark'),
   accentColor: AccentColorSchema.default(BRAND_COLORS.accentDefault),
   sectionSeparator: z.string().min(1).max(120).default(DEFAULT_SECTION_SEPARATOR),
+  journalFont: JournalFontSchema.default('sans'),
   onboardingCompleted: z.boolean().default(false),
   analyticsDashboard: AnalyticsDashboardConfigSchema.default(DEFAULT_ANALYTICS_DASHBOARD_CONFIG),
   habitsHeatmapFilter: HabitGlobalHeatmapFilterSchema.default('WEEK'),
@@ -37,6 +41,7 @@ export const UserConfigUpdateSchema = z.object({
   language: LanguageSchema.optional(),
   accentColor: AccentColorSchema.optional(),
   sectionSeparator: z.string().min(1).max(120).optional(),
+  journalFont: JournalFontSchema.optional(),
   analyticsDashboard: AnalyticsDashboardConfigSchema.optional(),
   habitsHeatmapFilter: HabitGlobalHeatmapFilterSchema.optional(),
   habitsSortMode: HabitSortModeSchema.optional(),
@@ -58,7 +63,7 @@ export function createDefaultUserConfig(
   overrides: Partial<
     Pick<
       UserConfig,
-      'username' | 'language' | 'accentColor' | 'sectionSeparator' | 'onboardingCompleted'
+      'username' | 'language' | 'accentColor' | 'sectionSeparator' | 'journalFont' | 'onboardingCompleted'
     >
   > = {},
   now: Date = new Date(),
@@ -69,6 +74,7 @@ export function createDefaultUserConfig(
     theme: 'dark',
     accentColor: overrides.accentColor ?? BRAND_COLORS.accentDefault,
     sectionSeparator: overrides.sectionSeparator ?? DEFAULT_SECTION_SEPARATOR,
+    journalFont: overrides.journalFont ?? 'sans',
     onboardingCompleted: overrides.onboardingCompleted ?? false,
     updatedAt: now.toISOString(),
   });

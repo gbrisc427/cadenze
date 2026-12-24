@@ -2,6 +2,7 @@ import { Component, OnInit, computed, effect, inject, signal } from '@angular/co
 import {
   PRESET_ACCENT_COLORS,
   PRESET_SECTION_SEPARATORS,
+  type JournalFont,
   type Language,
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
@@ -9,182 +10,98 @@ import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { VaultStoreService } from '../../core/services/vault-store.service';
 import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
+import { LineIconComponent } from '../../shared/ui/line-icon.component';
+import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
 
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [FloatingInputComponent],
+  imports: [FloatingInputComponent, SegmentedTabsComponent, LineIconComponent],
   host: { class: 'flex h-full min-w-0 flex-1 flex-col overflow-hidden' },
   template: `
     <div class="flex h-full flex-col overflow-hidden bg-[var(--bg-primary)]">
-      <header class="flex h-12 shrink-0 items-center justify-between border-b-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-sidebar)] px-6">
-        <h2 class="text-sm font-bold text-[var(--text-primary)]">
-          {{ i18n.t().settings.title }}
-        </h2>
+      <header class="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-divider)] bg-[var(--bg-sidebar)] px-6">
+        <div class="flex items-center gap-3">
+          <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-color)]">
+            <app-line-icon name="settings" [size]="17" />
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-[var(--text-primary)]">
+              {{ i18n.t().settings.title }}
+            </h2>
+            <p class="hidden text-[11px] text-[var(--text-muted)] sm:block">
+              {{ i18n.t().settings.subtitle }}
+            </p>
+          </div>
+        </div>
 
         @if (userConfigStore.saving()) {
-          <span class="font-mono text-xs font-semibold text-[var(--text-muted)]">
+          <span class="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-card)] px-3 py-1 font-mono text-[11px] font-semibold text-[var(--text-muted)]">
             {{ i18n.t().settings.saving }}
           </span>
         } @else if (savedNotice()) {
-          <span class="font-mono text-xs font-semibold text-[var(--accent-color)]">
+          <span class="rounded-full border border-[var(--accent-color)]/40 bg-[var(--surface-aux)]/25 px-3 py-1 font-mono text-[11px] font-semibold text-[var(--accent-color)]">
             ✓ {{ i18n.t().settings.saved }}
           </span>
         }
       </header>
 
       <div class="flex-1 overflow-y-auto px-6 py-6">
-        <div class="mx-auto grid max-w-5xl grid-cols-1 gap-4 lg:grid-cols-2">
-          <!-- Perfil -->
-          <article class="bento-card p-5 space-y-4">
-            <div class="flex items-center gap-3">
-              <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--surface-aux)] font-mono text-sm font-bold uppercase text-[var(--text-primary)]">
-                {{ (usernameDraft || 'C').slice(0, 1) }}
+        <div class="mx-auto grid max-w-5xl grid-cols-1 gap-5 lg:grid-cols-2">
+          <!-- Perfil y Bóveda -->
+          <article class="bento-card flex flex-col justify-between gap-5 p-5">
+            <div class="space-y-4">
+              <div class="flex items-center gap-3">
+                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[var(--border-strong)] bg-[var(--surface-aux)] font-mono text-sm font-bold uppercase text-[var(--text-primary)]">
+                  {{ (usernameDraft || 'C').slice(0, 1) }}
+                </div>
+                <div class="min-w-0">
+                  <h3 class="text-sm font-bold text-[var(--text-primary)]">
+                    {{ i18n.t().settings.profileTitle }}
+                  </h3>
+                  <p class="truncate font-mono text-[11px] text-[var(--text-muted)]">
+                    {{ vaultShortName() }}
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 class="text-sm font-bold text-[var(--text-primary)]">
-                  {{ i18n.t().settings.profileTitle }}
-                </h3>
-                <p class="font-mono text-[11px] text-[var(--text-muted)]">
-                  {{ vaultShortName() }}
-                </p>
-              </div>
-            </div>
 
-            <div class="flex items-end gap-2 pt-1">
-              <app-floating-input
-                class="flex-1"
-                [label]="i18n.t().settings.profileTitle"
-                testId="settings-username-input"
-                [value]="usernameDraft"
-                (valueChange)="usernameDraft = $event"
-              />
-              <button
-                type="button"
-                (click)="saveUsername()"
-                data-testid="settings-save-username"
-                style="background-color: var(--accent-color); color: var(--bg-primary)"
-                class="cursor-pointer rounded-xl px-4 py-2 text-xs font-bold transition-transform active:scale-[0.98]"
-              >
-                {{ i18n.t().settings.saveProfileBtn }}
-              </button>
-            </div>
-          </article>
-
-          <!-- Apariencia e Idioma -->
-          <article class="bento-card p-5 space-y-4">
-            <h3 class="text-sm font-bold text-[var(--text-primary)]">
-              {{ i18n.t().settings.appearanceTitle }}
-            </h3>
-
-            <div class="flex flex-wrap items-center gap-2.5">
-              @for (color of accentPresets; track color) {
+              <div class="flex items-end gap-2">
+                <app-floating-input
+                  class="flex-1"
+                  [label]="i18n.t().settings.usernameLabel"
+                  testId="settings-username-input"
+                  [value]="usernameDraft"
+                  (valueChange)="usernameDraft = $event"
+                />
                 <button
                   type="button"
-                  (click)="selectAccentColor(color)"
-                  [attr.aria-label]="color"
-                  [style.background-color]="color"
-                  [class.ring-2]="accentColorDraft.toLowerCase() === color.toLowerCase()"
-                  class="h-7 w-7 cursor-pointer rounded-full ring-[var(--text-primary)] ring-offset-2 ring-offset-[var(--bg-card)] transition-transform hover:scale-110"
-                ></button>
-              }
-
-              <input
-                type="color"
-                [value]="accentColorDraft"
-                (change)="selectAccentColor($any($event.target).value)"
-                class="h-7 w-10 cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-transparent"
-              />
-              <span class="font-mono text-xs text-[var(--text-muted)]">{{ accentColorDraft }}</span>
-            </div>
-
-            <div class="grid grid-cols-2 gap-1.5 rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] p-1.5">
-              <button
-                type="button"
-                data-testid="settings-lang-es"
-                (click)="selectLanguage('es')"
-                [class.bg-[var(--bg-elevated)]]="i18n.language() === 'es'"
-                [class.text-[var(--text-primary)]]="i18n.language() === 'es'"
-                class="cursor-pointer rounded-lg px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-color)]"
-              >
-                {{ i18n.t().settings.spanish }}
-              </button>
-              <button
-                type="button"
-                data-testid="settings-lang-en"
-                (click)="selectLanguage('en')"
-                [class.bg-[var(--bg-elevated)]]="i18n.language() === 'en'"
-                [class.text-[var(--text-primary)]]="i18n.language() === 'en'"
-                class="cursor-pointer rounded-lg px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-color)]"
-              >
-                {{ i18n.t().settings.english }}
-              </button>
-            </div>
-          </article>
-
-          <!-- Separador de Diario -->
-          <article class="bento-card p-5 space-y-3.5">
-            <h3 class="text-sm font-bold text-[var(--text-primary)]">
-              {{ i18n.t().settings.journalTitle }}
-            </h3>
-
-            <div class="flex flex-wrap gap-2">
-              @for (preset of separatorPresets; track preset.id) {
-                <button
-                  type="button"
-                  (click)="applySeparator(preset.value)"
-                  [class.border-[var(--accent-color)]]="separatorDraft === preset.value"
-                  [class.text-[var(--accent-color)]]="separatorDraft === preset.value"
-                  class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-xs font-semibold text-[var(--text-primary)]"
+                  (click)="saveUsername()"
+                  data-testid="settings-save-username"
+                  style="background-color: var(--accent-color); color: var(--bg-primary)"
+                  class="h-[42px] shrink-0 cursor-pointer rounded-xl px-4 text-xs font-bold transition-transform active:scale-[0.98]"
                 >
-                  {{ preset.label }}
+                  {{ i18n.t().settings.saveProfileBtn }}
                 </button>
-              }
+              </div>
             </div>
 
-            <div class="flex items-end gap-2 pt-1">
-              <app-floating-input
-                class="flex-1"
-                [label]="i18n.t().settings.journalTitle"
-                testId="settings-separator-input"
-                [monoValue]="true"
-                [value]="separatorDraft"
-                (valueChange)="separatorDraft = $event"
-              />
-              <button
-                type="button"
-                data-testid="settings-save-separator"
-                (click)="applySeparator(separatorDraft)"
-                class="cursor-pointer rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 py-2 text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-color)]"
-              >
-                {{ i18n.t().settings.applySeparatorBtn }}
-              </button>
-            </div>
-
-            <div class="truncate rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 py-2 font-mono text-xs text-[var(--accent-color)]">
-              14:30 {{ separatorDraft }}
-            </div>
-          </article>
-
-          <!-- Boveda + Atajos -->
-          <article class="bento-card p-5 space-y-4">
-            <div class="space-y-2.5">
+            <div class="space-y-2.5 border-t border-[var(--border-divider)] pt-4">
               <div class="flex items-center justify-between gap-2">
-                <h3 class="text-sm font-bold text-[var(--text-primary)]">
+                <span class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   {{ i18n.t().settings.vaultTitle }}
-                </h3>
+                </span>
                 @if (!pendingRelocatePath()) {
                   <button
                     type="button"
                     (click)="chooseRelocateFolder()"
-                    class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-color)]"
+                    class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-1 text-[11px] font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-color)]"
                   >
                     {{ i18n.t().settings.relocateBtn }}
                   </button>
                 }
               </div>
 
-              <p class="break-all rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 py-2 font-mono text-[11px] text-[var(--text-muted)]">
+              <p class="break-all rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 py-2 font-mono text-[11px] text-[var(--text-muted)]">
                 {{ vaultStore.vaultPath() }}
               </p>
 
@@ -213,23 +130,148 @@ import { FloatingInputComponent } from '../../shared/ui/floating-input.component
                 </div>
               }
             </div>
+          </article>
 
-            <div class="grid grid-cols-2 gap-2 border-t border-[var(--border-subtle)] pt-3.5 font-mono text-[11px] text-[var(--text-muted)]">
-              <div class="flex items-center justify-between rounded-lg bg-[var(--bg-primary)] px-2.5 py-1.5">
-                <span>Nav</span>
-                <span class="kbd-key">{{ shortcuts.modKeyLabel }}1–3</span>
+          <!-- Apariencia e Idioma -->
+          <article class="bento-card flex flex-col justify-between gap-5 p-5">
+            <div class="space-y-4">
+              <h3 class="text-sm font-bold text-[var(--text-primary)]">
+                {{ i18n.t().settings.appearanceTitle }}
+              </h3>
+
+              <div class="space-y-2">
+                <p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {{ i18n.t().settings.accentColorLabel }}
+                </p>
+                <div class="flex flex-wrap items-center gap-2.5">
+                  @for (color of accentPresets; track color) {
+                    <button
+                      type="button"
+                      (click)="selectAccentColor(color)"
+                      [attr.aria-label]="color"
+                      [style.background-color]="color"
+                      [class.ring-2]="accentColorDraft.toLowerCase() === color.toLowerCase()"
+                      class="h-7 w-7 cursor-pointer rounded-full ring-[var(--text-primary)] ring-offset-2 ring-offset-[var(--bg-card)] transition-transform hover:scale-110"
+                    ></button>
+                  }
+
+                  <input
+                    type="color"
+                    [value]="accentColorDraft"
+                    (change)="selectAccentColor($any($event.target).value)"
+                    class="h-7 w-10 cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-transparent"
+                  />
+                  <span class="font-mono text-xs text-[var(--text-muted)]">{{ accentColorDraft }}</span>
+                </div>
               </div>
-              <div class="flex items-center justify-between rounded-lg bg-[var(--bg-primary)] px-2.5 py-1.5">
-                <span>⌘K</span>
-                <span class="kbd-key">{{ shortcuts.modKeyLabel }}K</span>
+
+              <div class="space-y-2 border-t border-[var(--border-divider)] pt-4">
+                <p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {{ i18n.t().settings.languageLabel }}
+                </p>
+                <app-segmented-tabs
+                  [tabs]="languageTabs()"
+                  [activeId]="i18n.language()"
+                  (selectTab)="selectLanguage($any($event))"
+                />
               </div>
-              <div class="flex items-center justify-between rounded-lg bg-[var(--bg-primary)] px-2.5 py-1.5">
-                <span>{{ i18n.t().journal.journalsLabel }}</span>
-                <span class="kbd-key">{{ shortcuts.modKeyLabel }}B</span>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3">
+              <div class="min-w-0">
+                <p class="text-xs font-semibold text-[var(--text-primary)]">
+                  {{ i18n.t().settings.shortcutsCardTitle }}
+                </p>
+                <p class="text-[11px] text-[var(--text-muted)]">
+                  {{ i18n.t().settings.shortcutsCardHint }}
+                </p>
               </div>
-              <div class="flex items-center justify-between rounded-lg bg-[var(--bg-primary)] px-2.5 py-1.5">
-                <span>Panel</span>
-                <span class="kbd-key">{{ shortcuts.modKeyLabel }}I</span>
+              <button
+                type="button"
+                (click)="shortcuts.toggleShortcutsModal()"
+                class="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-color)]"
+              >
+                <app-line-icon name="keyboard" [size]="14" />
+                <span>{{ shortcuts.modKeyLabel }}/</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- Diario y Tipografía (ancho completo) -->
+          <article class="bento-card space-y-5 p-5 lg:col-span-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <app-line-icon name="journal" [size]="17" class="text-[var(--accent-color)]" />
+                <h3 class="text-sm font-bold text-[var(--text-primary)]">
+                  {{ i18n.t().settings.journalTitle }}
+                </h3>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              <!-- Tipografía del diario -->
+              <div class="space-y-3">
+                <p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {{ i18n.t().settings.journalFontLabel }}
+                </p>
+
+                <app-segmented-tabs
+                  [tabs]="journalFontTabs()"
+                  [activeId]="journalFontDraft"
+                  (selectTab)="selectJournalFont($any($event))"
+                />
+
+                <div
+                  class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-journal)] p-4"
+                  [style.font-family]="journalFontDraft === 'mono' ? 'var(--font-mono)' : 'var(--font-sans)'"
+                >
+                  <p class="font-mono text-[11px] font-semibold text-[var(--accent-color)]">
+                    14:30 {{ separatorDraft || '_' }}
+                  </p>
+                  <p class="mt-1.5 text-sm leading-relaxed text-[var(--text-primary)]">
+                    {{ i18n.t().settings.journalFontSample }}
+                  </p>
+                </div>
+              </div>
+
+              <!-- Separador de secciones -->
+              <div class="space-y-3">
+                <p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {{ i18n.t().settings.separatorLabel }}
+                </p>
+
+                <div class="flex flex-wrap gap-2">
+                  @for (preset of separatorPresets; track preset.id) {
+                    <button
+                      type="button"
+                      (click)="applySeparator(preset.value)"
+                      [class.border-[var(--accent-color)]]="separatorDraft === preset.value"
+                      [class.text-[var(--accent-color)]]="separatorDraft === preset.value"
+                      class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+                    >
+                      {{ preset.label }}
+                    </button>
+                  }
+                </div>
+
+                <div class="flex items-end gap-2 pt-1">
+                  <app-floating-input
+                    class="flex-1"
+                    [label]="i18n.t().settings.customSeparatorLabel"
+                    testId="settings-separator-input"
+                    [monoValue]="true"
+                    [value]="separatorDraft"
+                    (valueChange)="separatorDraft = $event"
+                  />
+                  <button
+                    type="button"
+                    data-testid="settings-save-separator"
+                    (click)="applySeparator(separatorDraft)"
+                    class="h-[42px] shrink-0 cursor-pointer rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 text-xs font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-color)]"
+                  >
+                    {{ i18n.t().settings.applySeparatorBtn }}
+                  </button>
+                </div>
               </div>
             </div>
           </article>
@@ -252,6 +294,7 @@ export class SettingsComponent implements OnInit {
   usernameDraft = '';
   accentColorDraft = '#78A6C2';
   separatorDraft = '';
+  journalFontDraft: JournalFont = 'sans';
 
   readonly vaultShortName = computed(() => {
     const raw = this.vaultStore.vaultPath();
@@ -260,6 +303,16 @@ export class SettingsComponent implements OnInit {
     return parts[parts.length - 1] ?? raw;
   });
 
+  readonly languageTabs = computed((): SegmentedTabItem[] => [
+    { id: 'es', label: this.i18n.t().settings.spanish },
+    { id: 'en', label: this.i18n.t().settings.english },
+  ]);
+
+  readonly journalFontTabs = computed((): SegmentedTabItem[] => [
+    { id: 'sans', label: this.i18n.t().settings.journalFontPrimary },
+    { id: 'mono', label: this.i18n.t().settings.journalFontSecondary },
+  ]);
+
   constructor() {
     effect(() => {
       const cfg = this.userConfigStore.config();
@@ -267,6 +320,7 @@ export class SettingsComponent implements OnInit {
         this.usernameDraft = cfg.username;
         this.accentColorDraft = cfg.accentColor;
         this.separatorDraft = cfg.sectionSeparator;
+        this.journalFontDraft = cfg.journalFont ?? 'sans';
       }
     });
   }
@@ -294,6 +348,12 @@ export class SettingsComponent implements OnInit {
 
   async selectLanguage(language: Language): Promise<void> {
     await this.userConfigStore.update({ language });
+    this.flashSavedNotice();
+  }
+
+  async selectJournalFont(journalFont: JournalFont): Promise<void> {
+    this.journalFontDraft = journalFont;
+    await this.userConfigStore.update({ journalFont });
     this.flashSavedNotice();
   }
 

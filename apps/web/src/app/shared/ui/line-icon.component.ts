@@ -27,7 +27,8 @@ export type LineIconName =
   | 'flame'
   | 'panel-left'
   | 'panel-right'
-  | 'keyboard';
+  | 'keyboard'
+  | 'book';
 
 /**
  * Iconos minimalistas de trazado inspirados en `icon-sets.iconify.design/line-md`
@@ -239,6 +240,10 @@ export type LineIconName =
           <rect x="2.5" y="6" width="19" height="12" rx="2" />
           <path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01" />
           <path d="M7.5 14h9" />
+        }
+        @case ('book') {
+          <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z" />
+          <path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2.5V5.5Z" />
         }
       }
     </svg>

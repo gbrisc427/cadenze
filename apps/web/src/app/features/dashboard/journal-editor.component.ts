@@ -201,7 +201,8 @@ type PendingAction =
                       (input)="autoResizeTextarea($event)"
                       rows="1"
                       spellcheck="false"
-                      class="w-full resize-none overflow-hidden rounded-md bg-[var(--bg-elevated)]/80 px-2 py-1 font-mono text-[0.9rem] leading-[1.68] text-[var(--text-primary)] outline-none ring-1 ring-[var(--accent-color)]/35"
+                      style="font-family: var(--journal-font)"
+                      class="w-full resize-none overflow-hidden rounded-md bg-[var(--bg-elevated)]/80 px-2 py-1 text-[0.9rem] leading-[1.68] text-[var(--text-primary)] outline-none ring-1 ring-[var(--accent-color)]/35"
                     ></textarea>
                   } @else {
                     <div

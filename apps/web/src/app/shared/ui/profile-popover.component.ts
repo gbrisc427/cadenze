@@ -2,14 +2,16 @@ import { Component, computed, inject, input, output } from '@angular/core';
 import { PRESET_ACCENT_COLORS, type Language } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts.service';
+import { LineIconComponent } from './line-icon.component';
 
 @Component({
   selector: 'app-profile-popover',
   standalone: true,
+  imports: [LineIconComponent],
   template: `
     <div class="fixed inset-0 z-40" (click)="close.emit()"></div>
     <div
-      class="animate-popover fixed bottom-3 left-16 z-50 w-64 rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] p-4"
+      class="animate-popover fixed bottom-3 left-16 z-50 w-60 rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] p-4"
       (click)="$event.stopPropagation()"
     >
       <div class="flex items-center gap-3 border-b border-[var(--border-subtle)] pb-3">
@@ -35,7 +37,7 @@ import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts
         ></span>
       </div>
 
-      <div class="mt-3.5 flex items-center gap-2">
+      <div class="mt-3.5 flex items-center justify-between gap-1.5">
         @for (color of accentPresets; track color) {
           <button
             type="button"
@@ -48,43 +50,50 @@ import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts
         }
       </div>
 
-      <div class="mt-3.5 grid grid-cols-2 gap-1.5 rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] p-1.5">
-        <button
-          type="button"
-          (click)="selectLanguage.emit('es')"
-          [class.bg-[var(--bg-elevated)]]="language() === 'es'"
-          [class.text-[var(--text-primary)]]="language() === 'es'"
-          class="cursor-pointer rounded-lg px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-color)]"
-        >
-          ES
-        </button>
-        <button
-          type="button"
-          (click)="selectLanguage.emit('en')"
-          [class.bg-[var(--bg-elevated)]]="language() === 'en'"
-          [class.text-[var(--text-primary)]]="language() === 'en'"
-          class="cursor-pointer rounded-lg px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent-color)]"
-        >
-          EN
-        </button>
-      </div>
+      <div class="mt-3.5 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3">
+        <div class="flex items-center gap-1">
+          <button
+            type="button"
+            data-testid="profile-open-settings"
+            (click)="openSettings.emit()"
+            [title]="i18n.t().ui.profileOpenSettings + ' (' + shortcuts.modKeyLabel + ',)'"
+            [attr.aria-label]="i18n.t().ui.profileOpenSettings"
+            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+          >
+            <app-line-icon name="settings" [size]="17" />
+          </button>
 
-      <div class="mt-3.5 space-y-1 border-t border-[var(--border-subtle)] pt-3">
+          <button
+            type="button"
+            data-testid="profile-open-shortcuts"
+            (click)="openShortcuts.emit()"
+            [title]="i18n.t().ui.profileShortcuts + ' (' + shortcuts.modKeyLabel + '/)'"
+            [attr.aria-label]="i18n.t().ui.profileShortcuts"
+            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+          >
+            <app-line-icon name="keyboard" [size]="17" />
+          </button>
+
+          <button
+            type="button"
+            data-testid="profile-open-manual"
+            disabled
+            [title]="i18n.t().ui.profileManualSoon"
+            [attr.aria-label]="i18n.t().ui.profileManualSoon"
+            class="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-lg text-[var(--text-muted)]/40"
+          >
+            <app-line-icon name="book" [size]="16" />
+          </button>
+        </div>
+
         <button
           type="button"
-          (click)="openSettings.emit()"
-          class="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
+          data-testid="profile-lang-toggle"
+          (click)="selectLanguage.emit(language() === 'es' ? 'en' : 'es')"
+          [title]="language() === 'es' ? 'Switch to English' : 'Cambiar a Español'"
+          class="h-8 cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 font-mono text-[11px] font-bold uppercase text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-color)]"
         >
-          <span>{{ i18n.t().ui.profileOpenSettings }}</span>
-          <span class="kbd-key">{{ shortcuts.modKeyLabel }}3</span>
-        </button>
-        <button
-          type="button"
-          (click)="openShortcuts.emit()"
-          class="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-        >
-          <span>{{ i18n.t().ui.profileShortcuts }}</span>
-          <span class="kbd-key">{{ shortcuts.modKeyLabel }}/</span>
+          {{ language() }}
         </button>
       </div>
     </div>

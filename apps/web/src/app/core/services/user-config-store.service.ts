@@ -22,6 +22,12 @@ export class UserConfigStoreService {
     this.configSignal.set(config);
     this.i18n.setLanguage(config.language);
     this.themeAccent.setAccentColor(config.accentColor);
+    if (typeof document !== 'undefined') {
+      document.documentElement.style.setProperty(
+        '--journal-font',
+        config.journalFont === 'mono' ? 'var(--font-mono)' : 'var(--font-sans)',
+      );
+    }
   }
 
   async load(): Promise<UserConfig> {

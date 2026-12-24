@@ -81,5 +81,9 @@ describe('SettingsComponent (TF-I1-03)', () => {
 
     await component.applySeparator('+=+=+');
     expect(storedConfig.sectionSeparator).toBe('+=+=+');
+
+    await component.selectJournalFont('mono');
+    expect(storedConfig.journalFont).toBe('mono');
+    expect(document.documentElement.style.getPropertyValue('--journal-font')).toBe('var(--font-mono)');
   });
 });
