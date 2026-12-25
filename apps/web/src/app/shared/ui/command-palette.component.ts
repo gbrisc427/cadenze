@@ -152,6 +152,14 @@ export class CommandPaletteComponent {
           run: () => this.router.navigate(['/analytics']),
         },
         {
+          id: 'nav-manual',
+          group: t.ui.cmdGroupNav,
+          label: t.ui.profileManual,
+          hint: t.ui.shortcutNavManualDesc,
+          shortcut: `${mod}6`,
+          run: () => this.router.navigate(['/manual']),
+        },
+        {
           id: 'nav-settings',
           group: t.ui.cmdGroupNav,
           label: t.nav.settings,

@@ -5,13 +5,13 @@
   >
     <!-- Left: macOS traffic lights clearance + Antigravity left panel toggle + vault name -->
     <div class="app-no-drag flex min-w-0 items-center gap-2 pl-[72px]">
-      @if (vaultStore.hasVault() && isDashboardRoute()) {
+      @if (vaultStore.hasVault() && hasLeftSidebarRoute()) {
         <button
           type="button"
           data-testid="topbar-toggle-left"
           (click)="shortcuts.toggleLeftSidebar()"
-          [title]="i18n.t().journal.toggleSidebar + ' (' + shortcuts.modKeyLabel + 'B)'"
-          [attr.aria-label]="i18n.t().journal.toggleSidebar"
+          [title]="(isManualRoute() ? i18n.t().ui.toggleManualIndex : i18n.t().journal.toggleSidebar) + ' (' + shortcuts.modKeyLabel + 'B)'"
+          [attr.aria-label]="isManualRoute() ? i18n.t().ui.toggleManualIndex : i18n.t().journal.toggleSidebar"
           [class.bg-[var(--bg-elevated)]]="shortcuts.leftSidebarOpen()"
           [class.text-[var(--accent-color)]]="shortcuts.leftSidebarOpen()"
           class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
@@ -195,6 +195,7 @@
     (selectLanguage)="switchLanguage($event)"
     (openSettings)="openSettingsFromPopover()"
     (openShortcuts)="openShortcutsFromPopover()"
+    (openManual)="openManualFromPopover()"
     (close)="profilePopoverOpen.set(false)"
   />
 }

@@ -77,10 +77,10 @@ import { LineIconComponent } from './line-icon.component';
           <button
             type="button"
             data-testid="profile-open-manual"
-            disabled
-            [title]="i18n.t().ui.profileManualSoon"
-            [attr.aria-label]="i18n.t().ui.profileManualSoon"
-            class="flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-lg text-[var(--text-muted)]/40"
+            (click)="openManual.emit()"
+            [title]="i18n.t().ui.profileManual + ' (' + shortcuts.modKeyLabel + '6)'"
+            [attr.aria-label]="i18n.t().ui.profileManual"
+            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
           >
             <app-line-icon name="book" [size]="16" />
           </button>
@@ -113,6 +113,7 @@ export class ProfilePopoverComponent {
   readonly selectLanguage = output<Language>();
   readonly openSettings = output<void>();
   readonly openShortcuts = output<void>();
+  readonly openManual = output<void>();
   readonly close = output<void>();
 
   readonly accentPresets = PRESET_ACCENT_COLORS;

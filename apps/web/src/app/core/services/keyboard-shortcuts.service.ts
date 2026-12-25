@@ -124,6 +124,13 @@ export class KeyboardShortcutsService {
       return;
     }
 
+    if (key === '6') {
+      event.preventDefault();
+      this.commandPaletteOpen.set(false);
+      void this.router.navigate(['/manual']);
+      return;
+    }
+
     if (key === ',') {
       event.preventDefault();
       this.commandPaletteOpen.set(false);

@@ -16,6 +16,12 @@ export const routes: Routes = [
   { path: 'states', component: StatesPageComponent, canActivate: [vaultGuard] },
   { path: 'goals', component: GoalsPageComponent, canActivate: [vaultGuard] },
   { path: 'analytics', component: AnalyticsComponent, canActivate: [vaultGuard] },
+  {
+    path: 'manual',
+    loadComponent: () =>
+      import('./features/manual/manual-page.component').then((m) => m.ManualPageComponent),
+    canActivate: [vaultGuard],
+  },
   { path: 'settings', component: SettingsComponent, canActivate: [vaultGuard] },
   { path: '**', redirectTo: 'dashboard' },
 ];

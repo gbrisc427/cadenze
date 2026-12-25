@@ -5,6 +5,7 @@ export interface TranslationDictionary {
     welcome: string;
     dashboard: string;
     analytics: string;
+    manual: string;
     settings: string;
   };
   welcome: {
@@ -334,6 +335,7 @@ export interface TranslationDictionary {
     profileLanguage: string;
     profileOpenSettings: string;
     profileShortcuts: string;
+    profileManual: string;
     profileManualSoon: string;
     profileConnected: string;
     profileOffline: string;
@@ -368,6 +370,8 @@ export interface TranslationDictionary {
     shortcutNavGoalsDesc: string;
     shortcutNavAnalytics: string;
     shortcutNavAnalyticsDesc: string;
+    shortcutNavManual: string;
+    shortcutNavManualDesc: string;
     shortcutNavSettings: string;
     shortcutNavSettingsDesc: string;
     shortcutToggleLeft: string;
@@ -380,6 +384,7 @@ export interface TranslationDictionary {
     shortcutHelpDesc: string;
     shortcutEscape: string;
     shortcutEscapeDesc: string;
+    toggleManualIndex: string;
     filterSortLabel: string;
     filterStatusLabel: string;
     filterRangeLabel: string;
@@ -398,6 +403,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       welcome: 'Inicio',
       dashboard: 'Diario',
       analytics: 'Analítica',
+      manual: 'Manual',
       settings: 'Ajustes',
     },
     welcome: {
@@ -727,6 +733,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       profileLanguage: 'Idioma',
       profileOpenSettings: 'Ajustes completos',
       profileShortcuts: 'Atajos de teclado',
+      profileManual: 'Manual de instrucciones',
       profileManualSoon: 'Manual de instrucciones (próximamente)',
       profileConnected: 'IPC conectado',
       profileOffline: '100% local',
@@ -761,6 +768,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       shortcutNavGoalsDesc: 'Lista y tablero Kanban de objetivos y hitos.',
       shortcutNavAnalytics: 'Analítica',
       shortcutNavAnalyticsDesc: 'Bento Grid 2D, mapas de calor y grafo de relaciones.',
+      shortcutNavManual: 'Manual',
+      shortcutNavManualDesc: 'Guía completa del sistema, páginas, componentes y atajos.',
       shortcutNavSettings: 'Ajustes',
       shortcutNavSettingsDesc: 'Perfil, apariencia, tipografía del diario y bóveda.',
       shortcutToggleLeft: 'Barra lateral de diarios',
@@ -773,6 +782,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       shortcutHelpDesc: 'Abre o cierra esta ventana de referencia rápida.',
       shortcutEscape: 'Cerrar ventana activa',
       shortcutEscapeDesc: 'Cierra la paleta de comandos o el modal abierto.',
+      toggleManualIndex: 'Mostrar u ocultar índice del manual',
       filterSortLabel: 'Orden',
       filterStatusLabel: 'Estado',
       filterRangeLabel: 'Rango',
@@ -789,6 +799,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       welcome: 'Welcome',
       dashboard: 'Journal',
       analytics: 'Analytics',
+      manual: 'Manual',
       settings: 'Settings',
     },
     welcome: {
@@ -1118,6 +1129,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       profileLanguage: 'Language',
       profileOpenSettings: 'Full settings',
       profileShortcuts: 'Keyboard shortcuts',
+      profileManual: 'User manual',
       profileManualSoon: 'Instruction manual (coming soon)',
       profileConnected: 'IPC connected',
       profileOffline: '100% local',
@@ -1152,6 +1164,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       shortcutNavGoalsDesc: 'List and Kanban board for goals and milestones.',
       shortcutNavAnalytics: 'Analytics',
       shortcutNavAnalyticsDesc: '2D Bento Grid, heatmaps and relationship graph.',
+      shortcutNavManual: 'Manual',
+      shortcutNavManualDesc: 'Complete guide to the system, pages, components and shortcuts.',
       shortcutNavSettings: 'Settings',
       shortcutNavSettingsDesc: 'Profile, appearance, journal typography and vault.',
       shortcutToggleLeft: 'Journal sidebar',
@@ -1164,6 +1178,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       shortcutHelpDesc: 'Toggle this quick-reference keyboard modal.',
       shortcutEscape: 'Close active overlay',
       shortcutEscapeDesc: 'Dismiss the command palette or open modal.',
+      toggleManualIndex: 'Toggle manual index',
       filterSortLabel: 'Sort',
       filterStatusLabel: 'Status',
       filterRangeLabel: 'Range',

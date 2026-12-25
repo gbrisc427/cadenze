@@ -99,6 +99,7 @@ export class ShortcutsModalComponent {
           { label: t.shortcutNavStates, description: t.shortcutNavStatesDesc, keys: [mod, '3'] },
           { label: t.shortcutNavGoals, description: t.shortcutNavGoalsDesc, keys: [mod, '4'] },
           { label: t.shortcutNavAnalytics, description: t.shortcutNavAnalyticsDesc, keys: [mod, '5'] },
+          { label: t.shortcutNavManual, description: t.shortcutNavManualDesc, keys: [mod, '6'] },
           { label: t.shortcutNavSettings, description: t.shortcutNavSettingsDesc, keys: [mod, ','] },
         ],
       },

@@ -43,6 +43,13 @@ export class App implements OnInit {
     return url === '' || url === '/' || url.startsWith('/dashboard');
   });
 
+  readonly isManualRoute = computed(() => {
+    const url = this.currentUrl().split('?')[0] ?? '';
+    return url.startsWith('/manual');
+  });
+
+  readonly hasLeftSidebarRoute = computed(() => this.isDashboardRoute() || this.isManualRoute());
+
   readonly vaultName = computed(() => {
     const raw = this.vaultStore.vaultPath();
     if (!raw) return '';
@@ -94,5 +101,10 @@ export class App implements OnInit {
   openShortcutsFromPopover(): void {
     this.profilePopoverOpen.set(false);
     this.shortcuts.toggleShortcutsModal();
+  }
+
+  openManualFromPopover(): void {
+    this.profilePopoverOpen.set(false);
+    void this.router.navigate(['/manual']);
   }
 }
