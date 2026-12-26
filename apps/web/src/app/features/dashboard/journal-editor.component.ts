@@ -47,7 +47,7 @@ type PendingAction =
   imports: [FormsModule, JournalPastEditModalComponent],
   host: { class: 'flex h-full min-w-0 flex-1' },
   template: `
-    <div class="flex h-full w-full min-w-0 flex-1 flex-col overflow-hidden rounded-t-2xl border-x border-t border-[var(--border-divider)] bg-[var(--bg-journal)]">
+    <div class="glass-canvas flex h-full w-full min-w-0 flex-1 flex-col overflow-hidden rounded-t-2xl border-x border-t border-[var(--border-divider)] bg-[var(--bg-journal)]">
       <!-- Slim Obsidian-style top breadcrumb bar -->
       <header
         class="flex h-10 shrink-0 items-center justify-between gap-3 px-4"

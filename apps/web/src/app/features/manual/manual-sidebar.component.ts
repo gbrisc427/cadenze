@@ -12,7 +12,7 @@ import type { ManualGroupId, ManualGroupMeta } from './manual-content.data';
     @if (!collapsed()) {
       <aside
         data-testid="manual-sidebar"
-        class="relative flex h-full w-64 shrink-0 flex-col bg-[var(--bg-sidebar)]"
+        class="relative flex h-full w-64 shrink-0 flex-col bg-transparent"
       >
         <!-- Header matching JournalSidebarComponent -->
         <div class="flex h-10 shrink-0 items-center justify-between px-3">
@@ -46,7 +46,7 @@ import type { ManualGroupId, ManualGroupMeta } from './manual-content.data';
               [ngModel]="searchQuery()"
               (ngModelChange)="searchQuery.set($event)"
               [placeholder]="searchPlaceholder()"
-              class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] py-1.5 pl-8 pr-7 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent-color)] focus:outline-none"
+              class="glass-input w-full rounded-lg py-1.5 pl-8 pr-7 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
             />
             @if (searchQuery()) {
               <button
@@ -92,10 +92,10 @@ import type { ManualGroupId, ManualGroupMeta } from './manual-content.data';
                           type="button"
                           [attr.data-testid]="'manual-nav-' + section.id"
                           (click)="selectSection.emit(section.id)"
-                          [class.bg-[var(--bg-elevated)]]="activeSectionId() === section.id"
+                          [class.glass-nav-active]="activeSectionId() === section.id"
                           [class.text-[var(--accent-color)]]="activeSectionId() === section.id"
                           [class.text-[var(--text-muted)]]="activeSectionId() !== section.id"
-                          class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                          class="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium transition-colors hover:bg-[var(--glass-control-hover-bg)] hover:text-[var(--text-primary)]"
                         >
                           <span class="truncate">{{ section.title }}</span>
                           <span class="shrink-0 font-mono text-[9px] uppercase opacity-70">

@@ -51,7 +51,7 @@ function formatTodayDateKey(date: Date = new Date()): string {
     SegmentedTabsComponent,
   ],
   template: `
-    <div class="flex h-full w-full overflow-hidden bg-[var(--bg-sidebar)]">
+    <div class="flex h-full w-full overflow-hidden bg-transparent">
       <app-journal-sidebar
         [dates]="dates()"
         [activeDate]="activeDate()"
@@ -76,7 +76,7 @@ function formatTodayDateKey(date: Date = new Date()): string {
         <aside
           [style.width.px]="inspectorWidth()"
           [class.select-none]="isResizingInspector()"
-          class="relative flex h-full shrink-0 flex-col bg-[var(--bg-sidebar)]"
+          class="relative flex h-full shrink-0 flex-col bg-transparent"
         >
           <!-- Handle de redimensionado estilo columna de tabla -->
           <div
@@ -97,7 +97,7 @@ function formatTodayDateKey(date: Date = new Date()): string {
             ></span>
           </div>
           <!-- Pulso del dia (KokonutUI Activity Rings, brand-only) -->
-          <div class="flex shrink-0 items-center justify-between gap-2 bg-[var(--bg-sidebar)] px-3.5 py-3">
+          <div class="flex shrink-0 items-center justify-between gap-2 bg-transparent px-3.5 py-3">
             <app-activity-rings
               class="min-w-0 flex-1"
               [rings]="pulseRings()"

@@ -15,7 +15,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
   host: { class: 'block h-full' },
   template: `
     <article
-      class="@container group relative flex h-full flex-col overflow-hidden rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] transition-all duration-[180ms] hover:border-[var(--border-strong)]"
+      class="glass-card @container group relative flex h-full flex-col overflow-hidden rounded-2xl"
       [class.p-3]="compactWidget()"
       [class.p-4]="!compactWidget()"
       [style.border-color]="item().goal.status === 'COMPLETED' ? 'var(--accent-color)' : null"
@@ -90,12 +90,12 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
               </span>
             }
             <span
-              class="group/date relative inline-flex shrink-0 items-center gap-1 rounded-md border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono text-[10px] font-semibold"
+              class="glass-control group/date relative inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold"
               [style.color]="isOverdue() ? 'var(--accent-color)' : 'var(--text-muted)'"
             >
               <app-line-icon name="calendar" [size]="10" />
               {{ countdownLabel() }}
-              <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/date:opacity-100">
+              <span class="glass-tooltip pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/date:opacity-100">
                 {{ item().goal.startDate }} → {{ item().goal.deadline }}
               </span>
             </span>
@@ -105,7 +105,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
                 (click)="expanded.set(!expanded())"
                 [attr.aria-expanded]="expanded()"
                 data-testid="goal-board-expand-btn"
-                class="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                class="glass-control inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)]"
               >
                 <span
                   class="inline-flex transition-transform duration-200"
@@ -171,7 +171,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
                   (click)="expanded.set(!expanded())"
                   [attr.aria-expanded]="expanded()"
                   data-testid="goal-list-expand-btn"
-                  class="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                  class="glass-control inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 >
                   <span
                     class="inline-flex transition-transform duration-200"
@@ -289,7 +289,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
               <button
                 type="button"
                 (click)="onTransition(primary.nextStatus)"
-                class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-primary)] transition-colors hover:border-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
+                class="glass-control cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[var(--text-primary)] hover:border-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
               >
                 {{ primary.label }}
               </button>
@@ -301,14 +301,14 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
                   type="button"
                   (click)="menuOpen.set(!menuOpen())"
                   [title]="i18n.t().goals.moreActions"
-                  class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                  class="glass-control flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                 >
                   <app-line-icon name="more" [size]="14" />
                 </button>
 
                 @if (menuOpen()) {
                   <div
-                    class="absolute bottom-8 right-0 z-20 min-w-[120px] rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] p-1 shadow-xl"
+                    class="glass-popover absolute bottom-8 right-0 z-20 min-w-[120px] rounded-xl p-1"
                   >
                     @for (action of secondaryActions(); track action.nextStatus) {
                       <button

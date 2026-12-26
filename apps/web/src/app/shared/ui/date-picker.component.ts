@@ -66,7 +66,7 @@ function addDaysUtc(dateKey: string, delta: number): string {
           data-testid="date-picker-prev"
           [disabled]="prevDisabled()"
           (click)="stepDay(-1)"
-          class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] transition-colors hover:border-[var(--accent-color)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+          class="glass-control flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <app-line-icon name="chevron-left" [size]="14" />
         </button>
@@ -79,7 +79,7 @@ function addDaysUtc(dateKey: string, delta: number): string {
         [class.w-full]="fullWidth()"
         [class.justify-between]="fullWidth()"
         [class.border-[var(--accent-color)]]="open()"
-        class="inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none transition-colors hover:border-[var(--border-strong)] focus-visible:border-[var(--accent-color)]"
+        class="glass-control inline-flex h-8 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg px-3 font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none focus-visible:border-[var(--accent-color)]"
       >
         <span [class.text-[var(--text-muted)]]="!value()">{{ displayLabel() }}</span>
         <app-line-icon name="calendar" [size]="13" class="shrink-0 text-[var(--text-muted)]" />
@@ -91,7 +91,7 @@ function addDaysUtc(dateKey: string, delta: number): string {
           data-testid="date-picker-next"
           [disabled]="nextDisabled()"
           (click)="stepDay(1)"
-          class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] transition-colors hover:border-[var(--accent-color)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+          class="glass-control flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <app-line-icon name="chevron-right" [size]="14" />
         </button>
@@ -101,7 +101,7 @@ function addDaysUtc(dateKey: string, delta: number): string {
             type="button"
             data-testid="date-picker-today-quick"
             (click)="selectDate(todayDate)"
-            class="h-8 shrink-0 cursor-pointer rounded-lg border-[1.5px] border-[var(--accent-color)]/60 bg-[var(--bg-primary)] px-2.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-color)] transition-colors hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
+            class="glass-control h-8 shrink-0 cursor-pointer rounded-lg border-[var(--accent-color)]/60 px-2.5 text-[10px] font-bold uppercase tracking-wider text-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
           >
             {{ i18n.t().habits.todayLabel }}
           </button>
@@ -112,7 +112,7 @@ function addDaysUtc(dateKey: string, delta: number): string {
     @if (open()) {
       <div
         data-testid="date-picker-popover"
-        class="animate-popover absolute top-full z-50 mt-2 w-[272px] rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3.5 shadow-2xl"
+        class="glass-popover animate-popover absolute top-full z-50 mt-2 w-[272px] rounded-2xl p-3.5"
         [class.right-0]="align() === 'right'"
         [class.left-0]="align() === 'left'"
       >

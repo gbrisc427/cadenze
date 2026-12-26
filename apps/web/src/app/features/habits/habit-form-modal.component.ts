@@ -42,7 +42,7 @@ export interface HabitFormPayload {
             <select
               [value]="modality()"
               (change)="setModality(readValue($event))"
-              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+              class="glass-input w-full rounded-lg px-2 py-2 text-xs text-[var(--text-primary)] outline-none"
             >
               <option value="BOOLEAN">{{ i18n.t().habits.booleanOption }}</option>
               <option value="DISCRETE">{{ i18n.t().habits.discreteOption }}</option>
@@ -54,7 +54,7 @@ export interface HabitFormPayload {
             <select
               [value]="recurrence()"
               (change)="setRecurrence(readValue($event))"
-              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+              class="glass-input w-full rounded-lg px-2 py-2 text-xs text-[var(--text-primary)] outline-none"
             >
               <option value="DAILY">{{ i18n.t().habits.dailyOption }}</option>
               <option value="WEEKLY">{{ i18n.t().habits.weeklyOption }}</option>
@@ -109,12 +109,12 @@ export interface HabitFormPayload {
       </form>
     } @else {
       <div
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+        class="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
         (click)="cancel.emit()"
       >
         <form
           novalidate
-          class="w-full max-w-md space-y-4 rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-2xl"
+          class="glass-modal animate-popover w-full max-w-md space-y-4 rounded-2xl p-5"
           (click)="$event.stopPropagation()"
           (submit)="$event.preventDefault(); onSubmit()"
         >

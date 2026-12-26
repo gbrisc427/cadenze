@@ -53,7 +53,7 @@ export interface StateFormPayload {
           />
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)]/60 px-3 py-2">
+        <div class="glass-well flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2">
           <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
             <input
               type="checkbox"
@@ -121,12 +121,12 @@ export interface StateFormPayload {
     } @else {
       <div
         data-testid="state-form-modal"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+        class="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
         (click)="cancel.emit()"
       >
         <form
           novalidate
-          class="w-full max-w-md space-y-4 rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-5 shadow-2xl"
+          class="glass-modal animate-popover w-full max-w-md space-y-4 rounded-2xl p-5"
           (click)="$event.stopPropagation()"
           (submit)="$event.preventDefault(); onSubmit()"
         >

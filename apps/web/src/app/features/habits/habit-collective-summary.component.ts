@@ -19,7 +19,7 @@ import {
   template: `
     <section
       data-testid="habit-collective-summary"
-      class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-5"
+      class="glass-card rounded-2xl p-5"
     >
       <div class="flex flex-col gap-5 lg:flex-row lg:items-stretch">
         <!-- Left block: N active habits + M% compliance (A) + daily % (B) -->

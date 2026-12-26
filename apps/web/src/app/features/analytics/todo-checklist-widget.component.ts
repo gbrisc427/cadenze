@@ -80,7 +80,7 @@ function generateTodoId(): string {
           (keydown.enter)="addItem()"
           [placeholder]="i18n.t().analytics.todoPlaceholder"
           maxlength="160"
-          class="min-w-0 flex-1 rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors focus:border-[var(--accent-color)]"
+          class="glass-input min-w-0 flex-1 rounded-xl px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
         />
         <button
           type="button"

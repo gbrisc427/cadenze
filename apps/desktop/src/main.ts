@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, nativeTheme } from 'electron';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { registerIpcHandlers } from './infrastructure/ipc/registerIpcHandlers';
@@ -16,26 +16,36 @@ function resolveProductionIndexHtml(): string {
 }
 
 async function createMainWindow(): Promise<void> {
+  const isMac = process.platform === 'darwin';
+  const isWin = process.platform === 'win32';
+
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 820,
     minWidth: 960,
     minHeight: 640,
-    backgroundColor: '#161415',
+    backgroundColor: isMac || isWin ? '#00000000' : '#161415',
     title: 'CADENZE',
-    ...(process.platform === 'darwin'
+    ...(isMac
       ? {
+          vibrancy: 'under-window' as const,
+          visualEffectState: 'active' as const,
           titleBarStyle: 'hiddenInset' as const,
           trafficLightPosition: { x: 16, y: 15 },
         }
-      : {
-          titleBarStyle: 'hidden' as const,
-          titleBarOverlay: {
-            color: '#161415',
-            symbolColor: '#EEE3E1',
-            height: 44,
-          },
-        }),
+      : isWin
+        ? {
+            backgroundMaterial: 'acrylic' as const,
+            titleBarStyle: 'hidden' as const,
+            titleBarOverlay: {
+              color: '#00000000',
+              symbolColor: '#EEE3E1',
+              height: 44,
+            },
+          }
+        : {
+            titleBarStyle: 'hidden' as const,
+          }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -58,6 +68,7 @@ async function createMainWindow(): Promise<void> {
 }
 
 app.whenReady().then(async () => {
+  nativeTheme.themeSource = 'dark';
   registerIpcHandlers();
   await createMainWindow();
 

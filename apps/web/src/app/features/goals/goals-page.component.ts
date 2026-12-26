@@ -47,10 +47,10 @@ function todayKey(): string {
     LiquidCreateComponent,
     SegmentedTabsComponent,
   ],
-  host: { class: 'relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-sidebar)]' },
+  host: { class: 'relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent' },
   template: `
     <!-- Studio Header: type tabs + floating-tag ORDEN dropdown + board/list toggle -->
-    <header class="flex h-14 shrink-0 items-center justify-between gap-4 bg-[var(--bg-sidebar)] px-5">
+    <header class="flex h-14 shrink-0 items-center justify-between gap-4 bg-transparent px-5">
       <div class="w-[420px] max-w-full shrink-0">
         <app-segmented-tabs
           [tabs]="typeTabs()"
@@ -90,10 +90,10 @@ function todayKey(): string {
       </div>
     </header>
 
-    <div class="flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-6 pb-24">
+    <div class="glass-canvas flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-6 pb-24">
       <div class="mx-auto max-w-[1600px] space-y-5">
         @if (errorMessage()) {
-          <div class="rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] px-4 py-2 text-xs text-[var(--text-primary)]">
+          <div class="glass-card rounded-xl px-4 py-2 text-xs text-[var(--text-primary)]">
             {{ errorMessage() }}
           </div>
         }
@@ -114,8 +114,8 @@ function todayKey(): string {
             @for (status of columns; track status) {
               <section
                 [attr.data-kanban-column]="status"
-                class="flex min-h-[260px] flex-col rounded-2xl border-[1.5px] bg-[var(--bg-sidebar)]/60 p-3.5 transition-colors duration-[180ms]"
-                [style.border-color]="dragOverStatus() === status ? 'var(--accent-color)' : 'var(--border-subtle)'"
+                class="glass-well flex min-h-[260px] flex-col rounded-2xl p-3.5 transition-colors duration-[180ms]"
+                [style.border-color]="dragOverStatus() === status ? 'var(--accent-color)' : null"
                 [class.ring-2]="dragOverStatus() === status"
                 [class.ring-[var(--accent-color)]]="dragOverStatus() === status"
               >
@@ -154,7 +154,7 @@ function todayKey(): string {
         } @else {
           <!-- 2-column list view with live Pointer Events reordering -->
           @if (displayedListGoals().length === 0) {
-            <div class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-12 text-center text-xs text-[var(--text-muted)]">
+            <div class="glass-card rounded-2xl p-12 text-center text-xs text-[var(--text-muted)]">
               {{ i18n.t().goals.empty }}
             </div>
           } @else {

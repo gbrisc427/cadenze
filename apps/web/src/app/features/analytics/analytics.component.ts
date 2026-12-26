@@ -173,9 +173,9 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
     SegmentedTabsComponent,
     WidgetGalleryPanelComponent,
   ],
-  host: { class: 'flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-sidebar)]' },
+  host: { class: 'flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent' },
   template: `
-    <header class="flex h-14 shrink-0 items-center justify-between gap-4 bg-[var(--bg-sidebar)] px-5">
+    <header class="flex h-14 shrink-0 items-center justify-between gap-4 bg-transparent px-5">
       <div class="w-44 shrink-0">
         <app-segmented-tabs
           [tabs]="analyticsTabs()"
@@ -214,7 +214,7 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
           (click)="loadAll()"
           [title]="i18n.t().analytics.refresh"
           [attr.aria-label]="i18n.t().analytics.refresh"
-          class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)] transition-colors hover:border-[var(--accent-color)] hover:text-[var(--accent-color)]"
+          class="glass-control flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--accent-color)]"
         >
           <app-line-icon name="refresh" [size]="15" [spin]="loading()" />
         </button>
@@ -222,13 +222,13 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
     </header>
 
     @if (errorMessage()) {
-      <div class="mx-4 mt-3 rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] px-4 py-2 text-xs text-[var(--text-primary)]">
+      <div class="glass-card mx-4 mt-3 rounded-xl px-4 py-2 text-xs text-[var(--text-primary)]">
         {{ errorMessage() }}
       </div>
     }
 
     @if (activeTab() === 'graph') {
-      <div class="flex min-h-0 flex-1 overflow-hidden rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)]">
+      <div class="glass-canvas flex min-h-0 flex-1 overflow-hidden rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)]">
         <app-relationship-graph [graph]="graph()" />
       </div>
     } @else {
@@ -237,12 +237,12 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
           #gridScrollArea
           [class.rounded-tr-2xl]="galleryOpen()"
           [class.border-r]="galleryOpen()"
-          class="flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-5"
+          class="glass-canvas flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-5"
         >
           @if (displayedWidgets().length === 0 && !galleryDrag()?.rect) {
             <div
               data-testid="analytics-empty-state"
-              class="mx-auto flex max-w-md flex-col items-center justify-center gap-3 rounded-2xl border-[1.5px] border-dashed border-[var(--border-subtle)] bg-[var(--bg-card)] px-6 py-12 text-center"
+              class="glass-card mx-auto flex max-w-md flex-col items-center justify-center gap-3 rounded-2xl border-dashed px-6 py-12 text-center"
             >
               <p class="text-xs text-[var(--text-muted)]">
                 {{ i18n.language() === 'en' ? 'No widgets on this dashboard yet.' : 'Todavía no hay widgets en este panel.' }}
@@ -332,7 +332,7 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
 
     @if (galleryDrag(); as drag) {
       <div
-        class="pointer-events-none fixed z-50 w-44 -translate-x-1/2 -translate-y-1/2 rounded-xl border-[1.5px] border-[var(--accent-color)] bg-[var(--bg-card)]/95 px-3 py-2 shadow-2xl"
+        class="glass-popover pointer-events-none fixed z-50 w-44 -translate-x-1/2 -translate-y-1/2 rounded-xl border-[var(--accent-color)] px-3 py-2"
         [style.left.px]="drag.clientX"
         [style.top.px]="drag.clientY"
       >

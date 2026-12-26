@@ -29,8 +29,8 @@ import {
   template: `
     <article
       [class]="compactWidget()
-        ? '@container group flex h-full min-h-0 flex-col justify-between overflow-hidden rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-2.5 transition-all duration-[180ms] hover:border-[var(--border-strong)]'
-        : '@container group rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 transition-all duration-[180ms] hover:border-[var(--border-strong)] @[280px]:p-4 @[380px]:p-5'"
+        ? 'glass-card @container group flex h-full min-h-0 flex-col justify-between overflow-hidden rounded-2xl p-2.5'
+        : 'glass-card @container group rounded-2xl p-3 @[280px]:p-4 @[380px]:p-5'"
       [class.omitted-pattern]="isOmitted()"
       [class.opacity-85]="dragging()"
       [class.scale-[0.99]]="dragging()"
@@ -140,7 +140,7 @@ import {
               [ngModel]="isOmitted() ? '' : formatValue(currentValue())"
               (ngModelChange)="onNumericChange($event)"
               placeholder="—"
-              class="w-16 shrink-0 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-1.5 text-center font-mono text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+              class="glass-input w-16 shrink-0 rounded-lg px-2 py-1.5 text-center font-mono text-xs font-semibold text-[var(--text-primary)] outline-none"
             />
 
             <button
@@ -150,7 +150,7 @@ import {
               [title]="i18n.t().states.omitAction + ' (null)'"
               [class.text-[var(--accent-color)]]="isOmitted()"
               [class.border-[var(--accent-color)]]="isOmitted()"
-              class="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] font-mono text-xs font-bold text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)]"
+              class="glass-control flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg font-mono text-xs font-bold text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)]"
             >
               ∅
             </button>
@@ -159,7 +159,7 @@ import {
           <!-- 3 KPIs: Media, Mínimo, Máximo -->
           <div class="grid grid-cols-3" [class]="compactWidget() ? 'gap-1.5' : 'gap-2.5'">
             <div
-              class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)]"
+              class="glass-well rounded-xl"
               [class]="compactWidget() ? 'px-2 py-1.5' : 'px-3 py-2.5'"
             >
               <p
@@ -176,7 +176,7 @@ import {
               </p>
             </div>
             <div
-              class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)]"
+              class="glass-well rounded-xl"
               [class]="compactWidget() ? 'px-2 py-1.5' : 'px-3 py-2.5'"
             >
               <p
@@ -193,7 +193,7 @@ import {
               </p>
             </div>
             <div
-              class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)]"
+              class="glass-well rounded-xl"
               [class]="compactWidget() ? 'px-2 py-1.5' : 'px-3 py-2.5'"
             >
               <p
@@ -216,8 +216,8 @@ import {
         @if (showChart()) {
           <div
             [class]="compactWidget()
-              ? 'hidden min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] p-2 @[420px]:col-span-7 @[420px]:flex'
-              : 'flex min-h-[190px] flex-col justify-center rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3 @[380px]:p-4 @[420px]:col-span-7'"
+              ? 'glass-well hidden min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-xl p-2 @[420px]:col-span-7 @[420px]:flex'
+              : 'glass-well flex min-h-[190px] flex-col justify-center rounded-xl p-3 @[380px]:p-4 @[420px]:col-span-7'"
           >
             @if (periodPoints().length === 0) {
               <p class="py-10 text-center text-xs text-[var(--text-muted)]">

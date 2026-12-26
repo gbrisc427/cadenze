@@ -1,12 +1,15 @@
 import { Component, OnInit, computed, effect, inject, signal } from '@angular/core';
 import {
+  DEFAULT_GLASS_INTENSITY,
   PRESET_ACCENT_COLORS,
   PRESET_SECTION_SEPARATORS,
   type JournalFont,
   type Language,
+  type SurfaceStyle,
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts.service';
+import { ThemeAccentService } from '../../core/services/theme-accent.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { VaultStoreService } from '../../core/services/vault-store.service';
 import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
@@ -19,8 +22,8 @@ import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/s
   imports: [FloatingInputComponent, SegmentedTabsComponent, LineIconComponent],
   host: { class: 'flex h-full min-w-0 flex-1 flex-col overflow-hidden' },
   template: `
-    <div class="flex h-full flex-col overflow-hidden bg-[var(--bg-primary)]">
-      <header class="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border-divider)] bg-[var(--bg-sidebar)] px-6">
+    <div class="flex h-full flex-col overflow-hidden bg-transparent">
+      <header class="flex h-14 shrink-0 items-center justify-between bg-transparent px-6">
         <div class="flex items-center gap-3">
           <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--bg-elevated)] text-[var(--accent-color)]">
             <app-line-icon name="settings" [size]="17" />
@@ -46,7 +49,7 @@ import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/s
         }
       </header>
 
-      <div class="flex-1 overflow-y-auto px-6 py-6">
+      <div class="glass-canvas flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] px-6 py-6">
         <div class="mx-auto grid max-w-5xl grid-cols-1 gap-5 lg:grid-cols-2">
           <!-- Perfil y Bóveda -->
           <article class="bento-card flex flex-col justify-between gap-5 p-5">
@@ -94,14 +97,14 @@ import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/s
                   <button
                     type="button"
                     (click)="chooseRelocateFolder()"
-                    class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-1 text-[11px] font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-color)]"
+                    class="glass-control cursor-pointer rounded-lg px-3 py-1 text-[11px] font-bold text-[var(--text-primary)] hover:border-[var(--accent-color)]"
                   >
                     {{ i18n.t().settings.relocateBtn }}
                   </button>
                 }
               </div>
 
-              <p class="break-all rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 py-2 font-mono text-[11px] text-[var(--text-muted)]">
+              <p class="glass-well break-all rounded-xl px-3.5 py-2 font-mono text-[11px] text-[var(--text-muted)]">
                 {{ vaultStore.vaultPath() }}
               </p>
 
@@ -165,6 +168,71 @@ import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/s
                 </div>
               </div>
 
+              <div class="space-y-2.5 border-t border-[var(--border-divider)] pt-4">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    {{ i18n.t().settings.glassIntensityLabel }}
+                  </p>
+                  <span
+                    data-testid="settings-glass-value"
+                    class="font-mono text-[11px] font-bold text-[var(--accent-color)]"
+                  >
+                    {{
+                      themeAccent.glassIntensity() === 0
+                        ? i18n.t().settings.glassPresetSolid + ' · 0%'
+                        : themeAccent.glassIntensity() + '%'
+                    }}
+                  </span>
+                </div>
+
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="1"
+                  data-testid="settings-glass-slider"
+                  [value]="themeAccent.glassIntensity()"
+                  (input)="onGlassIntensityInput($any($event.target).value)"
+                  (change)="commitGlassIntensity($any($event.target).value)"
+                  [style.background]="glassSliderTrack()"
+                  class="cadenze-range w-full cursor-pointer"
+                />
+
+                <div class="flex items-center justify-between gap-2 font-mono text-[10px]">
+                  <button
+                    type="button"
+                    (click)="commitGlassIntensity(0)"
+                    [class.text-[var(--accent-color)]]="themeAccent.glassIntensity() === 0"
+                    [class.font-bold]="themeAccent.glassIntensity() === 0"
+                    class="cursor-pointer text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+                  >
+                    {{ i18n.t().settings.glassPresetSolid }} (0%)
+                  </button>
+                  <button
+                    type="button"
+                    (click)="commitGlassIntensity(defaultGlassIntensity)"
+                    [class.text-[var(--accent-color)]]="themeAccent.glassIntensity() === defaultGlassIntensity"
+                    [class.font-bold]="themeAccent.glassIntensity() === defaultGlassIntensity"
+                    class="cursor-pointer text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+                  >
+                    {{ i18n.t().settings.glassPresetBalanced }} ({{ defaultGlassIntensity }}%)
+                  </button>
+                  <button
+                    type="button"
+                    (click)="commitGlassIntensity(100)"
+                    [class.text-[var(--accent-color)]]="themeAccent.glassIntensity() === 100"
+                    [class.font-bold]="themeAccent.glassIntensity() === 100"
+                    class="cursor-pointer text-[var(--text-muted)] transition-colors hover:text-[var(--text-primary)]"
+                  >
+                    {{ i18n.t().settings.glassPresetMax }} (100%)
+                  </button>
+                </div>
+
+                <p class="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                  {{ i18n.t().settings.surfaceStyleHint }}
+                </p>
+              </div>
+
               <div class="space-y-2 border-t border-[var(--border-divider)] pt-4">
                 <p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                   {{ i18n.t().settings.languageLabel }}
@@ -177,7 +245,7 @@ import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/s
               </div>
             </div>
 
-            <div class="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3">
+            <div class="glass-well flex items-center justify-between gap-3 rounded-xl px-4 py-3">
               <div class="min-w-0">
                 <p class="text-xs font-semibold text-[var(--text-primary)]">
                   {{ i18n.t().settings.shortcutsCardTitle }}
@@ -189,7 +257,7 @@ import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/s
               <button
                 type="button"
                 (click)="shortcuts.toggleShortcutsModal()"
-                class="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-color)]"
+                class="glass-control flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-color)]"
               >
                 <app-line-icon name="keyboard" [size]="14" />
                 <span>{{ shortcuts.modKeyLabel }}/</span>
@@ -222,7 +290,7 @@ import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/s
                 />
 
                 <div
-                  class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-journal)] p-4"
+                  class="glass-well rounded-xl p-4"
                   [style.font-family]="journalFontDraft === 'mono' ? 'var(--font-mono)' : 'var(--font-sans)'"
                 >
                   <p class="font-mono text-[11px] font-semibold text-[var(--accent-color)]">
@@ -247,7 +315,7 @@ import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/s
                       (click)="applySeparator(preset.value)"
                       [class.border-[var(--accent-color)]]="separatorDraft === preset.value"
                       [class.text-[var(--accent-color)]]="separatorDraft === preset.value"
-                      class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-xs font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--border-strong)]"
+                      class="glass-control cursor-pointer rounded-lg px-3 py-1.5 font-mono text-xs font-semibold text-[var(--text-primary)]"
                     >
                       {{ preset.label }}
                     </button>
@@ -267,7 +335,7 @@ import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/s
                     type="button"
                     data-testid="settings-save-separator"
                     (click)="applySeparator(separatorDraft)"
-                    class="h-[42px] shrink-0 cursor-pointer rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3.5 text-xs font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-color)]"
+                    class="glass-control h-[42px] shrink-0 cursor-pointer rounded-xl px-3.5 text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-color)]"
                   >
                     {{ i18n.t().settings.applySeparatorBtn }}
                   </button>
@@ -283,11 +351,13 @@ import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/s
 export class SettingsComponent implements OnInit {
   readonly i18n = inject(I18nService);
   readonly shortcuts = inject(KeyboardShortcutsService);
+  readonly themeAccent = inject(ThemeAccentService);
   readonly userConfigStore = inject(UserConfigStoreService);
   readonly vaultStore = inject(VaultStoreService);
 
   readonly accentPresets = PRESET_ACCENT_COLORS;
   readonly separatorPresets = PRESET_SECTION_SEPARATORS;
+  readonly defaultGlassIntensity = DEFAULT_GLASS_INTENSITY;
   readonly savedNotice = signal(false);
   readonly pendingRelocatePath = signal<string | null>(null);
 
@@ -296,12 +366,22 @@ export class SettingsComponent implements OnInit {
   separatorDraft = '';
   journalFontDraft: JournalFont = 'sans';
 
+  readonly glassSliderTrack = computed(() => {
+    const pct = this.themeAccent.glassIntensity();
+    return `linear-gradient(to right, var(--accent-color) 0%, var(--accent-color) ${pct}%, rgba(238, 227, 225, 0.14) ${pct}%, rgba(238, 227, 225, 0.14) 100%)`;
+  });
+
   readonly vaultShortName = computed(() => {
     const raw = this.vaultStore.vaultPath();
     if (!raw) return '—';
     const parts = raw.split(/[\\/]/).filter(Boolean);
     return parts[parts.length - 1] ?? raw;
   });
+
+  readonly surfaceStyleTabs = computed((): SegmentedTabItem[] => [
+    { id: 'glass', label: this.i18n.t().settings.surfaceStyleGlass },
+    { id: 'solid', label: this.i18n.t().settings.surfaceStyleSolid },
+  ]);
 
   readonly languageTabs = computed((): SegmentedTabItem[] => [
     { id: 'es', label: this.i18n.t().settings.spanish },
@@ -344,6 +424,22 @@ export class SettingsComponent implements OnInit {
     this.accentColorDraft = color;
     await this.userConfigStore.update({ accentColor: color });
     this.flashSavedNotice();
+  }
+
+  onGlassIntensityInput(raw: string | number): void {
+    this.themeAccent.setGlassIntensity(Number(raw));
+  }
+
+  async commitGlassIntensity(raw: string | number): Promise<void> {
+    const intensity = Math.max(0, Math.min(100, Math.round(Number(raw))));
+    const surfaceStyle: SurfaceStyle = intensity === 0 ? 'solid' : 'glass';
+    this.themeAccent.setGlassIntensity(intensity);
+    await this.userConfigStore.update({ glassIntensity: intensity, surfaceStyle });
+    this.flashSavedNotice();
+  }
+
+  async selectSurfaceStyle(surfaceStyle: SurfaceStyle): Promise<void> {
+    await this.commitGlassIntensity(surfaceStyle === 'solid' ? 0 : DEFAULT_GLASS_INTENSITY);
   }
 
   async selectLanguage(language: Language): Promise<void> {

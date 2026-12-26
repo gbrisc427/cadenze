@@ -54,7 +54,7 @@ const MONTH_NAMES_EN = [
   template: `
     @if (!collapsed()) {
       <aside
-        class="relative flex h-full w-60 shrink-0 flex-col bg-[var(--bg-sidebar)]"
+        class="relative flex h-full w-60 shrink-0 flex-col bg-transparent"
       >
         <!-- Header del sidebar -->
         <div class="flex h-10 shrink-0 items-center justify-between px-3">
@@ -79,9 +79,9 @@ const MONTH_NAMES_EN = [
             type="button"
             data-testid="sidebar-today-btn"
             (click)="selectDate.emit(todayDate())"
-            [class.bg-[var(--bg-elevated)]]="activeDate() === todayDate()"
+            [class.glass-nav-active]="activeDate() === todayDate()"
             [class.text-[var(--accent-color)]]="activeDate() === todayDate()"
-            class="flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
+            class="flex w-full cursor-pointer items-center justify-between rounded-md px-2.5 py-1.5 text-left text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--glass-control-hover-bg)]"
           >
             <span class="flex items-center gap-2">
               <span
@@ -140,9 +140,9 @@ const MONTH_NAMES_EN = [
                                   <button
                                     type="button"
                                     (click)="selectDate.emit(date)"
-                                    [class.bg-[var(--bg-elevated)]]="activeDate() === date"
+                                    [class.glass-nav-active]="activeDate() === date"
                                     [class.text-[var(--accent-color)]]="activeDate() === date"
-                                    class="flex w-full cursor-pointer items-center justify-between rounded px-2 py-1 font-mono text-[11px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                                    class="flex w-full cursor-pointer items-center justify-between rounded px-2 py-1 font-mono text-[11px] text-[var(--text-muted)] transition-colors hover:bg-[var(--glass-control-hover-bg)] hover:text-[var(--text-primary)]"
                                   >
                                     <span>{{ date }}</span>
                                     @if (date === todayDate()) {
@@ -166,7 +166,7 @@ const MONTH_NAMES_EN = [
         <!-- Desplegable flotante hacia arriba de resultados de busqueda -->
         @if (searchOpen() && hasSearched()) {
           <div
-            class="animate-popover absolute bottom-14 left-3 right-3 z-20 flex max-h-80 flex-col overflow-hidden rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] shadow-2xl"
+            class="glass-popover animate-popover absolute bottom-14 left-3 right-3 z-20 flex max-h-80 flex-col overflow-hidden rounded-2xl"
           >
             <div class="flex items-center justify-between gap-1 border-b border-[var(--border-subtle)] px-2 py-1.5">
               <div class="flex flex-wrap gap-1">
@@ -231,7 +231,7 @@ const MONTH_NAMES_EN = [
           class="shrink-0 px-3 pb-3 pt-1"
           (ngSubmit)="runSearch()"
         >
-          <div class="flex items-center gap-2 rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 transition-colors focus-within:border-[var(--accent-color)]">
+          <div class="glass-input flex items-center gap-2 rounded-xl px-3 py-2 focus-within:border-[var(--accent-color)]">
             <app-line-icon name="search" [size]="14" class="text-[var(--text-muted)]" />
             <input
               type="text"

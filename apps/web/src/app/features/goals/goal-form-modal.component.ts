@@ -215,11 +215,11 @@ interface EditableMilestone {
       </form>
     } @else {
       <div
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
+        class="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
         (click)="cancel.emit()"
       >
         <div
-          class="flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-sidebar)] shadow-2xl"
+          class="glass-modal animate-popover flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl"
           (click)="$event.stopPropagation()"
         >
           <div class="flex shrink-0 items-center justify-between border-b-[1.5px] border-[var(--border-subtle)] px-5 py-3.5">

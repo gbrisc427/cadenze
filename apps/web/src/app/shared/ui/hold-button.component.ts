@@ -17,9 +17,9 @@ import { Component, OnDestroy, input, output, signal } from '@angular/core';
       (pointercancel)="cancelHold()"
       (keydown.space)="startHold($event)"
       (keyup.space)="cancelHold()"
-      [style.border-color]="isHolding() ? '#DC2626' : 'var(--border-strong)'"
+      [style.border-color]="isHolding() ? '#DC2626' : null"
       [attr.title]="label()"
-      class="relative inline-flex min-w-0 max-w-full cursor-pointer select-none items-center justify-center overflow-hidden whitespace-nowrap border-[1.5px] bg-[var(--bg-primary)] font-bold uppercase tracking-wider text-[var(--text-primary)] outline-none transition-transform duration-[140ms] focus-visible:ring-2 focus-visible:ring-red-500 active:scale-[0.98]"
+      class="glass-control relative inline-flex min-w-0 max-w-full cursor-pointer select-none items-center justify-center overflow-hidden whitespace-nowrap font-bold uppercase tracking-wider text-[var(--text-primary)] outline-none transition-transform duration-[140ms] focus-visible:ring-2 focus-visible:ring-red-500 active:scale-[0.98]"
       [class]="compact()
         ? 'rounded-lg px-2 py-1 text-[10px] @[275px]:rounded-xl @[275px]:px-3 @[275px]:py-1.5 @[275px]:text-[11px]'
         : 'rounded-xl px-3 py-2 text-[11px]'"

@@ -11,8 +11,8 @@ import { RollingCounterComponent } from '../../shared/ui/rolling-counter.compone
   host: { class: 'block' },
   template: `
     <div
-      class="group rounded-2xl border-[1.5px] bg-[var(--bg-card)] p-3.5 transition-colors duration-[220ms]"
-      [style.border-color]="isCompleted() ? 'var(--accent-color)' : 'var(--border-subtle)'"
+      class="glass-card group rounded-2xl p-3.5"
+      [style.border-color]="isCompleted() ? 'var(--accent-color)' : null"
     >
       @if (item().habit.modality === 'BOOLEAN') {
         <div class="flex items-center justify-between gap-2.5">

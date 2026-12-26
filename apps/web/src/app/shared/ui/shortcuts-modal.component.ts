@@ -21,11 +21,11 @@ interface ShortcutGroup {
   template: `
     @if (shortcuts.shortcutsModalOpen()) {
       <div
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-[2px]"
+        class="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
         (click)="shortcuts.shortcutsModalOpen.set(false)"
       >
         <div
-          class="animate-popover flex max-h-[82vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)]"
+          class="glass-modal animate-popover flex max-h-[82vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl"
           (click)="$event.stopPropagation()"
         >
           <div class="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
@@ -58,7 +58,7 @@ interface ShortcutGroup {
                 </h4>
                 <ul class="space-y-1.5">
                   @for (row of group.rows; track row.label) {
-                    <li class="flex items-center justify-between gap-4 rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 py-2.5">
+                    <li class="glass-well flex items-center justify-between gap-4 rounded-xl px-3.5 py-2.5">
                       <div class="min-w-0">
                         <p class="text-xs font-semibold text-[var(--text-primary)]">{{ row.label }}</p>
                         <p class="text-[11px] text-[var(--text-muted)]">{{ row.description }}</p>

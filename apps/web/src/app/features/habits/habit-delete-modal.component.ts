@@ -10,11 +10,11 @@ import { HoldButtonComponent } from '../../shared/ui/hold-button.component';
   template: `
     <div
       data-testid="habit-delete-modal"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      class="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
       (click)="cancel.emit()"
     >
       <div
-        class="animate-popover w-full max-w-lg space-y-4 rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] p-5"
+        class="glass-modal animate-popover w-full max-w-lg space-y-4 rounded-2xl p-5"
         (click)="$event.stopPropagation()"
       >
         <div class="space-y-1.5">

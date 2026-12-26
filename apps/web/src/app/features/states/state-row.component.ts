@@ -12,7 +12,7 @@ import { WakeSliderComponent } from '../../shared/ui/wake-slider.component';
   host: { class: 'block' },
   template: `
     <div
-      class="group rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-3.5 transition-colors duration-[220ms] hover:border-[var(--border-strong)]"
+      class="glass-card group rounded-2xl p-3.5"
       [class.omitted-pattern]="isOmitted()"
       [class.opacity-75]="isOmitted()"
     >
@@ -57,7 +57,7 @@ import { WakeSliderComponent } from '../../shared/ui/wake-slider.component';
               [ngModel]="isOmitted() ? '' : formatValue(currentValue())"
               (ngModelChange)="onNumericChange($event)"
               placeholder="—"
-              class="w-12 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-1.5 py-1 text-center font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+              class="glass-input w-12 rounded-lg px-1.5 py-1 text-center font-mono text-[11px] font-semibold text-[var(--text-primary)] outline-none"
             />
             <button
               type="button"
@@ -66,7 +66,7 @@ import { WakeSliderComponent } from '../../shared/ui/wake-slider.component';
               [title]="i18n.t().states.omitAction + ' (null)'"
               [class.text-[var(--accent-color)]]="isOmitted()"
               [class.border-[var(--accent-color)]]="isOmitted()"
-              class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] font-mono text-xs font-bold text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)]"
+              class="glass-control flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg font-mono text-xs font-bold text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)]"
             >
               ∅
             </button>

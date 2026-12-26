@@ -21,14 +21,14 @@ interface PaletteItem {
   template: `
     @if (shortcuts.commandPaletteOpen()) {
       <div
-        class="fixed inset-0 z-50 flex items-start justify-center bg-black/65 px-4 pt-[14vh] backdrop-blur-[2px]"
+        class="glass-backdrop fixed inset-0 z-50 flex items-start justify-center px-4 pt-[14vh]"
         (click)="shortcuts.closeCommandPalette()"
       >
         <div
-          class="animate-popover w-full max-w-lg overflow-hidden rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)]"
+          class="glass-modal animate-popover w-full max-w-lg overflow-hidden rounded-2xl"
           (click)="$event.stopPropagation()"
         >
-          <div class="flex items-center gap-3 border-b-[1.5px] border-[var(--border-subtle)] px-4 py-3">
+          <div class="flex items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4 shrink-0 text-[var(--accent-color)]">
               <circle cx="11" cy="11" r="7" />
               <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
@@ -56,7 +56,7 @@ interface PaletteItem {
                   type="button"
                   (mouseenter)="activeIndex.set(idx)"
                   (click)="execute(item)"
-                  [class.bg-[var(--bg-elevated)]]="idx === activeIndex()"
+                  [class.glass-nav-active]="idx === activeIndex()"
                   class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors"
                 >
                   <div class="min-w-0 flex-1">

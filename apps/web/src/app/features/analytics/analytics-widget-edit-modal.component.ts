@@ -18,13 +18,13 @@ import { AnalyticsWidgetEditFormComponent } from './analytics-widget-edit-form.c
   template: `
     <div
       data-testid="widget-edit-modal"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
+      class="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
       (click)="commitAndClose()"
     >
       <div
         role="dialog"
         aria-modal="true"
-        class="flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border-[1.5px] border-[var(--accent-color)] bg-[var(--bg-card)] p-5 shadow-2xl"
+        class="glass-modal animate-popover flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border-[var(--accent-color)] p-5"
         (click)="$event.stopPropagation()"
       >
         <app-analytics-widget-edit-form

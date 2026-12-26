@@ -11,6 +11,8 @@ describe('SettingsComponent (TF-I1-03)', () => {
   let storedConfig: UserConfig;
 
   beforeEach(async () => {
+    localStorage.removeItem('cadenze:surface-style');
+    localStorage.removeItem('cadenze:glass-intensity');
     storedConfig = createDefaultUserConfig({
       username: 'Gabriel',
       language: 'es',
@@ -85,5 +87,62 @@ describe('SettingsComponent (TF-I1-03)', () => {
     await component.selectJournalFont('mono');
     expect(storedConfig.journalFont).toBe('mono');
     expect(document.documentElement.style.getPropertyValue('--journal-font')).toBe('var(--font-mono)');
+
+    await component.selectSurfaceStyle('solid');
+    expect(storedConfig.surfaceStyle).toBe('solid');
+    expect(storedConfig.glassIntensity).toBe(0);
+    expect(document.documentElement.dataset['surface']).toBe('solid');
+    expect(document.documentElement.style.getPropertyValue('--glass-level')).toBe('0.00');
+
+    component.onGlassIntensityInput(100);
+    expect(document.documentElement.dataset['surface']).toBe('glass');
+    expect(document.documentElement.style.getPropertyValue('--glass-level')).toBe('1.00');
+
+    await component.selectSurfaceStyle('glass');
+    expect(storedConfig.surfaceStyle).toBe('glass');
+    expect(storedConfig.glassIntensity).toBe(70);
+    expect(document.documentElement.dataset['surface']).toBe('glass');
+    expect(document.documentElement.style.getPropertyValue('--glass-level')).toBe('0.70');
+  });
+
+  it('adjusts glassIntensity progressively via slider DOM events and survives legacy IPC responses', async () => {
+    const gateway = TestBed.inject(USER_CONFIG_GATEWAY);
+    const originalUpdate = gateway.update.bind(gateway);
+    gateway.update = async (patch: UserConfigUpdate) => {
+      const result = await originalUpdate(patch);
+      // Simulate an older Electron main process stripping surfaceStyle/glassIntensity
+      const {
+        surfaceStyle: _strippedStyle,
+        glassIntensity: _strippedIntensity,
+        ...legacyResult
+      } = result;
+      return legacyResult as UserConfig;
+    };
+
+    const fixture = TestBed.createComponent(SettingsComponent);
+    const themeAccent = TestBed.inject(ThemeAccentService);
+    fixture.detectChanges();
+
+    const slider = fixture.nativeElement.querySelector(
+      '[data-testid="settings-glass-slider"]',
+    ) as HTMLInputElement;
+    expect(slider).not.toBeNull();
+
+    slider.value = '85';
+    slider.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(themeAccent.glassIntensity()).toBe(85);
+    expect(document.documentElement.style.getPropertyValue('--glass-level')).toBe('0.85');
+    expect(document.documentElement.dataset['surface']).toBe('glass');
+
+    slider.value = '0';
+    slider.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(themeAccent.glassIntensity()).toBe(0);
+    expect(themeAccent.surfaceStyle()).toBe('solid');
+    expect(document.documentElement.dataset['surface']).toBe('solid');
+    expect(document.documentElement.style.getPropertyValue('--glass-level')).toBe('0.00');
   });
 });

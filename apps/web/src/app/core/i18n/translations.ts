@@ -31,6 +31,14 @@ export interface TranslationDictionary {
     saving: string;
     saved: string;
     appearanceTitle: string;
+    surfaceStyleLabel: string;
+    surfaceStyleGlass: string;
+    surfaceStyleSolid: string;
+    surfaceStyleHint: string;
+    glassIntensityLabel: string;
+    glassPresetSolid: string;
+    glassPresetBalanced: string;
+    glassPresetMax: string;
     accentColorLabel: string;
     languageLabel: string;
     spanish: string;
@@ -473,6 +481,15 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       saving: 'Guardando...',
       saved: 'Cambios guardados',
       appearanceTitle: 'Apariencia e Idioma',
+      surfaceStyleLabel: 'Estilo de superficie',
+      surfaceStyleGlass: 'Liquid Glass',
+      surfaceStyleSolid: 'Sólido',
+      surfaceStyleHint:
+        'Vidrio esmerilado minimalista con translucidez nativa. Respeta la accesibilidad del sistema.',
+      glassIntensityLabel: 'Liquid Glass',
+      glassPresetSolid: 'Sólido',
+      glassPresetBalanced: 'Equilibrado',
+      glassPresetMax: 'Máximo',
       accentColorLabel: 'Color de acento',
       languageLabel: 'Idioma del sistema',
       spanish: 'Español',
@@ -913,6 +930,15 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       saving: 'Saving...',
       saved: 'Changes saved',
       appearanceTitle: 'Appearance & Language',
+      surfaceStyleLabel: 'Surface style',
+      surfaceStyleGlass: 'Liquid Glass',
+      surfaceStyleSolid: 'Solid',
+      surfaceStyleHint:
+        'Minimal frosted obsidian glass with native translucency. Respects system accessibility.',
+      glassIntensityLabel: 'Liquid Glass',
+      glassPresetSolid: 'Solid',
+      glassPresetBalanced: 'Balanced',
+      glassPresetMax: 'Max',
       accentColorLabel: 'Accent color',
       languageLabel: 'System language',
       spanish: 'Spanish',

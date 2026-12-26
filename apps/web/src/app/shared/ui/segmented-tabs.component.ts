@@ -14,7 +14,7 @@ export interface SegmentedTabItem {
   standalone: true,
   template: `
     <div
-      class="relative grid touch-pan-y select-none items-center rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] p-1.5"
+      class="glass-well relative grid touch-pan-y select-none items-center rounded-xl p-1.5"
       [style.grid-template-columns]="'repeat(' + Math.max(1, tabs().length) + ', minmax(0, 1fr))'"
       (pointerdown)="onPointerDown($event)"
       (pointerup)="onPointerUp($event)"
@@ -23,7 +23,7 @@ export interface SegmentedTabItem {
       @if (tabs().length > 0) {
         <span
           aria-hidden="true"
-          class="pointer-events-none absolute bottom-1.5 top-1.5 left-1.5 rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] transition-transform duration-[280ms] ease-[cubic-bezier(0.34,1.28,0.64,1)]"
+          class="glass-tab-thumb pointer-events-none absolute bottom-1.5 top-1.5 left-1.5 rounded-lg transition-transform duration-[280ms] ease-[cubic-bezier(0.34,1.28,0.64,1)]"
           [style.width]="'calc((100% - 12px) / ' + tabs().length + ')'"
           [style.transform]="'translateX(' + activeIndex() * 100 + '%)'"
         ></span>

@@ -22,7 +22,7 @@ import { Component, computed, input, output, signal } from '@angular/core';
           (focus)="focused.set(true)"
           (blur)="focused.set(false)"
           (input)="onInput($event)"
-          class="w-full resize-none rounded-xl border-[1.5px] bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-[var(--text-primary)] outline-none transition-colors duration-[180ms] disabled:opacity-50"
+          class="glass-input w-full resize-none rounded-xl px-3 py-2.5 text-xs text-[var(--text-primary)] outline-none disabled:opacity-50"
           [class.font-mono]="monoValue()"
           [class.border-[var(--accent-color)]]="focused()"
           [class.border-[var(--border-subtle)]]="!focused()"
@@ -42,7 +42,7 @@ import { Component, computed, input, output, signal } from '@angular/core';
           (focus)="focused.set(true)"
           (blur)="focused.set(false)"
           (input)="onInput($event)"
-          class="w-full rounded-xl border-[1.5px] bg-[var(--bg-primary)] px-3 py-2.5 text-xs text-[var(--text-primary)] outline-none transition-colors duration-[180ms] disabled:opacity-50"
+          class="glass-input w-full rounded-xl px-3 py-2.5 text-xs text-[var(--text-primary)] outline-none disabled:opacity-50"
           [class.font-mono]="monoValue()"
           [class.border-[var(--accent-color)]]="focused()"
           [class.border-[var(--border-subtle)]]="!focused()"
@@ -50,9 +50,9 @@ import { Component, computed, input, output, signal } from '@angular/core';
       }
 
       <label
-        class="pointer-events-none absolute left-2.5 px-1 font-mono transition-all duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+        class="pointer-events-none absolute left-2.5 rounded px-1 font-mono transition-all duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
         [class.-top-2]="floated()"
-        [class.bg-[var(--bg-primary)]]="floated()"
+        [class.bg-[var(--glass-label-chip-bg)]]="floated()"
         [class.text-[9px]]="floated()"
         [class.font-bold]="floated()"
         [class.uppercase]="floated()"
@@ -69,7 +69,7 @@ import { Component, computed, input, output, signal } from '@angular/core';
 
       @if (showCounter() && maxLength()) {
         <span
-          class="pointer-events-none absolute -top-2 right-2.5 bg-[var(--bg-primary)] px-1 font-mono text-[9px] font-semibold text-[var(--text-muted)]"
+          class="pointer-events-none absolute -top-2 right-2.5 rounded bg-[var(--glass-label-chip-bg)] px-1 font-mono text-[9px] font-semibold text-[var(--text-muted)]"
         >
           {{ value().length }} / {{ maxLength() }}
         </span>

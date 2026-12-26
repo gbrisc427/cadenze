@@ -47,7 +47,7 @@ const RING_CIRC = 2 * Math.PI * RING_RADIUS;
   host: { class: '@container flex min-h-0 flex-1 flex-col overflow-hidden' },
   template: `
     @if (resolvedMembers().length === 0) {
-      <div class="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 text-center text-xs text-[var(--text-muted)]">
+      <div class="glass-well flex flex-1 items-center justify-center rounded-xl border-dashed px-3 text-center text-xs text-[var(--text-muted)]">
         {{ i18n.t().analytics.groupEmpty }}
       </div>
     } @else if (mode() === 'summary') {

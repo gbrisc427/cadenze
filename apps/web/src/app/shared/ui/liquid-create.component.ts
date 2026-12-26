@@ -26,7 +26,7 @@ import { LineIconComponent } from './line-icon.component';
       @if (open()) {
         <div
           [class]="panelWidthClass()"
-          class="animate-popover flex max-h-[75vh] flex-col overflow-hidden rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] shadow-2xl"
+          class="glass-popover animate-popover flex max-h-[75vh] flex-col overflow-hidden rounded-2xl"
           (click)="$event.stopPropagation()"
         >
           <div class="flex shrink-0 items-center justify-between border-b border-[var(--border-subtle)] px-4 py-2.5">
@@ -53,8 +53,8 @@ import { LineIconComponent } from './line-icon.component';
           [attr.data-testid]="triggerTestId()"
           (click)="openChange.emit(true)"
           [title]="triggerTitle() || title()"
-          style="background-color: var(--accent-color); color: #FFFFFF"
-          class="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full shadow-lg transition-transform duration-[180ms] ease-[cubic-bezier(0.34,1.22,0.64,1)] hover:scale-105 active:scale-95"
+          style="color: #FFFFFF"
+          class="glass-fab flex h-12 w-12 cursor-pointer items-center justify-center rounded-full transition-transform duration-[180ms] ease-[cubic-bezier(0.34,1.22,0.64,1)] hover:scale-105 active:scale-95"
         >
           <app-line-icon name="plus" [size]="22" [strokeWidth]="3" />
         </button>

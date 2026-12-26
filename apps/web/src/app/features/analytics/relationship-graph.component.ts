@@ -28,7 +28,7 @@ const TYPE_ANGLE_ORDER: GraphNodeType[] = ['goal', 'habit', 'state', 'journal', 
   standalone: true,
   host: { class: 'flex min-h-0 flex-1 flex-col overflow-hidden' },
   template: `
-    <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-sidebar)]/85 px-4 py-2 backdrop-blur-md">
+    <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--border-divider)] bg-[var(--bg-sidebar)]/70 px-4 py-2 backdrop-blur-md">
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="mr-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
           {{ i18n.t().analytics.graphFilters }}
@@ -38,7 +38,7 @@ const TYPE_ANGLE_ORDER: GraphNodeType[] = ['goal', 'habit', 'state', 'journal', 
             type="button"
             (click)="toggleType(t)"
             [class.opacity-40]="!enabledTypes().has(t)"
-            class="flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-0.5 text-[11px] text-[var(--text-primary)] transition-opacity hover:border-[var(--border-strong)]"
+            class="glass-control flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] text-[var(--text-primary)] transition-opacity"
           >
             <span class="h-2 w-2 rounded-full" [style.background]="colorFor(t)"></span>
             <span>{{ typeLabel(t) }}</span>
@@ -60,7 +60,7 @@ const TYPE_ANGLE_ORDER: GraphNodeType[] = ['goal', 'habit', 'state', 'journal', 
           type="button"
           (click)="zoomOut()"
           [title]="i18n.t().ui.graphZoomOut"
-          class="cursor-pointer rounded border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          class="glass-control cursor-pointer rounded px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
         >
           −
         </button>
@@ -69,14 +69,14 @@ const TYPE_ANGLE_ORDER: GraphNodeType[] = ['goal', 'habit', 'state', 'journal', 
           type="button"
           (click)="zoomIn()"
           [title]="i18n.t().ui.graphZoomIn"
-          class="cursor-pointer rounded border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          class="glass-control cursor-pointer rounded px-2 py-0.5 font-mono text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
         >
           +
         </button>
         <button
           type="button"
           (click)="resetLayout()"
-          class="cursor-pointer rounded border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-0.5 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          class="glass-control cursor-pointer rounded px-2 py-0.5 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
         >
           {{ i18n.t().analytics.resetLayout }}
         </button>

@@ -14,12 +14,20 @@ export type Language = z.infer<typeof LanguageSchema>;
 export const JournalFontSchema = z.enum(['sans', 'mono']);
 export type JournalFont = z.infer<typeof JournalFontSchema>;
 
+export const SurfaceStyleSchema = z.enum(['glass', 'solid']);
+export type SurfaceStyle = z.infer<typeof SurfaceStyleSchema>;
+
+export const GlassIntensitySchema = z.number().int().min(0).max(100);
+export const DEFAULT_GLASS_INTENSITY = 70;
+
 export const AccentColorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
 
 export const UserConfigSchema = z.object({
   username: z.string().trim().min(1).max(64),
   language: LanguageSchema.default('es'),
   theme: z.literal('dark').default('dark'),
+  surfaceStyle: SurfaceStyleSchema.default('glass'),
+  glassIntensity: GlassIntensitySchema.default(DEFAULT_GLASS_INTENSITY),
   accentColor: AccentColorSchema.default(BRAND_COLORS.accentDefault),
   sectionSeparator: z.string().min(1).max(120).default(DEFAULT_SECTION_SEPARATOR),
   journalFont: JournalFontSchema.default('sans'),
@@ -39,6 +47,8 @@ export const UserConfigSchema = z.object({
 export const UserConfigUpdateSchema = z.object({
   username: z.string().trim().min(1).max(64).optional(),
   language: LanguageSchema.optional(),
+  surfaceStyle: SurfaceStyleSchema.optional(),
+  glassIntensity: GlassIntensitySchema.optional(),
   accentColor: AccentColorSchema.optional(),
   sectionSeparator: z.string().min(1).max(120).optional(),
   journalFont: JournalFontSchema.optional(),
@@ -63,7 +73,14 @@ export function createDefaultUserConfig(
   overrides: Partial<
     Pick<
       UserConfig,
-      'username' | 'language' | 'accentColor' | 'sectionSeparator' | 'journalFont' | 'onboardingCompleted'
+      'username'
+      | 'language'
+      | 'surfaceStyle'
+      | 'glassIntensity'
+      | 'accentColor'
+      | 'sectionSeparator'
+      | 'journalFont'
+      | 'onboardingCompleted'
     >
   > = {},
   now: Date = new Date(),
@@ -72,6 +89,10 @@ export function createDefaultUserConfig(
     username: overrides.username?.trim() || 'Gabriel',
     language: overrides.language ?? 'es',
     theme: 'dark',
+    surfaceStyle: overrides.surfaceStyle ?? 'glass',
+    glassIntensity:
+      overrides.glassIntensity ??
+      (overrides.surfaceStyle === 'solid' ? 0 : DEFAULT_GLASS_INTENSITY),
     accentColor: overrides.accentColor ?? BRAND_COLORS.accentDefault,
     sectionSeparator: overrides.sectionSeparator ?? DEFAULT_SECTION_SEPARATOR,
     journalFont: overrides.journalFont ?? 'sans',

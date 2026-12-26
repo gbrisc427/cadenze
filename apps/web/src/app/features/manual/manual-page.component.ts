@@ -61,7 +61,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
   ],
   host: { class: 'flex h-full min-w-0 flex-1 flex-col overflow-hidden' },
   template: `
-    <div class="flex h-full w-full overflow-hidden bg-[var(--bg-sidebar)]">
+    <div class="flex h-full w-full overflow-hidden bg-transparent">
       <app-manual-sidebar
         [groups]="content().groups"
         [activeSectionId]="activeSectionId()"
@@ -77,7 +77,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
       <div
         #scrollContainer
         (scroll)="onContentScroll()"
-        class="flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] px-6 py-8 md:px-10"
+        class="glass-canvas flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] px-6 py-8 md:px-10"
       >
         <div class="mx-auto max-w-5xl space-y-14 pb-20">
           <!-- Hero -->
@@ -96,7 +96,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
                 <button
                   type="button"
                   (click)="scrollToSection(group.sections[0].id)"
-                  class="cursor-pointer rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-[11px] font-semibold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-color)] hover:text-[var(--accent-color)]"
+                  class="glass-control cursor-pointer rounded-lg px-3 py-1.5 font-mono text-[11px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-color)] hover:text-[var(--accent-color)]"
                 >
                   {{ group.title }}
                 </button>
@@ -127,7 +127,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
               }
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
+            <div class="glass-card flex flex-wrap items-center gap-2 rounded-2xl p-4">
               @for (step of content().system.overviewFlow; track step; let last = $last) {
                 <span class="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-[11px] font-semibold text-[var(--text-primary)]">
                   {{ step }}
@@ -163,7 +163,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
               </p>
             </div>
 
-            <div class="overflow-hidden rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)]">
+            <div class="glass-card overflow-hidden rounded-2xl">
               <ul class="divide-y divide-[var(--border-divider)]">
                 @for (entry of content().system.vaultEntries; track entry.path) {
                   <li class="flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">

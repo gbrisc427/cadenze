@@ -22,13 +22,13 @@ import {
   host: { class: 'block h-full' },
   template: `
     <article
-      class="@container group flex h-full min-h-[144px] flex-col justify-between gap-2.5 rounded-2xl border-[1.5px] bg-[var(--bg-card)] p-3 transition-all duration-[180ms] @[260px]:gap-4 @[260px]:p-4"
+      class="glass-card @container group flex h-full min-h-[144px] flex-col justify-between gap-2.5 rounded-2xl p-3 @[260px]:gap-4 @[260px]:p-4"
       [class.opacity-85]="dragging()"
       [class.scale-[0.99]]="dragging()"
       [class.shadow-xl]="dragging()"
       [class.ring-2]="dragging()"
       [class.ring-[var(--accent-color)]]="dragging()"
-      [style.border-color]="isCompleted() ? 'var(--accent-color)' : 'var(--border-subtle)'"
+      [style.border-color]="isCompleted() ? 'var(--accent-color)' : null"
     >
       <!-- Top row: input (left) + mini-heatmap (right) -->
       <div class="flex items-start justify-between gap-2 @[260px]:gap-4">
@@ -178,7 +178,7 @@ import {
             [style.color]="complianceColor()"
           >
             <app-rolling-number [value]="periodMetrics().complianceRate" suffix="%" />
-            <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+            <span class="glass-tooltip pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
               {{ i18n.t().habits.complianceLabel }}
             </span>
           </span>
@@ -187,21 +187,21 @@ import {
             <span class="group/metric relative inline-flex items-baseline gap-0.5 text-[var(--text-muted)]">
               <span class="opacity-65">Ø</span>
               <app-rolling-number [value]="periodMetrics().average" [decimals]="1" />
-              <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+              <span class="glass-tooltip pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
                 {{ i18n.t().habits.avgShort }}
               </span>
             </span>
             <span class="group/metric relative inline-flex items-baseline gap-0.5 text-[var(--text-muted)]">
               <span class="opacity-65">↓</span>
               <app-rolling-number [value]="periodMetrics().min" />
-              <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+              <span class="glass-tooltip pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
                 {{ i18n.t().habits.minShort }}
               </span>
             </span>
             <span class="group/metric relative inline-flex items-baseline gap-0.5 text-[var(--text-muted)]">
               <span class="opacity-65">↑</span>
               <app-rolling-number [value]="periodMetrics().max" />
-              <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+              <span class="glass-tooltip pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
                 {{ i18n.t().habits.maxShort }}
               </span>
             </span>
@@ -223,7 +223,7 @@ import {
               />
             }
             <app-rolling-number [value]="currentStreak()" suffix="d" />
-            <span class="pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
+            <span class="glass-tooltip pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
               {{ i18n.t().habits.streakLabel }}
             </span>
           </span>

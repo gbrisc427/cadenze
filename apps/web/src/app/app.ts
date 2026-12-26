@@ -5,6 +5,7 @@ import type { Language } from '@cadenze/shared';
 import { APP_GATEWAY } from './core/gateways/app.gateway';
 import { I18nService } from './core/i18n/i18n.service';
 import { KeyboardShortcutsService } from './core/services/keyboard-shortcuts.service';
+import { ThemeAccentService } from './core/services/theme-accent.service';
 import { UserConfigStoreService } from './core/services/user-config-store.service';
 import { VaultStoreService } from './core/services/vault-store.service';
 import { CommandPaletteComponent } from './shared/ui/command-palette.component';
@@ -29,6 +30,7 @@ import { ShortcutsModalComponent } from './shared/ui/shortcuts-modal.component';
 export class App implements OnInit {
   private readonly router = inject(Router);
   private readonly appGateway = inject(APP_GATEWAY);
+  private readonly themeAccent = inject(ThemeAccentService);
   readonly i18n = inject(I18nService);
   readonly vaultStore = inject(VaultStoreService);
   readonly userConfigStore = inject(UserConfigStoreService);
@@ -76,8 +78,10 @@ export class App implements OnInit {
     try {
       const info = await this.appGateway.ping();
       this.isDesktopBridge.set(info.platform !== 'browser');
+      this.themeAccent.setPlatform(info.platform);
     } catch {
       this.isDesktopBridge.set(false);
+      this.themeAccent.setPlatform('browser');
     }
   }
 

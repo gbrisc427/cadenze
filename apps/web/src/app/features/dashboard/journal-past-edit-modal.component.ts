@@ -7,11 +7,11 @@ import { I18nService } from '../../core/i18n/i18n.service';
   template: `
     <div
       data-testid="past-edit-modal"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-[2px]"
+      class="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
       (click)="cancel.emit()"
     >
       <div
-        class="w-full max-w-md space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-6 shadow-2xl"
+        class="glass-modal animate-popover w-full max-w-md space-y-4 rounded-2xl p-6"
         (click)="$event.stopPropagation()"
       >
         <div class="space-y-1.5">

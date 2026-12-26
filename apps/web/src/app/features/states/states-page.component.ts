@@ -43,13 +43,13 @@ function formatDateKey(d: Date): string {
     StateDeleteModalComponent,
     StateFormModalComponent,
   ],
-  host: { class: 'relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-sidebar)]' },
+  host: { class: 'relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent' },
   template: `
     <!-- Studio Header: active states + logged today + archived + global range filter + calendar -->
-    <header class="flex h-14 shrink-0 items-center justify-between gap-4 bg-[var(--bg-sidebar)] px-5">
+    <header class="flex h-14 shrink-0 items-center justify-between gap-4 bg-transparent px-5">
       <div class="flex min-w-0 items-center gap-3">
         <!-- Active states count -->
-        <span class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 font-mono text-[11px]">
+        <span class="glass-control inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 font-mono text-[11px]">
           <strong class="font-bold text-[var(--text-primary)]"><app-rolling-number [value]="items().length" /></strong>
           @if (i18n.language() === 'en') {
             <span class="font-semibold text-[var(--accent-color)]">{{ i18n.t().states.activeWord }}</span>
@@ -61,7 +61,7 @@ function formatDateKey(d: Date): string {
         </span>
 
         <!-- Logged today indicator -->
-        <span class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 font-mono text-[11px] text-[var(--text-muted)]">
+        <span class="glass-control inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 font-mono text-[11px] text-[var(--text-muted)]">
           <span>{{ i18n.t().states.recordedToday }}</span>
           <strong class="inline-flex items-baseline text-[var(--accent-color)]"><app-rolling-number [value]="loggedTodayCount()" />/<app-rolling-number [value]="items().length" /></strong>
         </span>
@@ -70,7 +70,7 @@ function formatDateKey(d: Date): string {
           <button
             type="button"
             (click)="showArchived.set(!showArchived())"
-            class="h-8 shrink-0 cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] transition-colors hover:border-[var(--accent-color)] hover:text-[var(--text-primary)]"
+            class="glass-control h-8 shrink-0 cursor-pointer rounded-lg px-3 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--text-primary)]"
             [class.border-[var(--accent-color)]]="showArchived()"
             [class.text-[var(--accent-color)]]="showArchived()"
           >
@@ -110,23 +110,23 @@ function formatDateKey(d: Date): string {
     </header>
 
     <!-- Main body: NO collective summary card, 1 wider/taller card per row -->
-    <div class="flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-6 pb-24">
+    <div class="glass-canvas flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-6 pb-24">
       <div class="mx-auto max-w-6xl space-y-5">
         @if (errorMessage()) {
-          <div class="rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] px-4 py-2 text-xs text-[var(--text-primary)]">
+          <div class="glass-card rounded-xl px-4 py-2 text-xs text-[var(--text-primary)]">
             {{ errorMessage() }}
           </div>
         }
 
         @if (showArchived()) {
           @if (archivedStates().length === 0) {
-            <div class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-10 text-center text-xs text-[var(--text-muted)]">
+            <div class="glass-card rounded-2xl p-10 text-center text-xs text-[var(--text-muted)]">
               {{ i18n.t().states.empty }}
             </div>
           } @else {
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
               @for (archived of archivedStates(); track archived.id) {
-                <div class="flex items-center justify-between gap-3 rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+                <div class="glass-card flex items-center justify-between gap-3 rounded-2xl px-4 py-3.5">
                   <div class="min-w-0">
                     <p class="truncate text-sm font-semibold text-[var(--text-muted)]">{{ archived.name }}</p>
                     <p class="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">
@@ -139,7 +139,7 @@ function formatDateKey(d: Date): string {
                   <button
                     type="button"
                     (click)="onRestoreState(archived.id)"
-                    class="cursor-pointer rounded-lg border-[1.5px] border-[var(--accent-color)]/60 bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-[11px] font-bold text-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
+                    class="glass-control cursor-pointer rounded-lg border-[var(--accent-color)]/60 px-3 py-1.5 font-mono text-[11px] font-bold text-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
                   >
                     {{ i18n.t().states.restoreAction }}
                   </button>
@@ -149,7 +149,7 @@ function formatDateKey(d: Date): string {
           }
         } @else {
           @if (displayedItems().length === 0) {
-            <div class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-12 text-center text-xs text-[var(--text-muted)]">
+            <div class="glass-card rounded-2xl p-12 text-center text-xs text-[var(--text-muted)]">
               {{ i18n.t().states.empty }}
             </div>
           } @else {

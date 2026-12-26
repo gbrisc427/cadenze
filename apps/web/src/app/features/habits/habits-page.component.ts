@@ -48,10 +48,10 @@ function formatDateKey(d: Date): string {
     LiquidCreateComponent,
     SegmentedTabsComponent,
   ],
-  host: { class: 'relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-sidebar)]' },
+  host: { class: 'relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-transparent' },
   template: `
     <!-- Studio Header -->
-    <header class="flex h-14 shrink-0 items-center justify-between gap-4 bg-[var(--bg-sidebar)] px-5">
+    <header class="flex h-14 shrink-0 items-center justify-between gap-4 bg-transparent px-5">
       <div class="flex min-w-0 items-center gap-3">
         <div class="w-[450px] max-w-full shrink-0">
           <app-segmented-tabs
@@ -93,23 +93,23 @@ function formatDateKey(d: Date): string {
       </div>
     </header>
 
-    <div class="flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-6 pb-24">
+    <div class="glass-canvas flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-6 pb-24">
       <div class="mx-auto max-w-6xl space-y-5">
         @if (errorMessage()) {
-          <div class="rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] px-4 py-2 text-xs text-[var(--text-primary)]">
+          <div class="glass-card rounded-xl px-4 py-2 text-xs text-[var(--text-primary)]">
             {{ errorMessage() }}
           </div>
         }
 
         @if (activeFilter() === 'ARCHIVED') {
           @if (archivedHabits().length === 0) {
-            <div class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-10 text-center text-xs text-[var(--text-muted)]">
+            <div class="glass-card rounded-2xl p-10 text-center text-xs text-[var(--text-muted)]">
               {{ i18n.t().habits.empty }}
             </div>
           } @else {
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
               @for (archived of archivedHabits(); track archived.id) {
-                <div class="flex items-center justify-between gap-3 rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3.5">
+                <div class="glass-card flex items-center justify-between gap-3 rounded-2xl px-4 py-3.5">
                   <div class="min-w-0">
                     <p class="truncate text-sm font-semibold text-[var(--text-muted)]">{{ archived.name }}</p>
                     <p class="mt-0.5 font-mono text-[10px] uppercase text-[var(--text-muted)]">{{ archived.modality }} · {{ archived.recurrence }}</p>
@@ -117,7 +117,7 @@ function formatDateKey(d: Date): string {
                   <button
                     type="button"
                     (click)="onRestoreHabit(archived.id)"
-                    class="cursor-pointer rounded-lg border-[1.5px] border-[var(--accent-color)]/60 bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-[11px] font-bold text-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
+                    class="glass-control cursor-pointer rounded-lg border-[var(--accent-color)]/60 px-3 py-1.5 font-mono text-[11px] font-bold text-[var(--accent-color)] hover:bg-[var(--accent-color)] hover:text-[var(--bg-primary)]"
                   >
                     {{ i18n.t().habits.restoreAction }}
                   </button>
@@ -139,7 +139,7 @@ function formatDateKey(d: Date): string {
 
           <!-- 2-column individual habit card grid (Pointer Events live reorder) -->
           @if (displayedItems().length === 0) {
-            <div class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-12 text-center text-xs text-[var(--text-muted)]">
+            <div class="glass-card rounded-2xl p-12 text-center text-xs text-[var(--text-muted)]">
               {{ i18n.t().habits.empty }}
             </div>
           } @else {

@@ -11,7 +11,7 @@ import { LineIconComponent } from './line-icon.component';
   template: `
     <div class="fixed inset-0 z-40" (click)="close.emit()"></div>
     <div
-      class="animate-popover fixed bottom-3 left-16 z-50 w-60 rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] p-4"
+      class="glass-popover animate-popover fixed bottom-3 left-16 z-50 w-60 rounded-2xl p-4"
       (click)="$event.stopPropagation()"
     >
       <div class="flex items-center gap-3 border-b border-[var(--border-subtle)] pb-3">
@@ -91,7 +91,7 @@ import { LineIconComponent } from './line-icon.component';
           data-testid="profile-lang-toggle"
           (click)="selectLanguage.emit(language() === 'es' ? 'en' : 'es')"
           [title]="language() === 'es' ? 'Switch to English' : 'Cambiar a Español'"
-          class="h-8 cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 font-mono text-[11px] font-bold uppercase text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--accent-color)]"
+          class="glass-control h-8 cursor-pointer rounded-lg px-2.5 font-mono text-[11px] font-bold uppercase text-[var(--text-muted)] hover:text-[var(--accent-color)]"
         >
           {{ language() }}
         </button>

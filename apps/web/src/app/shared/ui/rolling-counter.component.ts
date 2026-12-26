@@ -29,7 +29,7 @@ const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
         (pointerup)="stopHold()"
         (pointerleave)="stopHold()"
         (pointercancel)="stopHold()"
-        class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] font-mono text-sm font-bold text-[var(--text-primary)] transition-transform duration-[140ms] hover:border-[var(--accent-color)] active:scale-95"
+        class="glass-control flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg font-mono text-sm font-bold text-[var(--text-primary)] transition-transform duration-[140ms] hover:border-[var(--accent-color)] active:scale-95"
       >
         −
       </button>
@@ -37,8 +37,8 @@ const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
       <div
         (click)="!editing() && startEditing()"
         [class.cursor-text]="!editing()"
-        class="inline-flex min-w-[3.25rem] items-center justify-center rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1 font-mono transition-colors hover:border-[var(--border-strong)]"
-        [style.border-color]="editing() || reachedThreshold() ? 'var(--accent-color)' : 'var(--border-subtle)'"
+        class="glass-well inline-flex min-w-[3.25rem] items-center justify-center rounded-lg px-2.5 py-1 font-mono transition-colors hover:border-[var(--border-strong)]"
+        [style.border-color]="editing() || reachedThreshold() ? 'var(--accent-color)' : null"
       >
         @if (editing()) {
           <input
@@ -83,7 +83,7 @@ const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
         (pointerup)="stopHold()"
         (pointerleave)="stopHold()"
         (pointercancel)="stopHold()"
-        class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] font-mono text-sm font-bold text-[var(--text-primary)] transition-transform duration-[140ms] hover:border-[var(--accent-color)] active:scale-95"
+        class="glass-control flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg font-mono text-sm font-bold text-[var(--text-primary)] transition-transform duration-[140ms] hover:border-[var(--accent-color)] active:scale-95"
       >
         +
       </button>

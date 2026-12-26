@@ -30,7 +30,7 @@ import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
       <aside
         [class.w-72]="!embedded()"
         [class.border-l]="!embedded()"
-        [class.bg-[var(--bg-sidebar)]]="!embedded()"
+        [class.bg-transparent]="true"
         class="flex h-full min-h-0 w-full flex-1 flex-col border-[var(--border-subtle)]"
       >
         @if (!embedded()) {

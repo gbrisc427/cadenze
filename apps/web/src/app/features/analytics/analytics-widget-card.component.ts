@@ -95,11 +95,13 @@ function formatTodayKey(): string {
       transform: rotateY(180deg);
     }
     .widget-flip-face {
+      isolation: isolate;
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
+      transform: translateZ(0);
     }
     .widget-flip-back {
-      transform: rotateY(180deg);
+      transform: rotateY(180deg) translateZ(0);
     }
   `,
   template: `
@@ -149,7 +151,7 @@ function formatTodayKey(): string {
               <select
                 [value]="widget().timeRange"
                 (change)="rangeChange.emit({ id: widget().id, timeRange: $any($event.target).value })"
-                class="hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-1 py-0.5 font-mono text-[9px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)] @[260px]:block"
+                class="glass-control hidden rounded-md px-1 py-0.5 font-mono text-[9px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)] @[260px]:block"
               >
                 <option value="1d">1d</option>
                 <option value="7d">7d</option>

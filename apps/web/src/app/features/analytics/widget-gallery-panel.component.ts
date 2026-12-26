@@ -60,7 +60,7 @@ const ORDERED_TYPES: ReadonlyArray<AnalyticsWidgetChartType> = [
         data-testid="widget-gallery-panel"
         [style.width.px]="panelWidth()"
         [class.select-none]="isResizing()"
-        class="relative flex h-full shrink-0 flex-col bg-[var(--bg-sidebar)]"
+        class="relative flex h-full shrink-0 flex-col bg-transparent"
       >
         <!-- Handle de redimensionado izquierdo (mismo patron que el inspector del Diario) -->
         <div
@@ -115,7 +115,7 @@ const ORDERED_TYPES: ReadonlyArray<AnalyticsWidgetChartType> = [
             <div
               [attr.data-testid]="'gallery-item-' + entry.chartType"
               (pointerdown)="onCardPointerDown($event, entry.chartType)"
-              class="group cursor-grab select-none rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-2.5 transition-colors hover:border-[var(--accent-color)] active:cursor-grabbing"
+              class="glass-card group cursor-grab select-none rounded-xl p-2.5 hover:border-[var(--accent-color)] active:cursor-grabbing"
             >
               <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">

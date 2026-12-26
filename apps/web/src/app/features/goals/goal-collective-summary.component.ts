@@ -16,7 +16,7 @@ import { complianceTextColor } from '../habits/habits-heatmap.helper';
   template: `
     <section
       data-testid="goal-collective-summary"
-      class="rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-5"
+      class="glass-card rounded-2xl p-5"
     >
       <div class="flex flex-col gap-5 lg:flex-row lg:items-stretch">
         <!-- Left block: N active goals + M% average progress -->
@@ -59,7 +59,7 @@ import { complianceTextColor } from '../habits/habits-heatmap.helper';
         <!-- Right block: 4 status counters + stacked distribution bar + nearest deadline -->
         <div class="flex min-w-0 flex-1 flex-col justify-between gap-4">
           <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2.5">
+            <div class="glass-well rounded-xl px-3 py-2.5">
               <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 {{ i18n.t().goals.statusDraft }}
               </p>
@@ -67,7 +67,7 @@ import { complianceTextColor } from '../habits/habits-heatmap.helper';
                 <app-rolling-number [value]="draftCount()" />
               </p>
             </div>
-            <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2.5">
+            <div class="glass-well rounded-xl px-3 py-2.5">
               <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 {{ i18n.t().goals.statusActive }}
               </p>
@@ -75,7 +75,7 @@ import { complianceTextColor } from '../habits/habits-heatmap.helper';
                 <app-rolling-number [value]="activeCount()" />
               </p>
             </div>
-            <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2.5">
+            <div class="glass-well rounded-xl px-3 py-2.5">
               <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 {{ i18n.t().goals.statusCompleted }}
               </p>
@@ -83,7 +83,7 @@ import { complianceTextColor } from '../habits/habits-heatmap.helper';
                 <app-rolling-number [value]="completedCount()" />
               </p>
             </div>
-            <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2.5">
+            <div class="glass-well rounded-xl px-3 py-2.5">
               <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 {{ i18n.t().goals.statusAbandoned }}
               </p>
@@ -99,9 +99,9 @@ import { complianceTextColor } from '../habits/habits-heatmap.helper';
             @if (nearestDeadlineDays() !== null) {
               <span
                 data-testid="goal-nearest-deadline-badge"
-                class="inline-flex items-center gap-1.5 rounded-lg border-[1.5px] px-2.5 py-1 font-mono text-xs font-bold transition-colors"
-                [style.background-color]="nearestDeadlineDays()! < 0 ? 'var(--surface-aux)' : 'var(--bg-primary)'"
-                [style.border-color]="nearestDeadlineDays()! < 0 ? 'var(--accent-color)' : 'var(--border-subtle)'"
+                class="glass-control inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-xs font-bold transition-colors"
+                [style.background-color]="nearestDeadlineDays()! < 0 ? 'var(--surface-aux)' : null"
+                [style.border-color]="nearestDeadlineDays()! < 0 ? 'var(--accent-color)' : null"
                 [style.color]="nearestDeadlineDays()! < 0 ? 'var(--accent-color)' : 'var(--text-primary)'"
               >
                 <app-line-icon name="calendar" [size]="12" />

@@ -22,6 +22,13 @@ export class UserConfigStoreService {
     this.configSignal.set(config);
     this.i18n.setLanguage(config.language);
     this.themeAccent.setAccentColor(config.accentColor);
+    if (typeof config.glassIntensity === 'number') {
+      this.themeAccent.setGlassIntensity(config.glassIntensity);
+    } else if (config.surfaceStyle === 'solid') {
+      this.themeAccent.setGlassIntensity(0);
+    } else if (config.surfaceStyle === 'glass') {
+      this.themeAccent.setSurfaceStyle('glass');
+    }
     if (typeof document !== 'undefined') {
       document.documentElement.style.setProperty(
         '--journal-font',
@@ -40,10 +47,25 @@ export class UserConfigStoreService {
   async update(patch: UserConfigUpdate): Promise<UserConfig> {
     this.savingSignal.set(true);
     this.errorSignal.set(null);
+    if (typeof patch.glassIntensity === 'number') {
+      this.themeAccent.setGlassIntensity(patch.glassIntensity);
+    } else if (patch.surfaceStyle) {
+      this.themeAccent.setSurfaceStyle(patch.surfaceStyle);
+    }
     try {
       const updated = await this.gateway.update(patch);
-      this.applyConfig(updated);
-      return updated;
+      const merged: UserConfig = {
+        ...updated,
+        ...(typeof patch.glassIntensity === 'number' &&
+        typeof updated.glassIntensity !== 'number'
+          ? { glassIntensity: patch.glassIntensity }
+          : {}),
+        ...(patch.surfaceStyle && !updated.surfaceStyle
+          ? { surfaceStyle: patch.surfaceStyle }
+          : {}),
+      };
+      this.applyConfig(merged);
+      return merged;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown config error';
       this.errorSignal.set(message);

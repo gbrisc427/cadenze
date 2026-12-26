@@ -27,6 +27,8 @@ describe('ConfigFsAdapter & UserConfig use-cases', () => {
     const readBack = await adapter.readConfig(vaultRoot);
     expect(readBack).not.toBeNull();
     expect(readBack?.accentColor).toBe(BRAND_COLORS.accentDefault);
+    expect(readBack?.surfaceStyle).toBe('glass');
+    expect(readBack?.glassIntensity).toBe(70);
     expect(readBack?.language).toBe('es');
     expect(readBack?.sectionSeparator).toBe(DEFAULT_SECTION_SEPARATOR);
   });
@@ -48,6 +50,8 @@ describe('ConfigFsAdapter & UserConfig use-cases', () => {
       {
         username: 'Gabo',
         language: 'en',
+        surfaceStyle: 'solid',
+        glassIntensity: 0,
         accentColor: '#6BBF9B',
         sectionSeparator: '---',
       },
@@ -57,11 +61,32 @@ describe('ConfigFsAdapter & UserConfig use-cases', () => {
 
     expect(updated.username).toBe('Gabo');
     expect(updated.language).toBe('en');
+    expect(updated.surfaceStyle).toBe('solid');
+    expect(updated.glassIntensity).toBe(0);
     expect(updated.accentColor).toBe('#6BBF9B');
     expect(updated.sectionSeparator).toBe('---');
 
+    const maxGlass = await updateUserConfig(
+      { surfaceStyle: 'glass', glassIntensity: 100 },
+      appStatePort,
+      configPort,
+    );
+    expect(maxGlass.glassIntensity).toBe(100);
+
     await expect(
       updateUserConfig({ accentColor: 'not-a-hex' }, appStatePort, configPort),
+    ).rejects.toThrow();
+
+    await expect(
+      updateUserConfig({ surfaceStyle: 'neon' as never }, appStatePort, configPort),
+    ).rejects.toThrow();
+
+    await expect(
+      updateUserConfig({ glassIntensity: -1 }, appStatePort, configPort),
+    ).rejects.toThrow();
+
+    await expect(
+      updateUserConfig({ glassIntensity: 101 }, appStatePort, configPort),
     ).rejects.toThrow();
   });
 });

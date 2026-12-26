@@ -1,7 +1,7 @@
-<div class="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-primary)] text-[var(--text-primary)]">
+<div class="flex h-screen w-screen flex-col overflow-hidden bg-[var(--bg-rail)] text-[var(--text-primary)]">
   <!-- Integrated titlebar matching navbar background (--bg-rail) -->
   <header
-    class="app-drag-region flex h-[44px] shrink-0 select-none items-center justify-between gap-3 bg-[var(--bg-rail)] px-3.5"
+    class="app-drag-region flex h-[44px] shrink-0 select-none items-center justify-between gap-3 bg-transparent px-3.5"
   >
     <!-- Left: macOS traffic lights clearance + Antigravity left panel toggle + vault name -->
     <div class="app-no-drag flex min-w-0 items-center gap-2 pl-[72px]">
@@ -12,9 +12,9 @@
           (click)="shortcuts.toggleLeftSidebar()"
           [title]="(isManualRoute() ? i18n.t().ui.toggleManualIndex : i18n.t().journal.toggleSidebar) + ' (' + shortcuts.modKeyLabel + 'B)'"
           [attr.aria-label]="isManualRoute() ? i18n.t().ui.toggleManualIndex : i18n.t().journal.toggleSidebar"
-          [class.bg-[var(--bg-elevated)]]="shortcuts.leftSidebarOpen()"
+          [class.glass-nav-active]="shortcuts.leftSidebarOpen()"
           [class.text-[var(--accent-color)]]="shortcuts.leftSidebarOpen()"
-          class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+          class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--glass-control-hover-bg)] hover:text-[var(--text-primary)]"
         >
           <app-line-icon name="panel-left" [size]="16" [filled]="shortcuts.leftSidebarOpen()" />
         </button>
@@ -34,7 +34,7 @@
         data-testid="topbar-search"
         (click)="shortcuts.toggleCommandPalette()"
         [attr.aria-label]="i18n.t().ui.shortcutPalette"
-        class="flex w-64 max-w-[36vw] cursor-pointer items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)]/70 px-2.5 py-1 text-[11px] text-[var(--text-muted)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+        class="glass-control flex w-64 max-w-[36vw] cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
       >
         <span class="flex min-w-0 items-center gap-2">
           <app-line-icon name="search" [size]="13" />
@@ -51,7 +51,7 @@
         data-testid="topbar-lang"
         (click)="switchLanguage(i18n.language() === 'es' ? 'en' : 'es')"
         [title]="i18n.language() === 'es' ? 'Switch to English' : 'Cambiar a Español'"
-        class="h-7 cursor-pointer rounded-md px-2 font-mono text-[10px] font-bold uppercase text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--accent-color)]"
+        class="h-7 cursor-pointer rounded-md px-2 font-mono text-[10px] font-bold uppercase text-[var(--text-muted)] transition-colors hover:bg-[var(--glass-control-hover-bg)] hover:text-[var(--accent-color)]"
       >
         {{ i18n.language() }}
       </button>
@@ -62,7 +62,7 @@
         (click)="shortcuts.toggleShortcutsModal()"
         [title]="i18n.t().ui.profileShortcuts + ' (' + shortcuts.modKeyLabel + '/)'"
         [attr.aria-label]="i18n.t().ui.profileShortcuts"
-        class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+        class="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--glass-control-hover-bg)] hover:text-[var(--text-primary)]"
       >
         <app-line-icon name="keyboard" [size]="15" />
       </button>
@@ -74,9 +74,9 @@
           (click)="shortcuts.toggleRightInspector()"
           [title]="(isAnalyticsRoute() ? i18n.t().analytics.toggleGallery : i18n.t().habits.togglePanel) + ' (' + shortcuts.modKeyLabel + 'I)'"
           [attr.aria-label]="isAnalyticsRoute() ? i18n.t().analytics.toggleGallery : i18n.t().habits.togglePanel"
-          [class.bg-[var(--bg-elevated)]]="shortcuts.rightInspectorOpen()"
+          [class.glass-nav-active]="shortcuts.rightInspectorOpen()"
           [class.text-[var(--accent-color)]]="shortcuts.rightInspectorOpen()"
-          class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+          class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--glass-control-hover-bg)] hover:text-[var(--text-primary)]"
         >
           <app-line-icon name="panel-right" [size]="16" [filled]="shortcuts.rightInspectorOpen()" />
         </button>
@@ -87,72 +87,72 @@
   <div class="flex min-h-0 flex-1 overflow-hidden">
     <!-- Minimalist left rail: 5 dynamic line-md icons (active = lighter bg + filled accent icon) -->
     <aside
-      class="relative z-30 flex h-full w-14 shrink-0 flex-col items-center justify-between bg-[var(--bg-rail)] py-3"
+      class="relative z-30 flex h-full w-14 shrink-0 flex-col items-center justify-between bg-transparent py-3"
     >
       <div class="flex flex-col items-center gap-2">
         @if (vaultStore.hasVault()) {
           <nav class="flex flex-col items-center gap-1.5" aria-label="Primary navigation">
             <a
               routerLink="/dashboard"
-              routerLinkActive="bg-[var(--bg-elevated)] text-[var(--accent-color)]"
+              routerLinkActive="glass-nav-active text-[var(--accent-color)]"
               #rlaDashboard="routerLinkActive"
               [attr.aria-label]="i18n.t().nav.dashboard"
-              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--glass-control-hover-bg)] hover:text-[var(--text-primary)]"
             >
               <app-line-icon name="journal" [size]="20" [filled]="rlaDashboard.isActive" />
-              <span class="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+              <span class="glass-tooltip pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
                 {{ i18n.t().nav.dashboard }}
               </span>
             </a>
 
             <a
               routerLink="/habits"
-              routerLinkActive="bg-[var(--bg-elevated)] text-[var(--accent-color)]"
+              routerLinkActive="glass-nav-active text-[var(--accent-color)]"
               #rlaHabits="routerLinkActive"
               [attr.aria-label]="i18n.t().habits.title"
-              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--glass-control-hover-bg)] hover:text-[var(--text-primary)]"
             >
               <app-line-icon name="habits" [size]="20" [filled]="rlaHabits.isActive" />
-              <span class="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+              <span class="glass-tooltip pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
                 {{ i18n.t().habits.title }}
               </span>
             </a>
 
             <a
               routerLink="/states"
-              routerLinkActive="bg-[var(--bg-elevated)] text-[var(--accent-color)]"
+              routerLinkActive="glass-nav-active text-[var(--accent-color)]"
               #rlaStates="routerLinkActive"
               [attr.aria-label]="i18n.t().states.title"
-              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--glass-control-hover-bg)] hover:text-[var(--text-primary)]"
             >
               <app-line-icon name="states" [size]="20" [filled]="rlaStates.isActive" />
-              <span class="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+              <span class="glass-tooltip pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
                 {{ i18n.t().states.title }}
               </span>
             </a>
 
             <a
               routerLink="/goals"
-              routerLinkActive="bg-[var(--bg-elevated)] text-[var(--accent-color)]"
+              routerLinkActive="glass-nav-active text-[var(--accent-color)]"
               #rlaGoals="routerLinkActive"
               [attr.aria-label]="i18n.t().goals.title"
-              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--glass-control-hover-bg)] hover:text-[var(--text-primary)]"
             >
               <app-line-icon name="goals" [size]="20" [filled]="rlaGoals.isActive" />
-              <span class="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+              <span class="glass-tooltip pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
                 {{ i18n.t().goals.title }}
               </span>
             </a>
 
             <a
               routerLink="/analytics"
-              routerLinkActive="bg-[var(--bg-elevated)] text-[var(--accent-color)]"
+              routerLinkActive="glass-nav-active text-[var(--accent-color)]"
               #rlaAnalytics="routerLinkActive"
               [attr.aria-label]="i18n.t().nav.analytics"
-              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              class="group relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--glass-control-hover-bg)] hover:text-[var(--text-primary)]"
             >
               <app-line-icon name="analytics" [size]="20" [filled]="rlaAnalytics.isActive" />
-              <span class="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
+              <span class="glass-tooltip pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover:opacity-100">
                 {{ i18n.t().nav.analytics }}
               </span>
             </a>
@@ -166,7 +166,7 @@
             type="button"
             (click)="profilePopoverOpen.set(!profilePopoverOpen())"
             [attr.aria-label]="cfg.username"
-            class="group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-[var(--border-strong)] bg-[var(--surface-aux)] font-mono text-xs font-bold uppercase text-[var(--text-primary)] transition-transform hover:scale-105"
+            class="group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-aux)] font-mono text-xs font-bold uppercase text-[var(--text-primary)] shadow-[inset_0_1px_0_rgba(238,227,225,0.22),0_4px_12px_-4px_rgba(0,0,0,0.6)] transition-transform hover:scale-105"
           >
             {{ cfg.username.slice(0, 1) }}
             <span
