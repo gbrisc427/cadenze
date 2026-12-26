@@ -120,6 +120,18 @@ export interface TranslationDictionary {
     weeklyOption: string;
     monthlyOption: string;
     thresholdLabel: string;
+    thresholdDailyLabel: string;
+    thresholdWeeklyLabel: string;
+    thresholdMonthlyLabel: string;
+    periodThisWeek: string;
+    periodThisMonth: string;
+    periodWeekShort: string;
+    periodMonthShort: string;
+    doneThisWeek: string;
+    doneThisMonth: string;
+    streakUnitDay: string;
+    streakUnitWeek: string;
+    streakUnitMonth: string;
     unitLabel: string;
     unitPlaceholder: string;
     save: string;
@@ -572,6 +584,18 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       weeklyOption: 'Semanal',
       monthlyOption: 'Mensual',
       thresholdLabel: 'Umbral mínimo',
+      thresholdDailyLabel: 'Objetivo diario',
+      thresholdWeeklyLabel: 'Objetivo semanal',
+      thresholdMonthlyLabel: 'Objetivo mensual',
+      periodThisWeek: 'esta semana',
+      periodThisMonth: 'este mes',
+      periodWeekShort: 'sem',
+      periodMonthShort: 'mes',
+      doneThisWeek: 'Cumplido esta semana',
+      doneThisMonth: 'Cumplido este mes',
+      streakUnitDay: 'd',
+      streakUnitWeek: 's',
+      streakUnitMonth: 'm',
       unitLabel: 'Unidad (opcional)',
       unitPlaceholder: 'Ej. pág, vasos',
       save: 'Guardar',
@@ -1022,6 +1046,18 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       weeklyOption: 'Weekly',
       monthlyOption: 'Monthly',
       thresholdLabel: 'Minimum threshold',
+      thresholdDailyLabel: 'Daily target',
+      thresholdWeeklyLabel: 'Weekly target',
+      thresholdMonthlyLabel: 'Monthly target',
+      periodThisWeek: 'this week',
+      periodThisMonth: 'this month',
+      periodWeekShort: 'wk',
+      periodMonthShort: 'mo',
+      doneThisWeek: 'Done this week',
+      doneThisMonth: 'Done this month',
+      streakUnitDay: 'd',
+      streakUnitWeek: 'w',
+      streakUnitMonth: 'm',
       unitLabel: 'Unit (optional)',
       unitPlaceholder: 'e.g. pages, cups',
       save: 'Save',

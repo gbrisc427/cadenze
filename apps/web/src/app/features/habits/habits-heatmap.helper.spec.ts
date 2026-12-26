@@ -3,6 +3,7 @@ import type { HabitAnalyticsSummary, HabitDefinition, HeatmapCell } from '@caden
 import {
   buildCollectiveHeatmap,
   buildHabitMiniHeatmap,
+  clampHeatmapRangeForRecurrence,
   complianceTextColor,
   computeCollectiveCompliance,
   computeCollectiveLevel,
@@ -225,5 +226,125 @@ describe('habits-heatmap.helper', () => {
 
     const movedBackward = reorderHabitIds(all, ['a', 'c', 'd'], ['a', 'b', 'c', 'd'], 'd', 'a');
     expect(movedBackward).toEqual(['d', 'b', 'a', 'c']);
+  });
+
+  it('counts WEEKLY and MONTHLY habits as completed across their entire elapsed period in collective heatmap', () => {
+    const today = '2026-12-24'; // Thursday of ISO week 2026-12-21..2026-12-27
+    const weekly = makeHabit('w1', '2026-12-21T00:00:00.000Z', {
+      modality: 'BOOLEAN',
+      recurrence: 'WEEKLY',
+    });
+    const map = new Map<string, HabitAnalyticsSummary>([
+      [weekly.id, makeSummary(weekly, ['2026-12-22'])], // Tuesday
+    ]);
+
+    const collective = buildCollectiveHeatmap([weekly], map, today, 'es');
+    const thuCell = collective.cells.find((c) => c.date === '2026-12-24');
+    expect(thuCell?.completedCount).toBe(1);
+    expect(thuCell?.percent).toBe(100);
+    expect(computeCollectiveStreak([weekly], map, today)).toBe(4);
+  });
+
+  it('clamps heatmap range by habit recurrence and resolves global vs custom filter', () => {
+    expect(clampHeatmapRangeForRecurrence('WEEK', 'DAILY')).toBe('WEEK');
+    expect(clampHeatmapRangeForRecurrence('MONTH', 'DAILY')).toBe('MONTH');
+    expect(clampHeatmapRangeForRecurrence('YEAR', 'DAILY')).toBe('YEAR');
+
+    expect(clampHeatmapRangeForRecurrence('WEEK', 'WEEKLY')).toBe('MONTH');
+    expect(clampHeatmapRangeForRecurrence('MONTH', 'WEEKLY')).toBe('MONTH');
+    expect(clampHeatmapRangeForRecurrence('YEAR', 'WEEKLY')).toBe('YEAR');
+
+    expect(clampHeatmapRangeForRecurrence('WEEK', 'MONTHLY')).toBe('YEAR');
+    expect(clampHeatmapRangeForRecurrence('MONTH', 'MONTHLY')).toBe('YEAR');
+    expect(clampHeatmapRangeForRecurrence('YEAR', 'MONTHLY')).toBe('YEAR');
+
+    expect(resolveEffectiveHeatmapRange('WEEK', 'YEAR', 'DAILY')).toBe('WEEK');
+    expect(resolveEffectiveHeatmapRange('WEEK', 'YEAR', 'WEEKLY')).toBe('MONTH');
+    expect(resolveEffectiveHeatmapRange('MONTH', 'WEEK', 'MONTHLY')).toBe('YEAR');
+    expect(resolveEffectiveHeatmapRange('CUSTOM', 'WEEK', 'WEEKLY')).toBe('MONTH');
+    expect(resolveEffectiveHeatmapRange('CUSTOM', 'MONTH', 'MONTHLY')).toBe('YEAR');
+    expect(resolveEffectiveHeatmapRange('CUSTOM', undefined)).toBe('WEEK');
+  });
+
+  it('fills the entire ISO week for completed WEEKLY habits and highlights only logged days', () => {
+    const today = '2026-12-24'; // Thursday of ISO week 2026-12-21..2026-12-27
+    const weeklyBool = makeHabit('wb', '2026-12-01T00:00:00.000Z', {
+      modality: 'BOOLEAN',
+      recurrence: 'WEEKLY',
+    });
+    const boolSummary = makeSummary(weeklyBool, ['2026-12-22']); // Tuesday
+
+    // Range WEEK clamps to MONTH for WEEKLY habits
+    const month = buildHabitMiniHeatmap(boolSummary, 'WEEK', today, today, 'es', weeklyBool);
+    expect(month.range).toBe('MONTH');
+    expect(month.cells).toHaveLength(31);
+
+    // Every day of ISO week Dec 21..27 is filled & marked periodCompleted
+    for (let day = 21; day <= 27; day += 1) {
+      const cell = month.cells.find((c) => c.date === `2026-12-${day}`);
+      expect(cell?.isPeriodCompleted).toBe(true);
+      expect(cell?.level).toBe(4);
+      expect(cell?.isLoggedDay).toBe(day === 22);
+    }
+    // Previous week (e.g. Dec 20) stays empty
+    const prevCell = month.cells.find((c) => c.date === '2026-12-20');
+    expect(prevCell?.isPeriodCompleted).toBe(false);
+    expect(prevCell?.level).toBe(0);
+    expect(prevCell?.isLoggedDay).toBe(false);
+
+    // YEAR view also fills the full week and flags only logged days
+    const year = buildHabitMiniHeatmap(boolSummary, 'YEAR', today, today, 'es', weeklyBool);
+    expect(year.range).toBe('YEAR');
+    expect(year.cells.find((c) => c.date === '2026-12-22')?.isLoggedDay).toBe(true);
+    expect(year.cells.find((c) => c.date === '2026-12-26')?.isPeriodCompleted).toBe(true);
+    expect(year.cells.find((c) => c.date === '2026-12-26')?.isLoggedDay).toBe(false);
+
+    // Partial discrete weekly habit: only logged days show partial level, rest stay empty
+    const weeklyRun = makeHabit('wr', '2026-12-01T00:00:00.000Z', {
+      modality: 'DISCRETE',
+      recurrence: 'WEEKLY',
+      targetThreshold: 20,
+      unit: 'km',
+    });
+    const runSummary: HabitAnalyticsSummary = {
+      ...makeSummary(weeklyRun, []),
+      allEntries: [
+        { date: '2026-12-21', completed: false, value: 8, level: 2 },
+        { date: '2026-12-23', completed: false, value: 4, level: 1 },
+      ],
+    };
+
+    const m60 = computeHabitPeriodMetrics(weeklyRun, runSummary, 'WEEK', today, today);
+    expect(m60.complianceRate).toBe(60);
+
+    const partialMonth = buildHabitMiniHeatmap(runSummary, 'MONTH', today, today, 'es', weeklyRun);
+    expect(partialMonth.cells.find((c) => c.date === '2026-12-21')?.isLoggedDay).toBe(true);
+    expect(partialMonth.cells.find((c) => c.date === '2026-12-21')?.level).toBeGreaterThan(0);
+    expect(partialMonth.cells.find((c) => c.date === '2026-12-21')?.isPeriodCompleted).toBe(false);
+    expect(partialMonth.cells.find((c) => c.date === '2026-12-22')?.isLoggedDay).toBe(false);
+    expect(partialMonth.cells.find((c) => c.date === '2026-12-22')?.level).toBe(0);
+  });
+
+  it('fills the entire month in YEAR view for completed MONTHLY habits and highlights only logged days', () => {
+    const today = '2026-12-24';
+    const monthly = makeHabit('mo', '2026-01-01T00:00:00.000Z', {
+      modality: 'BOOLEAN',
+      recurrence: 'MONTHLY',
+    });
+    const summary = makeSummary(monthly, ['2026-12-05']);
+
+    // WEEK and MONTH clamp to YEAR for MONTHLY habits
+    const clampedFromWeek = buildHabitMiniHeatmap(summary, 'WEEK', today, today, 'es', monthly);
+    expect(clampedFromWeek.range).toBe('YEAR');
+    const clampedFromMonth = buildHabitMiniHeatmap(summary, 'MONTH', today, today, 'es', monthly);
+    expect(clampedFromMonth.range).toBe('YEAR');
+
+    const decCells = clampedFromWeek.cells.filter((c) => c.date.startsWith('2026-12-'));
+    expect(decCells).toHaveLength(31);
+    expect(decCells.every((c) => c.isPeriodCompleted && c.level === 4)).toBe(true);
+    expect(decCells.filter((c) => c.isLoggedDay).map((c) => c.date)).toEqual(['2026-12-05']);
+
+    const novCells = clampedFromWeek.cells.filter((c) => c.date.startsWith('2026-11-'));
+    expect(novCells.every((c) => !c.isPeriodCompleted && c.level === 0 && !c.isLoggedDay)).toBe(true);
   });
 });

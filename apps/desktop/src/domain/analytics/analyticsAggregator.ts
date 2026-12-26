@@ -14,6 +14,10 @@ import type {
   StateDefinition,
   StateMonthlyBucket,
 } from '@cadenze/shared';
+import {
+  computeHabitPeriodConsistency,
+  computeHabitPeriodStreaks,
+} from '../habit/habitRules';
 import { computeMonthlyStateStats } from '../state/stateRules';
 
 export interface HabitDateEntry {
@@ -83,16 +87,6 @@ function buildHeatmapRange(
   });
 }
 
-function computeExpectedDaysInWindow(habit: HabitDefinition, windowDays: number): number {
-  if (habit.recurrence === 'DAILY') {
-    return windowDays;
-  }
-  if (habit.recurrence === 'WEEKLY') {
-    return Math.max(1, Math.min(windowDays, Math.round((habit.targetThreshold * windowDays) / 7)));
-  }
-  return Math.max(1, Math.round((habit.targetThreshold * windowDays) / 30));
-}
-
 /**
  * Calcula rachas multi-mes, consistencia de 30 dias y matrices mensual/anual de calor (TF-I5-03).
  */
@@ -110,46 +104,8 @@ export function computeHabitAnalyticsSummary(
     }
   }
 
-  const sortedCompleted = Array.from(completedDates).sort((a, b) => a.localeCompare(b));
-  let maxStreak = 0;
-  let running = 0;
-  let previousDate: string | null = null;
-
-  for (const date of sortedCompleted) {
-    if (previousDate !== null && addDaysUtc(previousDate, 1) === date) {
-      running += 1;
-    } else {
-      running = 1;
-    }
-    if (running > maxStreak) {
-      maxStreak = running;
-    }
-    previousDate = date;
-  }
-
-  let currentStreak = 0;
-  let cursor = today;
-  // Mantiene viva la racha si hoy aun no se registra pero ayer si se completo.
-  if (!completedDates.has(cursor) && completedDates.has(addDaysUtc(cursor, -1))) {
-    cursor = addDaysUtc(cursor, -1);
-  }
-  while (completedDates.has(cursor)) {
-    currentStreak += 1;
-    cursor = addDaysUtc(cursor, -1);
-  }
-
-  const windowStart = addDaysUtc(today, -29);
-  let completedInWindow = 0;
-  for (const date of completedDates) {
-    if (date >= windowStart && date <= today) {
-      completedInWindow += 1;
-    }
-  }
-  const expectedInWindow = computeExpectedDaysInWindow(habit, 30);
-  const consistencyRate = Math.min(
-    100,
-    Math.round((completedInWindow / Math.max(1, expectedInWindow)) * 1000) / 10,
-  );
+  const { currentStreak, maxStreak } = computeHabitPeriodStreaks(habit, entriesByDate, today);
+  const consistencyRate = computeHabitPeriodConsistency(habit, entriesByDate, today, 30);
 
   const monthLastDay = pad2(getDaysInMonthUtc(month));
   const monthlyHeatmap = buildHeatmapRange(

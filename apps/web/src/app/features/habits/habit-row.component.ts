@@ -34,8 +34,15 @@ import { RollingCounterComponent } from '../../shared/ui/rolling-counter.compone
                 [style.transform]="isCompleted() ? 'translateX(19px)' : 'translateX(0)'"
               ></span>
             </span>
-            <span class="truncate text-xs font-semibold text-[var(--text-primary)]">
-              {{ item().habit.name }}
+            <span class="flex min-w-0 items-center gap-1.5">
+              <span class="truncate text-xs font-semibold text-[var(--text-primary)]">
+                {{ item().habit.name }}
+              </span>
+              @if (isPeriodHabit()) {
+                <span class="shrink-0 rounded bg-[var(--bg-elevated)] px-1 py-0.5 font-mono text-[9px] font-bold uppercase text-[var(--text-muted)]">
+                  {{ periodShortLabel() }}
+                </span>
+              }
             </span>
           </button>
 
@@ -74,16 +81,23 @@ import { RollingCounterComponent } from '../../shared/ui/rolling-counter.compone
                   [style.color]="isCompleted() ? 'var(--accent-color)' : 'var(--text-muted)'"
                 />
               }
-              <span>{{ currentStreak() }}d</span>
+              <span>{{ currentStreak() }}{{ streakSuffix() }}</span>
             </span>
           </div>
         </div>
       } @else {
-        <div class="space-y-3">
+        <div class="space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <p class="min-w-0 truncate text-xs font-semibold text-[var(--text-primary)]">
-              {{ item().habit.name }}
-            </p>
+            <div class="flex min-w-0 items-center gap-1.5">
+              <p class="min-w-0 truncate text-xs font-semibold text-[var(--text-primary)]">
+                {{ item().habit.name }}
+              </p>
+              @if (isPeriodHabit()) {
+                <span class="shrink-0 rounded bg-[var(--bg-elevated)] px-1 py-0.5 font-mono text-[9px] font-bold uppercase text-[var(--text-muted)]">
+                  {{ periodShortLabel() }}
+                </span>
+              }
+            </div>
             <div class="flex shrink-0 items-center gap-1.5">
               <div class="pointer-events-none flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100">
                 <button
@@ -119,17 +133,38 @@ import { RollingCounterComponent } from '../../shared/ui/rolling-counter.compone
                     [style.color]="isCompleted() ? 'var(--accent-color)' : 'var(--text-muted)'"
                   />
                 }
-                <span>{{ currentStreak() }}d</span>
+                <span>{{ currentStreak() }}{{ streakSuffix() }}</span>
               </span>
             </div>
           </div>
 
           <app-rolling-counter
             [value]="currentValue()"
-            [threshold]="item().habit.targetThreshold"
+            [threshold]="counterThreshold()"
             [unit]="item().habit.unit ?? ''"
             (valueChange)="changeValue.emit($event)"
           />
+
+          @if (isPeriodHabit()) {
+            <div data-testid="habit-row-period-progress" class="flex flex-col gap-1 pt-0.5">
+              <div class="flex items-center justify-between font-mono text-[10px] leading-none">
+                <span
+                  class="font-semibold"
+                  [style.color]="isCompleted() ? 'var(--accent-color)' : 'var(--text-muted)'"
+                >
+                  {{ periodCurrentValue() }}/{{ periodTargetValue() }}@if (item().habit.unit) { {{ item().habit.unit }}}
+                </span>
+                <span class="uppercase text-[var(--text-muted)]">{{ periodShortLabel() }}</span>
+              </div>
+              <div class="h-1 w-full overflow-hidden rounded-full bg-[rgba(238,227,225,0.12)]">
+                <div
+                  class="h-full rounded-full transition-all duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  [style.width.%]="periodPercent()"
+                  [style.background-color]="isCompleted() ? 'var(--accent-color)' : 'color-mix(in srgb, var(--accent-color) 72%, var(--surface-aux))'"
+                ></div>
+              </div>
+            </div>
+          }
         </div>
       }
     </div>
@@ -144,7 +179,38 @@ export class HabitRowComponent {
   readonly edit = output<void>();
   readonly remove = output<void>();
 
-  readonly isCompleted = computed(() => this.item().entry?.completed ?? false);
+  readonly periodProgress = computed(() => this.item().periodProgress ?? null);
+  readonly isPeriodHabit = computed(() => this.item().habit.recurrence !== 'DAILY');
+  readonly isCompleted = computed(
+    () => this.periodProgress()?.completed ?? this.item().entry?.completed ?? false,
+  );
   readonly currentValue = computed(() => this.item().entry?.value ?? 0);
+  readonly periodCurrentValue = computed(
+    () => this.periodProgress()?.currentValue ?? this.currentValue(),
+  );
+  readonly periodTargetValue = computed(
+    () => this.periodProgress()?.targetValue ?? this.item().habit.targetThreshold,
+  );
+  readonly periodPercent = computed(() =>
+    Math.min(100, Math.round((this.periodCurrentValue() / Math.max(1, this.periodTargetValue())) * 100)),
+  );
+  readonly counterThreshold = computed(() => {
+    if (!this.isPeriodHabit()) {
+      return this.item().habit.targetThreshold;
+    }
+    const otherDays = Math.max(0, this.periodCurrentValue() - this.currentValue());
+    return Math.max(1, this.periodTargetValue() - otherDays);
+  });
+  readonly periodShortLabel = computed(() => {
+    const t = this.i18n.t().habits;
+    return this.item().habit.recurrence === 'MONTHLY' ? t.periodMonthShort : t.periodWeekShort;
+  });
+  readonly streakSuffix = computed(() => {
+    const t = this.i18n.t().habits;
+    const rec = this.item().habit.recurrence;
+    if (rec === 'WEEKLY') return t.streakUnitWeek;
+    if (rec === 'MONTHLY') return t.streakUnitMonth;
+    return t.streakUnitDay;
+  });
   readonly currentStreak = computed(() => this.item().monthlyStats.currentStreak);
 }

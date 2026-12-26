@@ -259,7 +259,11 @@ export class DashboardComponent implements OnInit {
 
     if (habitsRes.status === 'fulfilled') {
       this.habitsTotal.set(habitsRes.value.items.length);
-      this.habitsDone.set(habitsRes.value.items.filter((i) => i.entry?.completed).length);
+      this.habitsDone.set(
+        habitsRes.value.items.filter(
+          (i) => i.periodProgress?.completed ?? i.entry?.completed ?? false,
+        ).length,
+      );
     }
 
     if (statesRes.status === 'fulfilled') {

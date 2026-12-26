@@ -10,6 +10,7 @@ import { RollingCounterComponent } from '../../shared/ui/rolling-counter.compone
 import { RollingNumberComponent } from '../../shared/ui/rolling-number.component';
 import {
   buildHabitMiniHeatmap,
+  clampHeatmapRangeForRecurrence,
   complianceTextColor,
   computeHabitPeriodMetrics,
   individualLevelColor,
@@ -34,39 +35,75 @@ import {
       <div class="flex items-start justify-between gap-2 @[260px]:gap-4">
         <div class="min-w-0 shrink-0 pt-0.5">
           @if (item().habit.modality === 'BOOLEAN') {
-            <button
-              type="button"
-              data-testid="habit-bool-toggle"
-              (click)="toggleBoolean.emit(!isCompleted())"
-              class="flex cursor-pointer items-center gap-2.5 text-left"
-              [attr.aria-label]="item().habit.name"
-            >
-              <span
-                class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-1 transition-colors duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-                [style.background-color]="isCompleted() ? 'var(--accent-color)' : 'var(--bg-elevated)'"
-                [style.border]="isCompleted() ? '1.5px solid var(--accent-color)' : '1.5px solid var(--border-strong)'"
+            <div class="flex flex-col gap-1.5">
+              <button
+                type="button"
+                data-testid="habit-bool-toggle"
+                (click)="toggleBoolean.emit(!isCompleted())"
+                class="flex cursor-pointer items-center gap-2.5 text-left"
+                [attr.aria-label]="item().habit.name"
               >
                 <span
-                  class="h-4 w-4 rounded-full transition-all duration-[240ms] ease-[cubic-bezier(0.34,1.38,0.64,1)]"
-                  [style.background-color]="isCompleted() ? 'var(--bg-primary)' : 'rgba(238,227,225,0.55)'"
-                  [style.transform]="isCompleted() ? 'translateX(19px)' : 'translateX(0)'"
-                ></span>
-              </span>
-            </button>
+                  class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-1 transition-colors duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  [style.background-color]="isCompleted() ? 'var(--accent-color)' : 'var(--bg-elevated)'"
+                  [style.border]="isCompleted() ? '1.5px solid var(--accent-color)' : '1.5px solid var(--border-strong)'"
+                >
+                  <span
+                    class="h-4 w-4 rounded-full transition-all duration-[240ms] ease-[cubic-bezier(0.34,1.38,0.64,1)]"
+                    [style.background-color]="isCompleted() ? 'var(--bg-primary)' : 'rgba(238,227,225,0.55)'"
+                    [style.transform]="isCompleted() ? 'translateX(19px)' : 'translateX(0)'"
+                  ></span>
+                </span>
+              </button>
+              @if (isPeriodHabit()) {
+                <span
+                  data-testid="habit-period-status"
+                  class="font-mono text-[10px] leading-tight"
+                  [style.color]="isCompleted() ? 'var(--accent-color)' : 'var(--text-muted)'"
+                >
+                  {{ periodBooleanCaption() }}
+                </span>
+              }
+            </div>
           } @else {
-            <app-rolling-counter
-              [value]="currentValue()"
-              [threshold]="item().habit.targetThreshold"
-              [unit]="item().habit.unit ?? ''"
-              (valueChange)="changeValue.emit($event)"
-            />
+            <div class="flex flex-col gap-1.5">
+              <app-rolling-counter
+                [value]="currentValue()"
+                [threshold]="counterThreshold()"
+                [unit]="item().habit.unit ?? ''"
+                (valueChange)="changeValue.emit($event)"
+              />
+              @if (isPeriodHabit()) {
+                <div data-testid="habit-period-progress" class="flex min-w-[140px] flex-col gap-1">
+                  <div class="flex items-center justify-between gap-2 font-mono text-[10px] leading-none">
+                    <span
+                      class="font-semibold"
+                      [style.color]="isCompleted() ? 'var(--accent-color)' : 'var(--text-primary)'"
+                    >
+                      {{ periodCurrentValue() }} / {{ periodTargetValue() }}@if (item().habit.unit) { {{ item().habit.unit }}}
+                    </span>
+                    <span class="uppercase text-[var(--text-muted)]">{{ periodShortLabel() }}</span>
+                  </div>
+                  <div class="h-1.5 w-full overflow-hidden rounded-full bg-[rgba(238,227,225,0.12)]">
+                    <div
+                      class="h-full rounded-full transition-all duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      [style.width.%]="periodPercent()"
+                      [style.background-color]="isCompleted() ? 'var(--accent-color)' : 'color-mix(in srgb, var(--accent-color) 72%, var(--surface-aux))'"
+                    ></div>
+                  </div>
+                </div>
+              }
+            </div>
           }
         </div>
 
-        <!-- Mini-heatmap -->
+        <!-- Unified calendar mini-heatmap -->
         <div class="flex min-w-0 flex-1 justify-end">
           @if (miniHeatmap().range === 'WEEK') {
-            <div class="flex items-center gap-1 @[250px]:gap-1.5" [attr.aria-label]="i18n.t().habits.rangeWeek">
+            <div
+              class="flex items-center gap-1 @[250px]:gap-1.5"
+              [attr.aria-label]="i18n.t().habits.rangeWeek"
+            >
               @for (cell of miniHeatmap().cells; track cell.date) {
                 <div class="flex flex-col items-center gap-1" [title]="cell.date + ' · ' + cell.value">
                   <span
@@ -98,8 +135,18 @@ import {
                   [title]="cell.date + ' · ' + cell.value"
                   class="block h-2.5 w-2.5 rounded-[3px] border transition-colors"
                   [style.background]="cellColor(cell.level)"
-                  [style.border-color]="cell.isSelected ? '#EEE3E1' : 'transparent'"
-                  [class.opacity-25]="cell.isFuture"
+                  [style.border-color]="
+                    isPeriodHabit()
+                      ? cell.isLoggedDay
+                        ? '#EEE3E1'
+                        : cell.isSelected
+                          ? 'rgba(238,227,225,0.45)'
+                          : 'transparent'
+                      : cell.isSelected
+                        ? '#EEE3E1'
+                        : 'transparent'
+                  "
+                  [class.opacity-25]="cell.isFuture && !cell.isPeriodCompleted"
                 ></span>
               }
             </div>
@@ -118,9 +165,29 @@ import {
                   height="3.5"
                   rx="0.9"
                   [attr.fill]="cellColor(cell.level)"
-                  [attr.stroke]="cell.isSelected ? '#EEE3E1' : 'none'"
-                  [attr.stroke-width]="cell.isSelected ? 0.9 : 0"
-                  [class.opacity-20]="cell.isFuture"
+                  [attr.stroke]="
+                    isPeriodHabit()
+                      ? cell.isLoggedDay
+                        ? '#EEE3E1'
+                        : cell.isSelected
+                          ? 'rgba(238,227,225,0.5)'
+                          : 'none'
+                      : cell.isSelected
+                        ? '#EEE3E1'
+                        : 'none'
+                  "
+                  [attr.stroke-width]="
+                    isPeriodHabit()
+                      ? cell.isLoggedDay
+                        ? 0.95
+                        : cell.isSelected
+                          ? 0.7
+                          : 0
+                      : cell.isSelected
+                        ? 0.9
+                        : 0
+                  "
+                  [class.opacity-20]="cell.isFuture && !cell.isPeriodCompleted"
                 >
                   <title>{{ cell.date }} · {{ cell.value }}</title>
                 </rect>
@@ -222,7 +289,7 @@ import {
                 [style.color]="isCompleted() ? 'var(--accent-color)' : 'var(--text-muted)'"
               />
             }
-            <app-rolling-number [value]="currentStreak()" suffix="d" />
+            <app-rolling-number [value]="currentStreak()" [suffix]="streakSuffix()" />
             <span class="glass-tooltip pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/metric:opacity-100">
               {{ i18n.t().habits.streakLabel }}
             </span>
@@ -248,17 +315,65 @@ export class HabitCardComponent {
   readonly edit = output<void>();
   readonly remove = output<void>();
 
-  readonly isCompleted = computed(() => this.item().entry?.completed ?? false);
+  protected readonly Math = Math;
+
+  readonly periodProgress = computed(() => this.item().periodProgress ?? null);
+  readonly isPeriodHabit = computed(() => this.item().habit.recurrence !== 'DAILY');
+  readonly isCompleted = computed(
+    () => this.periodProgress()?.completed ?? this.item().entry?.completed ?? false,
+  );
   readonly currentValue = computed(() => this.item().entry?.value ?? 0);
+  readonly periodCurrentValue = computed(
+    () => this.periodProgress()?.currentValue ?? this.currentValue(),
+  );
+  readonly periodTargetValue = computed(
+    () => this.periodProgress()?.targetValue ?? this.item().habit.targetThreshold,
+  );
+  readonly periodPercent = computed(() =>
+    Math.min(100, Math.round((this.periodCurrentValue() / Math.max(1, this.periodTargetValue())) * 100)),
+  );
+  readonly counterThreshold = computed(() => {
+    if (!this.isPeriodHabit()) {
+      return this.item().habit.targetThreshold;
+    }
+    const otherDays = Math.max(0, this.periodCurrentValue() - this.currentValue());
+    return Math.max(1, this.periodTargetValue() - otherDays);
+  });
+  readonly periodShortLabel = computed(() => {
+    const t = this.i18n.t().habits;
+    return this.item().habit.recurrence === 'MONTHLY' ? t.periodMonthShort : t.periodWeekShort;
+  });
+  readonly periodBooleanCaption = computed(() => {
+    const t = this.i18n.t().habits;
+    const isMonth = this.item().habit.recurrence === 'MONTHLY';
+    if (!this.isCompleted()) {
+      return isMonth ? t.periodThisMonth : t.periodThisWeek;
+    }
+    const doneOn = this.periodProgress()?.completedOnDate;
+    const label = isMonth ? t.doneThisMonth : t.doneThisWeek;
+    return doneOn ? `${label} · ${doneOn.slice(8, 10)}/${doneOn.slice(5, 7)}` : label;
+  });
+  readonly streakSuffix = computed(() => {
+    const t = this.i18n.t().habits;
+    const rec = this.item().habit.recurrence;
+    if (rec === 'WEEKLY') return t.streakUnitWeek;
+    if (rec === 'MONTHLY') return t.streakUnitMonth;
+    return t.streakUnitDay;
+  });
   readonly currentStreak = computed(() => this.item().monthlyStats.currentStreak);
+
+  readonly effectiveHeatmapRange = computed(() =>
+    clampHeatmapRangeForRecurrence(this.heatmapRange(), this.item().habit.recurrence),
+  );
 
   readonly miniHeatmap = computed(() =>
     buildHabitMiniHeatmap(
       this.summary(),
-      this.heatmapRange(),
+      this.effectiveHeatmapRange(),
       this.selectedDate(),
       this.todayDate(),
       this.i18n.language(),
+      this.item().habit,
     ),
   );
 
@@ -266,7 +381,7 @@ export class HabitCardComponent {
     computeHabitPeriodMetrics(
       this.item().habit,
       this.summary(),
-      this.heatmapRange(),
+      this.effectiveHeatmapRange(),
       this.selectedDate(),
       this.todayDate(),
     ),

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { archiveHabit } from '../application/use-cases/habit/archiveHabit';
 import { createHabit } from '../application/use-cases/habit/createHabit';
 import { deleteHabit } from '../application/use-cases/habit/deleteHabit';
+import { getHabitDayLogs } from '../application/use-cases/habit/getHabitDayLogs';
 import { listHabits } from '../application/use-cases/habit/listHabits';
 import { logHabitDay } from '../application/use-cases/habit/logHabitDay';
 import { updateHabit } from '../application/use-cases/habit/updateHabit';
@@ -160,5 +161,78 @@ describe('Habit use cases & monthly buckets (TF-I3-01..TF-I3-04)', () => {
 
     const listed = await listHabits({ includeArchived: false }, appStatePort, habitRepo);
     expect(listed.find((h) => h.id === created.id)?.heatmapRange).toBe('YEAR');
+  });
+
+  it('tracks WEEKLY boolean across month/year boundary and clears whole week when unchecked', async () => {
+    const { appStatePort, habitRepo } = await setupVault();
+    const janNow = new Date('2027-01-02T12:00:00');
+
+    const weeklyBool = await createHabit(
+      { name: 'Limpieza', modality: 'BOOLEAN', recurrence: 'WEEKLY', targetThreshold: 1 },
+      appStatePort,
+      habitRepo,
+      janNow,
+    );
+
+    // Mark completed on Tuesday Dec 29, 2026 (same ISO week as Friday Jan 1, 2027)
+    await logHabitDay(
+      { habitId: weeklyBool.id, date: '2026-12-29', completed: true },
+      appStatePort,
+      habitRepo,
+      janNow,
+    );
+
+    const friLogs = await getHabitDayLogs(
+      { date: '2027-01-01' },
+      appStatePort,
+      habitRepo,
+      janNow,
+    );
+    const friItem = friLogs.items.find((i) => i.habit.id === weeklyBool.id);
+    expect(friItem?.entry).toBeNull();
+    expect(friItem?.periodProgress?.completed).toBe(true);
+    expect(friItem?.periodProgress?.completedOnDate).toBe('2026-12-29');
+    expect(friItem?.monthlyStats.currentStreak).toBe(1);
+
+    // Unchecking on Friday clears Tuesday's Dec bucket entry too
+    await logHabitDay(
+      { habitId: weeklyBool.id, date: '2027-01-01', completed: false },
+      appStatePort,
+      habitRepo,
+      janNow,
+    );
+    const afterUncheck = await getHabitDayLogs(
+      { date: '2027-01-01' },
+      appStatePort,
+      habitRepo,
+      janNow,
+    );
+    expect(afterUncheck.items.find((i) => i.habit.id === weeklyBool.id)?.periodProgress?.completed).toBe(false);
+  });
+
+  it('accumulates WEEKLY discrete habit across days of the week', async () => {
+    const { appStatePort, habitRepo } = await setupVault();
+    const weekNow = new Date('2026-12-24T12:00:00');
+
+    const weeklyRun = await createHabit(
+      { name: 'Correr', modality: 'DISCRETE', recurrence: 'WEEKLY', targetThreshold: 20, unit: 'km' },
+      appStatePort,
+      habitRepo,
+      weekNow,
+    );
+
+    await logHabitDay({ habitId: weeklyRun.id, date: '2026-12-21', value: 8 }, appStatePort, habitRepo, weekNow);
+    await logHabitDay({ habitId: weeklyRun.id, date: '2026-12-23', value: 12 }, appStatePort, habitRepo, weekNow);
+
+    const thuLogs = await getHabitDayLogs({ date: '2026-12-24' }, appStatePort, habitRepo, weekNow);
+    const thuItem = thuLogs.items.find((i) => i.habit.id === weeklyRun.id);
+    expect(thuItem?.entry).toBeNull();
+    expect(thuItem?.periodProgress).toMatchObject({
+      currentValue: 20,
+      targetValue: 20,
+      completed: true,
+      streakUnit: 'w',
+    });
+    expect(thuItem?.monthlyStats.currentStreak).toBe(1);
   });
 });

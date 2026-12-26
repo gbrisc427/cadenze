@@ -405,7 +405,11 @@ export class HabitsPageComponent implements OnInit, OnDestroy {
   }
 
   effectiveRangeFor(habit: HabitDefinition): HabitHeatmapRange {
-    return resolveEffectiveHeatmapRange(this.globalHeatmapFilter(), habit.heatmapRange);
+    return resolveEffectiveHeatmapRange(
+      this.globalHeatmapFilter(),
+      habit.heatmapRange,
+      habit.recurrence,
+    );
   }
 
   async onDateChange(nextDate: string): Promise<void> {

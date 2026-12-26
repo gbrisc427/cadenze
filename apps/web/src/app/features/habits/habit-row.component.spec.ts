@@ -62,4 +62,50 @@ describe('HabitRowComponent streak badge & flame', () => {
     const badge = el.querySelector('[data-testid="habit-streak-badge"]') as HTMLElement;
     expect(badge.style.backgroundColor).toBe('var(--surface-aux)');
   });
+
+  it('shows weekly period progress bar and week streak unit for WEEKLY discrete habits', async () => {
+    await TestBed.configureTestingModule({ imports: [HabitRowComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(HabitRowComponent);
+    const weeklyDiscrete: HabitDayItem = {
+      habit: {
+        id: '22222222-2222-4222-8222-222222222222',
+        name: 'Correr',
+        modality: 'DISCRETE',
+        recurrence: 'WEEKLY',
+        targetThreshold: 20,
+        unit: 'km',
+        heatmapRange: 'WEEK',
+        archived: false,
+        createdAt: '2026-12-01T00:00:00.000Z',
+      },
+      entry: null,
+      monthlyStats: {
+        completedDays: 2,
+        totalVolume: 20,
+        adherenceRate: 100,
+        currentStreak: 3,
+        maxStreak: 3,
+      },
+      periodProgress: {
+        periodKey: '2026-W52',
+        periodStart: '2026-12-21',
+        periodEnd: '2026-12-27',
+        currentValue: 20,
+        targetValue: 20,
+        completed: true,
+        completedOnDate: '2026-12-23',
+        streakUnit: 'w',
+      },
+    };
+    fixture.componentRef.setInput('item', weeklyDiscrete);
+    fixture.detectChanges();
+
+    const el: HTMLElement = fixture.nativeElement;
+    const progress = el.querySelector('[data-testid="habit-row-period-progress"]') as HTMLElement;
+    expect(progress).not.toBeNull();
+    expect(progress.textContent).toContain('20/20');
+    const badge = el.querySelector('[data-testid="habit-streak-badge"]') as HTMLElement;
+    expect(badge.style.backgroundColor).toBe('var(--surface-aux)');
+    expect(badge.textContent?.trim()).toMatch(/^3[sw]$/);
+  });
 });

@@ -4,6 +4,7 @@ import type {
   HabitDefinition,
   HabitGlobalHeatmapFilter,
   HabitHeatmapRange,
+  HabitRecurrence,
   HabitSortMode,
   HeatmapCell,
 } from '@cadenze/shared';
@@ -46,6 +47,8 @@ export interface MiniHeatmapCell {
   level: number;
   isFuture: boolean;
   isSelected: boolean;
+  isLoggedDay: boolean;
+  isPeriodCompleted: boolean;
   shortDay?: string;
   col?: number;
   row?: number;
@@ -101,16 +104,31 @@ export function getMondayOfWeekUtc(dateKey: string): string {
 }
 
 /**
- * Resolves the effective mini-heatmap range for a habit card given the global filter.
+ * Clamps a heatmap range to the allowed options for a given habit recurrence:
+ * - DAILY: WEEK, MONTH, YEAR
+ * - WEEKLY: MONTH, YEAR (WEEK is disabled)
+ * - MONTHLY: YEAR only (WEEK and MONTH are disabled)
+ */
+export function clampHeatmapRangeForRecurrence(
+  range: HabitHeatmapRange,
+  recurrence: HabitRecurrence,
+): HabitHeatmapRange {
+  if (recurrence === 'MONTHLY') return 'YEAR';
+  if (recurrence === 'WEEKLY') return range === 'WEEK' ? 'MONTH' : range;
+  return range;
+}
+
+/**
+ * Resolves the effective mini-heatmap range for a habit card given the global filter
+ * and clamps it to the ranges allowed for the habit's recurrence.
  */
 export function resolveEffectiveHeatmapRange(
   globalFilter: HabitGlobalHeatmapFilter,
   habitRange: HabitHeatmapRange | undefined,
+  recurrence: HabitRecurrence = 'DAILY',
 ): HabitHeatmapRange {
-  if (globalFilter === 'CUSTOM') {
-    return habitRange ?? 'WEEK';
-  }
-  return globalFilter;
+  const raw = globalFilter === 'CUSTOM' ? (habitRange ?? 'WEEK') : globalFilter;
+  return clampHeatmapRangeForRecurrence(raw, recurrence);
 }
 
 export function computeCollectiveLevel(percent: number): CollectiveHeatmapLevel {
@@ -205,10 +223,12 @@ export function computeCollectiveCompliance(
 function buildCompletedByDateMap(
   activeHabits: ReadonlyArray<HabitDefinition>,
   analyticsMap: ReadonlyMap<string, HabitAnalyticsSummary>,
+  todayDate: string,
 ): Map<string, Set<string>> {
   const completedByDate = new Map<string, Set<string>>();
 
   const markCompleted = (date: string, habitId: string): void => {
+    if (date > todayDate) return;
     let set = completedByDate.get(date);
     if (!set) {
       set = new Set<string>();
@@ -221,19 +241,70 @@ function buildCompletedByDateMap(
     const summary = analyticsMap.get(habit.id);
     if (!summary) continue;
 
-    for (const cell of summary.allEntries ?? []) {
-      if (cell.completed) {
-        markCompleted(cell.date, habit.id);
+    const lookup = buildEntryLookup(summary);
+
+    if (habit.recurrence === 'DAILY') {
+      for (const cell of lookup.values()) {
+        if (cell.completed) {
+          markCompleted(cell.date, habit.id);
+        }
       }
+      continue;
     }
-    for (const cell of summary.monthlyHeatmap ?? []) {
-      if (cell.completed) {
-        markCompleted(cell.date, habit.id);
+
+    if (habit.recurrence === 'WEEKLY') {
+      const weeks = new Map<string, { anyCompleted: boolean; sum: number }>();
+      for (const cell of lookup.values()) {
+        if (cell.date > todayDate) continue;
+        const monday = getMondayOfWeekUtc(cell.date);
+        const acc = weeks.get(monday) ?? { anyCompleted: false, sum: 0 };
+        if (cell.completed) acc.anyCompleted = true;
+        acc.sum += cell.value;
+        weeks.set(monday, acc);
       }
+
+      for (const [monday, acc] of weeks.entries()) {
+        const done =
+          habit.modality === 'BOOLEAN'
+            ? acc.anyCompleted
+            : acc.sum >= habit.targetThreshold;
+        if (!done) continue;
+        const sunday = addDaysUtc(monday, 6);
+        const end = sunday > todayDate ? todayDate : sunday;
+        let cursor = monday;
+        while (cursor <= end) {
+          markCompleted(cursor, habit.id);
+          cursor = addDaysUtc(cursor, 1);
+        }
+      }
+      continue;
     }
-    for (const cell of summary.annualHeatmap ?? []) {
-      if (cell.completed) {
-        markCompleted(cell.date, habit.id);
+
+    // MONTHLY: mark all elapsed days of any completed month
+    const months = new Map<string, { anyCompleted: boolean; sum: number }>();
+    for (const cell of lookup.values()) {
+      if (cell.date > todayDate) continue;
+      const monthKey = cell.date.slice(0, 7);
+      const acc = months.get(monthKey) ?? { anyCompleted: false, sum: 0 };
+      if (cell.completed) acc.anyCompleted = true;
+      acc.sum += cell.value;
+      months.set(monthKey, acc);
+    }
+
+    for (const [monthKey, acc] of months.entries()) {
+      const done =
+        habit.modality === 'BOOLEAN'
+          ? acc.anyCompleted
+          : acc.sum >= habit.targetThreshold;
+      if (!done) continue;
+      const year = Number(monthKey.slice(0, 4)) || 2026;
+      const month = Number(monthKey.slice(5, 7)) || 1;
+      const monthEnd = `${monthKey}-${pad2(getDaysInMonthUtc(year, month))}`;
+      const end = monthEnd > todayDate ? todayDate : monthEnd;
+      let cursor = `${monthKey}-01`;
+      while (cursor <= end) {
+        markCompleted(cursor, habit.id);
+        cursor = addDaysUtc(cursor, 1);
       }
     }
   }
@@ -276,7 +347,7 @@ export function buildCollectiveHeatmap(
   const gridStart = earliestDate < minWindowStart ? minWindowStart : earliestDate;
   const gridEnd = addDaysUtc(gridStart, 364);
 
-  const completedByDate = buildCompletedByDateMap(activeHabits, analyticsMap);
+  const completedByDate = buildCompletedByDateMap(activeHabits, analyticsMap, todayDate);
   const monthNames = language === 'en' ? MONTHS_EN : MONTHS_ES;
   const monthLabels: CollectiveMonthLabel[] = [];
   let lastMonth = '';
@@ -350,7 +421,7 @@ export function computeCollectiveStreak(
   const totalActive = activeHabits.length;
   if (totalActive === 0) return 0;
 
-  const completedByDate = buildCompletedByDateMap(activeHabits, analyticsMap);
+  const completedByDate = buildCompletedByDateMap(activeHabits, analyticsMap, todayDate);
   const isFullDay = (date: string): boolean => (completedByDate.get(date)?.size ?? 0) === totalActive;
 
   let cursor = todayDate;
@@ -388,6 +459,9 @@ function buildEntryLookup(summary: HabitAnalyticsSummary | null): Map<string, He
 
 /**
  * Builds mini-heatmap cell data for an individual habit card in WEEK, MONTH, or YEAR mode.
+ * When `habit` is WEEKLY or MONTHLY, ranges are clamped (`MONTH`/`YEAR` or `YEAR`),
+ * completed periods fill every day cell of that ISO week or month, and `isLoggedDay`
+ * flags the specific day(s) where an actual entry was logged.
  */
 export function buildHabitMiniHeatmap(
   summary: HabitAnalyticsSummary | null,
@@ -395,29 +469,108 @@ export function buildHabitMiniHeatmap(
   referenceDate: string,
   todayDate: string,
   language: 'es' | 'en',
+  habit?: HabitDefinition,
 ): HabitMiniHeatmapData {
+  const effectiveRange = habit ? clampHeatmapRangeForRecurrence(range, habit.recurrence) : range;
   const lookup = buildEntryLookup(summary);
+  const isPeriodHabit = Boolean(habit && habit.recurrence !== 'DAILY');
+  const periodTarget = habit ? (habit.modality === 'BOOLEAN' ? 1 : habit.targetThreshold) : 1;
+  const periodCache = new Map<string, { completed: boolean; level: number }>();
 
-  if (range === 'WEEK') {
-    const monday = getMondayOfWeekUtc(referenceDate);
-    const weekdayLabels = language === 'en' ? WEEKDAYS_EN : WEEKDAYS_ES;
-    const cells: MiniHeatmapCell[] = Array.from({ length: 7 }, (_, i) => {
-      const date = addDaysUtc(monday, i);
-      const entry = lookup.get(date);
+  const isEntryLogged = (entry: HeatmapCell | undefined): boolean =>
+    Boolean(entry && (entry.completed || entry.value > 0));
+
+  const getPeriodStatus = (date: string): { completed: boolean; level: number } => {
+    if (!habit || habit.recurrence === 'DAILY') {
+      return { completed: false, level: 0 };
+    }
+    const isWeekly = habit.recurrence === 'WEEKLY';
+    const key = isWeekly ? getMondayOfWeekUtc(date) : date.slice(0, 7);
+    const cached = periodCache.get(key);
+    if (cached) return cached;
+
+    let startDate: string;
+    let endDate: string;
+    if (isWeekly) {
+      startDate = key;
+      endDate = addDaysUtc(key, 6);
+    } else {
+      const y = Number(key.slice(0, 4)) || 2026;
+      const m = Number(key.slice(5, 7)) || 1;
+      startDate = `${key}-01`;
+      endDate = `${key}-${pad2(getDaysInMonthUtc(y, m))}`;
+    }
+
+    const agg = aggregateRangeForHabit(habit, lookup, startDate, endDate);
+    const status = {
+      completed: agg.completed,
+      level: computeRatioLevel(agg.value, periodTarget, agg.completed),
+    };
+    periodCache.set(key, status);
+    return status;
+  };
+
+  const buildCell = (
+    date: string,
+    extra: Partial<Pick<MiniHeatmapCell, 'shortDay' | 'col' | 'row'>> = {},
+  ): MiniHeatmapCell => {
+    const entry = lookup.get(date);
+    const logged = isEntryLogged(entry);
+    const isFuture = date > todayDate;
+    const isSelected = date === referenceDate;
+
+    if (!isPeriodHabit) {
       return {
         date,
         completed: entry?.completed ?? false,
         value: entry?.value ?? 0,
         level: entry?.level ?? 0,
-        isFuture: date > todayDate,
-        isSelected: date === referenceDate,
-        shortDay: weekdayLabels[i],
+        isFuture,
+        isSelected,
+        isLoggedDay: logged,
+        isPeriodCompleted: false,
+        ...extra,
       };
-    });
-    return { range, offsetBlanks: 0, cells, totalCols: 7 };
+    }
+
+    const period = getPeriodStatus(date);
+    if (period.completed) {
+      return {
+        date,
+        completed: true,
+        value: entry?.value ?? 0,
+        level: period.level,
+        isFuture,
+        isSelected,
+        isLoggedDay: logged,
+        isPeriodCompleted: true,
+        ...extra,
+      };
+    }
+
+    return {
+      date,
+      completed: entry?.completed ?? false,
+      value: entry?.value ?? 0,
+      level: logged ? computeRatioLevel(entry?.value ?? 0, periodTarget, entry?.completed ?? false) : 0,
+      isFuture,
+      isSelected,
+      isLoggedDay: logged,
+      isPeriodCompleted: false,
+      ...extra,
+    };
+  };
+
+  if (effectiveRange === 'WEEK') {
+    const monday = getMondayOfWeekUtc(referenceDate);
+    const weekdayLabels = language === 'en' ? WEEKDAYS_EN : WEEKDAYS_ES;
+    const cells: MiniHeatmapCell[] = Array.from({ length: 7 }, (_, i) =>
+      buildCell(addDaysUtc(monday, i), { shortDay: weekdayLabels[i] }),
+    );
+    return { range: effectiveRange, offsetBlanks: 0, cells, totalCols: 7 };
   }
 
-  if (range === 'MONTH') {
+  if (effectiveRange === 'MONTH') {
     const year = Number(referenceDate.slice(0, 4)) || 2026;
     const month = Number(referenceDate.slice(5, 7)) || 1;
     const monthPrefix = `${year}-${pad2(month)}`;
@@ -425,20 +578,11 @@ export function buildHabitMiniHeatmap(
     const firstUtcDay = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
     const offsetBlanks = (firstUtcDay + 6) % 7;
 
-    const cells: MiniHeatmapCell[] = Array.from({ length: daysInMonth }, (_, i) => {
-      const date = `${monthPrefix}-${pad2(i + 1)}`;
-      const entry = lookup.get(date);
-      return {
-        date,
-        completed: entry?.completed ?? false,
-        value: entry?.value ?? 0,
-        level: entry?.level ?? 0,
-        isFuture: date > todayDate,
-        isSelected: date === referenceDate,
-      };
-    });
+    const cells: MiniHeatmapCell[] = Array.from({ length: daysInMonth }, (_, i) =>
+      buildCell(`${monthPrefix}-${pad2(i + 1)}`),
+    );
 
-    return { range, offsetBlanks, cells, totalCols: 7 };
+    return { range: effectiveRange, offsetBlanks, cells, totalCols: 7 };
   }
 
   // YEAR mode: Jan 1 .. Dec 31 of referenceDate's year
@@ -458,30 +602,61 @@ export function buildHabitMiniHeatmap(
     const col = Math.floor(slot / 7);
     const row = slot % 7;
     if (col > maxCol) maxCol = col;
-    const entry = lookup.get(cursor);
 
-    cells.push({
-      date: cursor,
-      completed: entry?.completed ?? false,
-      value: entry?.value ?? 0,
-      level: entry?.level ?? 0,
-      isFuture: cursor > todayDate,
-      isSelected: cursor === referenceDate,
-      col,
-      row,
-    });
+    cells.push(buildCell(cursor, { col, row }));
 
     cursor = addDaysUtc(cursor, 1);
     idx += 1;
   }
 
-  return { range, offsetBlanks: 0, cells, totalCols: maxCol + 1 };
+  return { range: effectiveRange, offsetBlanks: 0, cells, totalCols: maxCol + 1 };
+}
+
+function computeRatioLevel(value: number, target: number, completed: boolean): number {
+  if (!completed && value <= 0) return 0;
+  if (completed && target <= 1) return 4;
+  const ratio = value / Math.max(1, target);
+  if (ratio >= 1.25) return 4;
+  if (ratio >= 1 || completed) return 3;
+  if (ratio >= 0.5) return 2;
+  return 1;
+}
+
+function aggregateRangeForHabit(
+  habit: HabitDefinition,
+  lookup: ReadonlyMap<string, HeatmapCell>,
+  startDate: string,
+  endDate: string,
+): { value: number; completed: boolean } {
+  let anyCompleted = false;
+  let sum = 0;
+  let cursor = startDate;
+  while (cursor <= endDate) {
+    const cell = lookup.get(cursor);
+    if (cell?.completed) anyCompleted = true;
+    sum += cell?.value ?? 0;
+    cursor = addDaysUtc(cursor, 1);
+  }
+  if (habit.modality === 'BOOLEAN') {
+    return { value: anyCompleted ? 1 : 0, completed: anyCompleted };
+  }
+  return { value: sum, completed: sum >= habit.targetThreshold };
+}
+
+function listIsoWeekMondaysInRange(startDate: string, endDate: string): string[] {
+  const result: string[] = [];
+  let cursor = getMondayOfWeekUtc(startDate);
+  while (cursor <= endDate) {
+    result.push(cursor);
+    cursor = addDaysUtc(cursor, 7);
+  }
+  return result;
 }
 
 /**
  * Computes compliance % (respecting recurrence) and, for DISCRETE habits,
- * average/min/max across all elapsed days in the active period (`WEEK` / `MONTH` / `YEAR`)
- * capped at `todayDate`, counting unrecorded days as `0`.
+ * average/min/max across elapsed days (DAILY) or elapsed periods (WEEKLY/MONTHLY)
+ * capped at `todayDate`.
  */
 export function computeHabitPeriodMetrics(
   habit: HabitDefinition,
@@ -490,6 +665,126 @@ export function computeHabitPeriodMetrics(
   referenceDate: string,
   todayDate: string,
 ): HabitPeriodMetrics {
+  const lookup = buildEntryLookup(summary);
+
+  if (habit.recurrence === 'WEEKLY') {
+    if (range === 'WEEK') {
+      const monday = getMondayOfWeekUtc(referenceDate);
+      const sunday = addDaysUtc(monday, 6);
+      const end = sunday > todayDate ? todayDate : sunday;
+      if (end < monday) {
+        return { complianceRate: 0, completedDays: 0, expectedDays: 1, average: null, min: null, max: null, recordedDays: 0 };
+      }
+      const agg = aggregateRangeForHabit(habit, lookup, monday, end);
+      const target = habit.modality === 'BOOLEAN' ? 1 : habit.targetThreshold;
+      const complianceRate =
+        habit.modality === 'BOOLEAN'
+          ? agg.completed ? 100 : 0
+          : Math.min(100, Math.round((agg.value / Math.max(1, target)) * 100));
+      const dailyValues: number[] = [];
+      let recordedDays = 0;
+      let cursor = monday;
+      while (cursor <= end) {
+        const val = lookup.get(cursor)?.value ?? 0;
+        if (val > 0) recordedDays += 1;
+        dailyValues.push(val);
+        cursor = addDaysUtc(cursor, 1);
+      }
+      const sum = dailyValues.reduce((a, b) => a + b, 0);
+      return {
+        complianceRate,
+        completedDays: agg.completed ? 1 : 0,
+        expectedDays: 1,
+        average: dailyValues.length ? Math.round((sum / dailyValues.length) * 10) / 10 : null,
+        min: dailyValues.length ? Math.min(...dailyValues) : null,
+        max: dailyValues.length ? Math.max(...dailyValues) : null,
+        recordedDays,
+      };
+    }
+
+    const year = Number(referenceDate.slice(0, 4)) || 2026;
+    const month = Number(referenceDate.slice(5, 7)) || 1;
+    const rangeStart = range === 'MONTH' ? `${year}-${pad2(month)}-01` : `${year}-01-01`;
+    const rangeEnd = range === 'MONTH' ? `${year}-${pad2(month)}-${pad2(getDaysInMonthUtc(year, month))}` : `${year}-12-31`;
+    const effectiveEnd = rangeEnd > todayDate ? todayDate : rangeEnd;
+    if (effectiveEnd < rangeStart) {
+      return { complianceRate: 0, completedDays: 0, expectedDays: 0, average: null, min: null, max: null, recordedDays: 0 };
+    }
+    const mondays = listIsoWeekMondaysInRange(rangeStart, effectiveEnd);
+    let completedWeeks = 0;
+    const weekValues: number[] = [];
+    let recordedWeeks = 0;
+    for (const monday of mondays) {
+      const sunday = addDaysUtc(monday, 6);
+      const agg = aggregateRangeForHabit(habit, lookup, monday, sunday);
+      if (agg.completed) completedWeeks += 1;
+      if (agg.value > 0) recordedWeeks += 1;
+      weekValues.push(agg.value);
+    }
+    const sum = weekValues.reduce((a, b) => a + b, 0);
+    return {
+      complianceRate: Math.min(100, Math.round((completedWeeks / Math.max(1, mondays.length)) * 100)),
+      completedDays: completedWeeks,
+      expectedDays: mondays.length,
+      average: weekValues.length ? Math.round((sum / weekValues.length) * 10) / 10 : null,
+      min: weekValues.length ? Math.min(...weekValues) : null,
+      max: weekValues.length ? Math.max(...weekValues) : null,
+      recordedDays: recordedWeeks,
+    };
+  }
+
+  if (habit.recurrence === 'MONTHLY') {
+    const year = Number(referenceDate.slice(0, 4)) || 2026;
+    if (range === 'WEEK' || range === 'MONTH') {
+      const month = Number(referenceDate.slice(5, 7)) || 1;
+      const mStart = `${year}-${pad2(month)}-01`;
+      const mEnd = `${year}-${pad2(month)}-${pad2(getDaysInMonthUtc(year, month))}`;
+      const agg = aggregateRangeForHabit(habit, lookup, mStart, mEnd);
+      const target = habit.modality === 'BOOLEAN' ? 1 : habit.targetThreshold;
+      const complianceRate =
+        habit.modality === 'BOOLEAN'
+          ? agg.completed ? 100 : 0
+          : Math.min(100, Math.round((agg.value / Math.max(1, target)) * 100));
+      return {
+        complianceRate,
+        completedDays: agg.completed ? 1 : 0,
+        expectedDays: 1,
+        average: agg.value,
+        min: agg.value,
+        max: agg.value,
+        recordedDays: agg.value > 0 ? 1 : 0,
+      };
+    }
+
+    // YEAR view across elapsed months
+    const currentYear = Number(todayDate.slice(0, 4)) || 2026;
+    const maxMonth = year < currentYear ? 12 : year === currentYear ? Number(todayDate.slice(5, 7)) : 0;
+    if (maxMonth <= 0) {
+      return { complianceRate: 0, completedDays: 0, expectedDays: 0, average: null, min: null, max: null, recordedDays: 0 };
+    }
+    let completedMonths = 0;
+    const monthValues: number[] = [];
+    let recordedMonths = 0;
+    for (let m = 1; m <= maxMonth; m += 1) {
+      const mStart = `${year}-${pad2(m)}-01`;
+      const mEnd = `${year}-${pad2(m)}-${pad2(getDaysInMonthUtc(year, m))}`;
+      const agg = aggregateRangeForHabit(habit, lookup, mStart, mEnd);
+      if (agg.completed) completedMonths += 1;
+      if (agg.value > 0) recordedMonths += 1;
+      monthValues.push(agg.value);
+    }
+    const sum = monthValues.reduce((a, b) => a + b, 0);
+    return {
+      complianceRate: Math.min(100, Math.round((completedMonths / Math.max(1, maxMonth)) * 100)),
+      completedDays: completedMonths,
+      expectedDays: maxMonth,
+      average: Math.round((sum / maxMonth) * 10) / 10,
+      min: Math.min(...monthValues),
+      max: Math.max(...monthValues),
+      recordedDays: recordedMonths,
+    };
+  }
+
   let startDate: string;
   let periodEnd: string;
 
@@ -520,7 +815,6 @@ export function computeHabitPeriodMetrics(
     };
   }
 
-  const lookup = buildEntryLookup(summary);
   let elapsedDays = 0;
   let completedDays = 0;
   let recordedDays = 0;
@@ -541,24 +835,7 @@ export function computeHabitPeriodMetrics(
     cursor = addDaysUtc(cursor, 1);
   }
 
-  let expectedDays: number;
-  if (habit.recurrence === 'DAILY') {
-    expectedDays = elapsedDays;
-  } else if (habit.recurrence === 'WEEKLY') {
-    expectedDays = Math.max(
-      1,
-      Math.min(elapsedDays, Math.ceil((habit.targetThreshold * elapsedDays) / 7)),
-    );
-  } else if (range === 'WEEK') {
-    expectedDays = 1;
-  } else if (range === 'MONTH') {
-    expectedDays = Math.max(1, Math.min(elapsedDays, Math.round(habit.targetThreshold)));
-  } else {
-    expectedDays = Math.max(
-      1,
-      Math.min(elapsedDays, Math.round((habit.targetThreshold * elapsedDays) / 30)),
-    );
-  }
+  const expectedDays = elapsedDays;
 
   const complianceRate = Math.min(
     100,

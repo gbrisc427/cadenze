@@ -267,8 +267,11 @@ export class GroupWidgetComponent {
         const summary = habitSummaryMap.get(member.entityId);
         const def = day?.habit ?? summary?.habit;
         if (!def) continue;
-        const completed = day?.entry?.completed ?? false;
-        const val = day?.entry?.value ?? 0;
+        const completed = day?.periodProgress?.completed ?? day?.entry?.completed ?? false;
+        const val =
+          def.recurrence !== 'DAILY'
+            ? (day?.periodProgress?.currentValue ?? day?.entry?.value ?? 0)
+            : (day?.entry?.value ?? 0);
         const threshold = def.targetThreshold || 1;
         const pct = def.modality === 'BOOLEAN'
           ? (completed ? 100 : 0)

@@ -7,6 +7,7 @@ import type {
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
+import { clampHeatmapRangeForRecurrence } from './habits-heatmap.helper';
 
 export interface HabitFormPayload {
   id?: string;
@@ -66,7 +67,7 @@ export interface HabitFormPayload {
         @if (modality() === 'DISCRETE') {
           <div class="grid grid-cols-2 gap-2.5 pt-1">
             <app-floating-input
-              [label]="i18n.t().habits.thresholdLabel"
+              [label]="thresholdLabelForRecurrence()"
               type="number"
               [min]="1"
               [monoValue]="true"
@@ -159,7 +160,7 @@ export interface HabitFormPayload {
           @if (modality() === 'DISCRETE') {
             <div class="grid grid-cols-2 gap-3 pt-1">
               <app-floating-input
-                [label]="i18n.t().habits.thresholdLabel"
+                [label]="thresholdLabelForRecurrence()"
                 type="number"
                 [min]="1"
                 [monoValue]="true"
@@ -185,8 +186,8 @@ export interface HabitFormPayload {
                 (change)="setHeatmapRange(readValue($event))"
                 class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
               >
-                <option value="WEEK">{{ i18n.t().habits.rangeWeek }}</option>
-                <option value="MONTH">{{ i18n.t().habits.rangeMonth }}</option>
+                <option value="WEEK" [disabled]="recurrence() !== 'DAILY'">{{ i18n.t().habits.rangeWeek }}</option>
+                <option value="MONTH" [disabled]="recurrence() === 'MONTHLY'">{{ i18n.t().habits.rangeMonth }}</option>
                 <option value="YEAR">{{ i18n.t().habits.rangeYear }}</option>
               </select>
             </label>
@@ -245,7 +246,9 @@ export class HabitFormModalComponent implements OnInit {
       this.recurrence.set(existing.recurrence);
       this.targetThreshold.set(String(existing.targetThreshold));
       this.unit.set(existing.unit ?? '');
-      this.heatmapRange.set(existing.heatmapRange ?? 'WEEK');
+      this.heatmapRange.set(
+        clampHeatmapRangeForRecurrence(existing.heatmapRange ?? 'WEEK', existing.recurrence),
+      );
     }
   }
 
@@ -253,24 +256,28 @@ export class HabitFormModalComponent implements OnInit {
     return (event.target as HTMLInputElement | HTMLSelectElement).value;
   }
 
+  thresholdLabelForRecurrence(): string {
+    const t = this.i18n.t().habits;
+    if (this.recurrence() === 'WEEKLY') return t.thresholdWeeklyLabel;
+    if (this.recurrence() === 'MONTHLY') return t.thresholdMonthlyLabel;
+    return t.thresholdDailyLabel;
+  }
+
   setModality(value: string): void {
     this.modality.set(value === 'DISCRETE' ? 'DISCRETE' : 'BOOLEAN');
   }
 
   setRecurrence(value: string): void {
-    if (value === 'WEEKLY' || value === 'MONTHLY') {
-      this.recurrence.set(value);
-      return;
-    }
-    this.recurrence.set('DAILY');
+    const nextRecurrence: HabitRecurrence =
+      value === 'WEEKLY' || value === 'MONTHLY' ? value : 'DAILY';
+    this.recurrence.set(nextRecurrence);
+    this.heatmapRange.set(clampHeatmapRangeForRecurrence(this.heatmapRange(), nextRecurrence));
   }
 
   setHeatmapRange(value: string): void {
-    if (value === 'MONTH' || value === 'YEAR') {
-      this.heatmapRange.set(value);
-      return;
-    }
-    this.heatmapRange.set('WEEK');
+    const nextRange: HabitHeatmapRange =
+      value === 'MONTH' || value === 'YEAR' ? value : 'WEEK';
+    this.heatmapRange.set(clampHeatmapRangeForRecurrence(nextRange, this.recurrence()));
   }
 
   onSubmit(): void {
