@@ -211,51 +211,72 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
       </div>
     } @else {
       <div class="flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-5">
-        <div
-          #bentoGrid
-          data-testid="analytics-bento-grid"
-          class="relative mx-auto grid max-w-7xl grid-cols-6 gap-4"
-          [style.grid-auto-rows.px]="gridRowHeight"
-        >
-          @if (interaction(); as inter) {
-            @if (inter.mode === 'move') {
-              <div
-                data-testid="widget-drop-ghost"
-                [style.grid-column]="inter.current.colStart + ' / span ' + inter.current.colSpan"
-                [style.grid-row]="inter.current.rowStart + ' / span ' + inter.current.rowSpan"
-                class="pointer-events-none rounded-2xl border-2 border-dashed border-[var(--accent-color)] bg-[var(--accent-color)]/10"
-              ></div>
+        @if (displayedWidgets().length === 0) {
+          <div
+            data-testid="analytics-empty-state"
+            class="mx-auto flex max-w-md flex-col items-center justify-center gap-3 rounded-2xl border-[1.5px] border-dashed border-[var(--border-subtle)] bg-[var(--bg-card)] px-6 py-12 text-center"
+          >
+            <p class="text-xs text-[var(--text-muted)]">
+              {{ i18n.language() === 'en' ? 'No widgets on this dashboard yet.' : 'Todavía no hay widgets en este panel.' }}
+            </p>
+            <button
+              type="button"
+              data-testid="analytics-empty-add-widget"
+              (click)="openCreateWidget()"
+              style="background-color: var(--accent-color); color: var(--bg-primary)"
+              class="flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition-transform active:scale-95"
+            >
+              <app-line-icon name="plus" [size]="14" [strokeWidth]="2.8" />
+              <span>{{ i18n.t().analytics.addWidget }}</span>
+            </button>
+          </div>
+        } @else {
+          <div
+            #bentoGrid
+            data-testid="analytics-bento-grid"
+            class="relative mx-auto grid max-w-7xl grid-cols-6 gap-4"
+            [style.grid-auto-rows.px]="gridRowHeight"
+          >
+            @if (interaction(); as inter) {
+              @if (inter.mode === 'move') {
+                <div
+                  data-testid="widget-drop-ghost"
+                  [style.grid-column]="inter.current.colStart + ' / span ' + inter.current.colSpan"
+                  [style.grid-row]="inter.current.rowStart + ' / span ' + inter.current.rowSpan"
+                  class="pointer-events-none rounded-2xl border-2 border-dashed border-[var(--accent-color)] bg-[var(--accent-color)]/10"
+                ></div>
+              }
             }
-          }
 
-          @for (widget of displayedWidgets(); track widget.id) {
-            <app-analytics-widget-card
-              [widget]="widget"
-              [overview]="overview()"
-              [habitDays]="habitDays()"
-              [stateDays]="stateDays()"
-              [goals]="goals()"
-              [globalFilter]="dashboardConfig().globalFilter"
-              [colStart]="widget.colStart"
-              [rowStart]="widget.rowStart"
-              [colSpan]="widget.colSpan"
-              [rowSpan]="widget.rowSpan"
-              [isActiveDrag]="interaction()?.mode === 'move' && interaction()?.id === widget.id"
-              [isActiveResize]="interaction()?.mode === 'resize' && interaction()?.id === widget.id"
-              [activeAxis]="interaction()?.id === widget.id ? (interaction()?.axis ?? null) : null"
-              (edit)="openEditWidget($event)"
-              (rangeChange)="onWidgetRangeChange($event)"
-              (todoItemsChange)="onTodoItemsChange($event)"
-              (toggleHabitBoolean)="onToggleHabitBoolean($event)"
-              (changeHabitValue)="onChangeHabitValue($event)"
-              (logStateValue)="onLogStateValue($event)"
-              (toggleGoalMilestone)="onToggleGoalMilestone($event)"
-              (transitionGoal)="onTransitionGoal($event)"
-              (startMove)="onStartMove($event)"
-              (startResize)="onStartResize($event)"
-            />
-          }
-        </div>
+            @for (widget of displayedWidgets(); track widget.id) {
+              <app-analytics-widget-card
+                [widget]="widget"
+                [overview]="overview()"
+                [habitDays]="habitDays()"
+                [stateDays]="stateDays()"
+                [goals]="goals()"
+                [globalFilter]="dashboardConfig().globalFilter"
+                [colStart]="widget.colStart"
+                [rowStart]="widget.rowStart"
+                [colSpan]="widget.colSpan"
+                [rowSpan]="widget.rowSpan"
+                [isActiveDrag]="interaction()?.mode === 'move' && interaction()?.id === widget.id"
+                [isActiveResize]="interaction()?.mode === 'resize' && interaction()?.id === widget.id"
+                [activeAxis]="interaction()?.id === widget.id ? (interaction()?.axis ?? null) : null"
+                (edit)="openEditWidget($event)"
+                (rangeChange)="onWidgetRangeChange($event)"
+                (todoItemsChange)="onTodoItemsChange($event)"
+                (toggleHabitBoolean)="onToggleHabitBoolean($event)"
+                (changeHabitValue)="onChangeHabitValue($event)"
+                (logStateValue)="onLogStateValue($event)"
+                (toggleGoalMilestone)="onToggleGoalMilestone($event)"
+                (transitionGoal)="onTransitionGoal($event)"
+                (startMove)="onStartMove($event)"
+                (startResize)="onStartResize($event)"
+              />
+            }
+          </div>
+        }
       </div>
     }
 
@@ -301,12 +322,7 @@ export class AnalyticsComponent implements OnInit {
 
   readonly dashboardConfig = computed(() => {
     const persisted = this.userConfigStore.config()?.analyticsDashboard;
-    if (
-      persisted &&
-      persisted.globalFilter &&
-      Array.isArray(persisted.widgets) &&
-      persisted.widgets.length > 0
-    ) {
+    if (persisted && persisted.globalFilter && Array.isArray(persisted.widgets)) {
       return persisted;
     }
     return this.localDashboard() ?? cloneDefaultDashboard();
@@ -352,9 +368,16 @@ export class AnalyticsComponent implements OnInit {
     if (!this.userConfigStore.config() && this.vaultStore.hasVault()) {
       try {
         await this.userConfigStore.load();
-      } catch {
-        // Fallback local si la configuracion aun no esta disponible
+      } catch (err) {
+        this.errorMessage.set(err instanceof Error ? err.message : String(err));
       }
+    }
+    const persisted = this.userConfigStore.config()?.analyticsDashboard;
+    if (persisted && persisted.globalFilter && Array.isArray(persisted.widgets)) {
+      this.localDashboard.set({
+        globalFilter: persisted.globalFilter,
+        widgets: persisted.widgets.map((w) => ({ ...w })),
+      });
     }
     await this.loadAll();
   }
@@ -670,13 +693,61 @@ export class AnalyticsComponent implements OnInit {
     return width > 0 ? (width + GRID_GAP) / GRID_COLUMNS : 180;
   }
 
+  private sanitizeDashboard(next: AnalyticsDashboardConfig): AnalyticsDashboardConfig {
+    const widgets: AnalyticsWidgetConfig[] = next.widgets.map((w, idx) => {
+      const clean: AnalyticsWidgetConfig = {
+        id: w.id,
+        title: w.title.trim().slice(0, 80) || 'Widget',
+        chartType: w.chartType,
+        entityType: w.entityType,
+        colSpan: Math.max(1, Math.min(6, Math.round(w.colSpan))),
+        rowSpan: Math.max(1, Math.min(6, Math.round(w.rowSpan))),
+        timeRange: w.timeRange,
+        order: Math.max(0, Math.round(Number.isFinite(w.order) ? w.order : idx)),
+      };
+      if (w.description && w.description.trim()) {
+        clean.description = w.description.trim().slice(0, 240);
+      }
+      if (w.entityId) {
+        clean.entityId = w.entityId;
+      }
+      if (typeof w.colStart === 'number' && Number.isFinite(w.colStart)) {
+        clean.colStart = Math.max(1, Math.min(6, Math.round(w.colStart)));
+      }
+      if (typeof w.rowStart === 'number' && Number.isFinite(w.rowStart)) {
+        clean.rowStart = Math.max(1, Math.min(50, Math.round(w.rowStart)));
+      }
+      if (Array.isArray(w.todoItems) && w.todoItems.length > 0) {
+        clean.todoItems = w.todoItems.map((item) => ({
+          id: item.id,
+          text: item.text.trim().slice(0, 160),
+          createdAt: item.createdAt,
+        }));
+      }
+      if (Array.isArray(w.groupMembers) && w.groupMembers.length > 0) {
+        clean.groupMembers = w.groupMembers.map((m) => ({
+          entityType: m.entityType,
+          entityId: m.entityId,
+        }));
+      }
+      return clean;
+    });
+
+    return {
+      globalFilter: next.globalFilter,
+      widgets,
+    };
+  }
+
   private async persistDashboard(next: AnalyticsDashboardConfig): Promise<void> {
-    this.localDashboard.set(next);
+    const sanitized = this.sanitizeDashboard(next);
+    this.localDashboard.set(sanitized);
     if (this.vaultStore.hasVault()) {
       try {
-        await this.userConfigStore.update({ analyticsDashboard: next });
-      } catch {
-        // Mantiene estado local si IPC aun no esta listo
+        this.errorMessage.set(null);
+        await this.userConfigStore.update({ analyticsDashboard: sanitized });
+      } catch (err) {
+        this.errorMessage.set(err instanceof Error ? err.message : String(err));
       }
     }
   }

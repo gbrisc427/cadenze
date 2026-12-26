@@ -1,9 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
-import type { AnalyticsOverviewResult, RelationshipGraphResult } from '@cadenze/shared';
+import {
+  createDefaultUserConfig,
+  type AnalyticsOverviewResult,
+  type RelationshipGraphResult,
+  type UserConfig,
+  type UserConfigUpdate,
+} from '@cadenze/shared';
 import { ANALYTICS_GATEWAY, type AnalyticsGateway } from '../../core/gateways/analytics.gateway';
 import { USER_CONFIG_GATEWAY, type UserConfigGateway } from '../../core/gateways/user-config.gateway';
 import { VAULT_GATEWAY, type VaultGateway } from '../../core/gateways/vault.gateway';
+import { VaultStoreService } from '../../core/services/vault-store.service';
 import { AnalyticsComponent } from './analytics.component';
 
 const MOCK_OVERVIEW: AnalyticsOverviewResult = {
@@ -126,5 +133,107 @@ describe('AnalyticsComponent', () => {
     const moved = component.placedWidgets().find((w) => w.id === 'default-bars');
     expect(moved?.colStart).toBe(5);
     expect(moved?.rowStart).toBe(4);
+  });
+});
+
+describe('AnalyticsComponent persistence across remount', () => {
+  it('keeps an empty widget list and custom todo widgets after destroying and remounting', async () => {
+    let storedConfig: UserConfig = createDefaultUserConfig({
+      username: 'Gabriel',
+      language: 'es',
+      onboardingCompleted: true,
+    });
+
+    const userConfigGateway: UserConfigGateway = {
+      get: async () => storedConfig,
+      update: async (patch: UserConfigUpdate) => {
+        storedConfig = {
+          ...storedConfig,
+          ...patch,
+          updatedAt: new Date().toISOString(),
+        };
+        return storedConfig;
+      },
+    };
+
+    const vaultGateway: VaultGateway = {
+      getStatus: async () => ({
+        hasVault: true,
+        vaultPath: '/tmp/cadenze-vault',
+        isValid: true,
+      }),
+      selectFolder: async () => null,
+      create: async () => {
+        throw new Error('unused');
+      },
+      open: async () => {
+        throw new Error('unused');
+      },
+      relocate: async () => {
+        throw new Error('unused');
+      },
+    };
+
+    const analyticsGateway: AnalyticsGateway = {
+      getOverview: vi.fn().mockResolvedValue(MOCK_OVERVIEW),
+      getGraph: vi.fn().mockResolvedValue(MOCK_GRAPH),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [AnalyticsComponent],
+      providers: [
+        { provide: ANALYTICS_GATEWAY, useValue: analyticsGateway },
+        { provide: USER_CONFIG_GATEWAY, useValue: userConfigGateway },
+        { provide: VAULT_GATEWAY, useValue: vaultGateway },
+      ],
+    }).compileComponents();
+
+    const vaultStore = TestBed.inject(VaultStoreService);
+    await vaultStore.ensureInitialized();
+
+    // First mount: delete every preset widget
+    let fixture = TestBed.createComponent(AnalyticsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    for (const w of [...fixture.componentInstance.placedWidgets()]) {
+      await fixture.componentInstance.onDeleteWidget(w.id);
+    }
+    expect(storedConfig.analyticsDashboard.widgets).toEqual([]);
+    fixture.destroy();
+
+    // Second mount: must stay empty (no preset resurrection)
+    fixture = TestBed.createComponent(AnalyticsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.displayedWidgets().length).toBe(0);
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="analytics-empty-state"]'),
+    ).not.toBeNull();
+
+    // Save a custom todo widget and remount again
+    await fixture.componentInstance.onSaveWidget({
+      id: 'custom-todo-1',
+      title: 'Mi Lista',
+      chartType: 'todo',
+      entityType: 'overview',
+      colSpan: 2,
+      rowSpan: 3,
+      timeRange: '30d',
+      order: 0,
+      todoItems: [
+        { id: 't-1', text: 'Probar persistencia', createdAt: '2026-12-26T10:00:00.000Z' },
+      ],
+    });
+    fixture.destroy();
+
+    fixture = TestBed.createComponent(AnalyticsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.displayedWidgets().length).toBe(1);
+    expect(fixture.componentInstance.displayedWidgets()[0].id).toBe('custom-todo-1');
+    expect(fixture.componentInstance.displayedWidgets()[0].todoItems?.[0]?.text).toBe(
+      'Probar persistencia',
+    );
   });
 });
