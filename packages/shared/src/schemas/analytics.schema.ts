@@ -34,8 +34,25 @@ export const AnalyticsWidgetChartTypeSchema = z.enum([
   'kpi',
   'todo',
   'goal-card',
+  'habit-card',
+  'state-card',
   'group-summary',
   'group-actions',
+]);
+
+export const AnalyticsKpiMetricSchema = z.enum([
+  'completed_days',
+  'current_streak',
+  'max_streak',
+  'consistency_rate',
+  'total_volume',
+  'state_average',
+  'state_min',
+  'state_max',
+  'state_coverage',
+  'goal_progress',
+  'goal_days_left',
+  'goals_avg_progress',
 ]);
 
 export const TodoChecklistItemSchema = z.object({
@@ -71,6 +88,7 @@ export const AnalyticsWidgetConfigSchema = z.object({
   order: z.number().int().nonnegative().default(0),
   todoItems: z.array(TodoChecklistItemSchema).optional(),
   groupMembers: z.array(AnalyticsGroupMemberSchema).optional(),
+  kpiMetric: AnalyticsKpiMetricSchema.optional(),
 });
 
 export const AnalyticsDashboardConfigSchema = z.object({
@@ -167,6 +185,7 @@ export const RelationshipGraphResultSchema = z.object({
 export type AnalyticsTimeRange = z.infer<typeof AnalyticsTimeRangeSchema>;
 export type AnalyticsGlobalFilter = z.infer<typeof AnalyticsGlobalFilterSchema>;
 export type AnalyticsWidgetChartType = z.infer<typeof AnalyticsWidgetChartTypeSchema>;
+export type AnalyticsKpiMetric = z.infer<typeof AnalyticsKpiMetricSchema>;
 export type AnalyticsWidgetEntityType = z.infer<typeof AnalyticsWidgetEntityTypeSchema>;
 export type AnalyticsWidgetConfig = z.infer<typeof AnalyticsWidgetConfigSchema>;
 export type TodoChecklistItem = z.infer<typeof TodoChecklistItemSchema>;

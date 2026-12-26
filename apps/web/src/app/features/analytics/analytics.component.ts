@@ -50,7 +50,12 @@ import {
   type ResizeAxis,
 } from './analytics-grid.helper';
 import { AnalyticsWidgetCardComponent } from './analytics-widget-card.component';
-import { getAllowedSizesForChart, getDefaultSizeForChart } from './analytics-widget-specs';
+import { AnalyticsWidgetEditModalComponent } from './analytics-widget-edit-modal.component';
+import {
+  getAllowedSizesForChart,
+  getDefaultSizeForChart,
+  shouldEditWidgetInModal,
+} from './analytics-widget-specs';
 import { RelationshipGraphComponent } from './relationship-graph.component';
 import { WidgetGalleryPanelComponent } from './widget-gallery-panel.component';
 
@@ -161,6 +166,7 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
   standalone: true,
   imports: [
     AnalyticsWidgetCardComponent,
+    AnalyticsWidgetEditModalComponent,
     FilterSelectComponent,
     LineIconComponent,
     RelationshipGraphComponent,
@@ -229,6 +235,8 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
       <div class="flex min-h-0 flex-1 overflow-hidden">
         <div
           #gridScrollArea
+          [class.rounded-tr-2xl]="galleryOpen()"
+          [class.border-r]="galleryOpen()"
           class="flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-5"
         >
           @if (displayedWidgets().length === 0 && !galleryDrag()?.rect) {
@@ -332,11 +340,23 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
         <p class="font-mono text-[10px] text-[var(--accent-color)]">{{ drag.sizeLabel }}</p>
       </div>
     }
+
+    @if (modalEditWidget(); as editingWidget) {
+      <app-analytics-widget-edit-modal
+        [widget]="editingWidget"
+        [habits]="overview()?.habits ?? []"
+        [states]="overview()?.states ?? []"
+        [goals]="goals()"
+        (commitClose)="onCommitModalClose($event)"
+        (deleteWidget)="onDeleteWidget($event)"
+      />
+    }
   `,
 })
 export class AnalyticsComponent implements OnInit {
   @ViewChild('bentoGrid') private bentoGridRef?: ElementRef<HTMLElement>;
   @ViewChild('gridScrollArea') private gridScrollAreaRef?: ElementRef<HTMLElement>;
+  @ViewChild(AnalyticsWidgetEditModalComponent) private editModal?: AnalyticsWidgetEditModalComponent;
   @ViewChildren(AnalyticsWidgetCardComponent)
   private widgetCards?: QueryList<AnalyticsWidgetCardComponent>;
 
@@ -361,8 +381,14 @@ export class AnalyticsComponent implements OnInit {
 
   readonly galleryOpen = signal(false);
   readonly flippedWidgetId = signal<string | null>(null);
+  readonly modalEditWidgetId = signal<string | null>(null);
   readonly interaction = signal<ActiveGridInteraction | null>(null);
   readonly galleryDrag = signal<GalleryDragState | null>(null);
+
+  readonly modalEditWidget = computed(() => {
+    const id = this.modalEditWidgetId();
+    return id ? (this.placedWidgets().find((w) => w.id === id) ?? null) : null;
+  });
 
   private readonly localDashboard = signal<AnalyticsDashboardConfig>(cloneDefaultDashboard());
   private lastInspectorTick = this.shortcuts.toggleRightInspectorTick();
@@ -493,31 +519,51 @@ export class AnalyticsComponent implements OnInit {
     }
   }
 
-  // ---------- Giro 3D unico con guardado automatico ----------
+  // ---------- Giro 3D / Modal de edicion unico con guardado automatico ----------
   async onRequestFlipWidget(id: string): Promise<void> {
-    const current = this.flippedWidgetId();
-    if (current === id) {
+    if (this.modalEditWidgetId() === id || this.flippedWidgetId() === id) {
       await this.flushAndCloseFlippedWidget();
       return;
     }
-    if (current) {
+    if (this.modalEditWidgetId() || this.flippedWidgetId()) {
       await this.flushAndCloseFlippedWidget();
+    }
+    const target = this.placedWidgets().find((w) => w.id === id);
+    if (target && shouldEditWidgetInModal(target)) {
+      this.modalEditWidgetId.set(id);
+      return;
     }
     this.flippedWidgetId.set(id);
   }
 
   async onCommitFlipClose(updated: AnalyticsWidgetConfig): Promise<void> {
-    await this.onSaveWidget(updated);
     if (this.flippedWidgetId() === updated.id) {
       this.flippedWidgetId.set(null);
     }
+    await this.onSaveWidget(updated);
+  }
+
+  async onCommitModalClose(updated: AnalyticsWidgetConfig): Promise<void> {
+    if (this.modalEditWidgetId() === updated.id) {
+      this.modalEditWidgetId.set(null);
+    }
+    await this.onSaveWidget(updated);
   }
 
   /**
-   * Funcion auxiliar que guarda automaticamente los cambios de la tarjeta
-   * actualmente girada antes de volver a su cara de visualizacion.
+   * Funcion auxiliar que guarda automaticamente los cambios del editor activo
+   * (tarjeta girada o modal) antes de cerrarlo.
    */
   async flushAndCloseFlippedWidget(): Promise<void> {
+    const modalId = this.modalEditWidgetId();
+    if (modalId) {
+      if (this.editModal) {
+        this.editModal.commitAndClose();
+      } else {
+        this.modalEditWidgetId.set(null);
+      }
+    }
+
     const activeId = this.flippedWidgetId();
     if (!activeId) return;
 
@@ -531,6 +577,10 @@ export class AnalyticsComponent implements OnInit {
 
   @HostListener('window:keydown.escape')
   onEscapeKey(): void {
+    if (this.modalEditWidgetId()) {
+      this.editModal?.commitAndClose();
+      return;
+    }
     if (this.flippedWidgetId()) {
       void this.flushAndCloseFlippedWidget();
     }
@@ -548,6 +598,8 @@ export class AnalyticsComponent implements OnInit {
       area: t.chartArea,
       'stacked-bar': t.chartStacked,
       'goal-card': t.chartGoalCard,
+      'habit-card': t.chartHabitCard,
+      'state-card': t.chartStateCard,
       'group-summary': t.chartGroupSummary,
       'group-actions': t.chartGroupActions,
     };
@@ -562,7 +614,7 @@ export class AnalyticsComponent implements OnInit {
     let entityType: AnalyticsWidgetEntityType = 'overview';
     let entityId: string | undefined;
 
-    if (chartType === 'area') {
+    if (chartType === 'area' || chartType === 'state-card') {
       entityType = 'state';
       entityId = this.overview()?.states[0]?.state.id;
     } else if (chartType === 'goal-card') {
@@ -570,7 +622,16 @@ export class AnalyticsComponent implements OnInit {
       entityId = this.goals()[0]?.goal.id;
     } else if (chartType === 'stacked-bar') {
       entityType = 'goal';
-    } else if (chartType === 'heatmap' || chartType === 'bar' || chartType === 'kpi') {
+    } else if (chartType === 'bar') {
+      const discrete = this.overview()?.habits.find((h) => h.habit.modality === 'DISCRETE');
+      if (discrete) {
+        entityType = 'habit';
+        entityId = discrete.habit.id;
+      } else {
+        entityType = 'state';
+        entityId = this.overview()?.states[0]?.state.id;
+      }
+    } else if (chartType === 'heatmap' || chartType === 'habit-card') {
       entityType = 'habit';
       entityId = this.overview()?.habits[0]?.habit.id;
     }
@@ -590,6 +651,7 @@ export class AnalyticsComponent implements OnInit {
       todoItems: chartType === 'todo' ? [] : undefined,
       groupMembers:
         chartType === 'group-summary' || chartType === 'group-actions' ? [] : undefined,
+      kpiMetric: chartType === 'kpi' ? 'completed_days' : undefined,
     };
   }
 
@@ -672,6 +734,9 @@ export class AnalyticsComponent implements OnInit {
   async onDeleteWidget(id: string): Promise<void> {
     if (this.flippedWidgetId() === id) {
       this.flippedWidgetId.set(null);
+    }
+    if (this.modalEditWidgetId() === id) {
+      this.modalEditWidgetId.set(null);
     }
     const current = this.placedWidgets();
     const widgets = current
@@ -994,6 +1059,9 @@ export class AnalyticsComponent implements OnInit {
           entityType: m.entityType,
           entityId: m.entityId,
         }));
+      }
+      if (w.kpiMetric) {
+        clean.kpiMetric = w.kpiMetric;
       }
       return clean;
     });

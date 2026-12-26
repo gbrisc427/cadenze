@@ -35,11 +35,15 @@ let nextSpotlightId = 0;
   selector: 'app-state-evolution-chart',
   standalone: true,
   template: `
-    <div class="relative">
-      <div class="relative overflow-x-auto">
+    <div class="relative h-full w-full">
+      <div [class.overflow-x-auto]="!fitContainer()" [class.h-full]="fitContainer()" class="relative w-full">
         <svg
           viewBox="0 0 720 250"
-          class="h-auto w-full min-w-[400px] cursor-pointer select-none"
+          [attr.preserveAspectRatio]="fitContainer() ? 'xMidYMid meet' : null"
+          [class.h-full]="fitContainer()"
+          [class.h-auto]="!fitContainer()"
+          [class.min-w-[400px]]="!fitContainer()"
+          class="w-full cursor-pointer select-none"
           (pointermove)="onSvgPointerMove($event)"
           (pointerleave)="onSvgPointerLeave()"
           (click)="onSvgClick()"
@@ -211,6 +215,7 @@ export class StateEvolutionChartComponent {
   readonly unit = input<string>('');
   readonly average = input<number | null>(null);
   readonly selectedDate = input<string | null>(null);
+  readonly fitContainer = input<boolean>(false);
 
   readonly selectDate = output<string>();
 

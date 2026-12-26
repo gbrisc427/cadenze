@@ -12,7 +12,7 @@ import type { ManualGroupId, ManualGroupMeta } from './manual-content.data';
     @if (!collapsed()) {
       <aside
         data-testid="manual-sidebar"
-        class="relative flex h-full w-64 shrink-0 flex-col border-r border-[var(--border-divider)] bg-[var(--bg-sidebar)]"
+        class="relative flex h-full w-64 shrink-0 flex-col bg-[var(--bg-sidebar)]"
       >
         <!-- Header matching JournalSidebarComponent -->
         <div class="flex h-10 shrink-0 items-center justify-between px-3">

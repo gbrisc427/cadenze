@@ -13,9 +13,12 @@ function generateTodoId(): string {
 }
 
 /**
- * Widget TO-DO LIST inspirado en `bencho.dev/blocks/checklist`:
- * unico widget con scroll vertical interno. Al marcar una tarea se anima el
- * tachado y se abre una ventana de 2 segundos para desmarcar antes de borrarla.
+ * Widget TO-DO LIST fiel a `https://bencho.dev/blocks/checklist`:
+ * - Checkbox tactil con fisica spring (scale pop al marcar).
+ * - Tick SVG dibujado con stroke-dashoffset.
+ * - Tachado horizontal animado sobre el texto.
+ * - Ventana de 2 segundos para desmarcar antes de eliminarse de la lista.
+ * - Unico widget con scroll vertical interno.
  */
 @Component({
   selector: 'app-todo-checklist-widget',
@@ -23,34 +26,46 @@ function generateTodoId(): string {
   imports: [LineIconComponent],
   host: { class: 'flex min-h-0 flex-1 flex-col' },
   styles: `
+    @keyframes checkPop {
+      0% { transform: scale(0.86); }
+      50% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
+    @keyframes tickDraw {
+      from { stroke-dashoffset: 24; }
+      to { stroke-dashoffset: 0; }
+    }
     @keyframes strikeDraw {
-      from {
-        transform: scaleX(0);
-      }
-      to {
-        transform: scaleX(1);
-      }
+      from { transform: scaleX(0); }
+      to { transform: scaleX(1); }
     }
     @keyframes countdownShrink {
-      from {
-        transform: scaleX(1);
-      }
-      to {
-        transform: scaleX(0);
-      }
+      from { transform: scaleX(1); }
+      to { transform: scaleX(0); }
+    }
+    .todo-box-checked {
+      animation: checkPop 280ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    .todo-tick-path {
+      stroke-dasharray: 24;
+      stroke-dashoffset: 24;
+      animation: tickDraw 240ms cubic-bezier(0.22, 1, 0.36, 1) 40ms forwards;
     }
     .todo-strike-line {
       transform-origin: left center;
-      animation: strikeDraw 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: strikeDraw 240ms cubic-bezier(0.22, 1, 0.36, 1) 60ms forwards;
     }
     .todo-countdown-bar {
       transform-origin: left center;
       animation: countdownShrink 2000ms linear forwards;
     }
     @media (prefers-reduced-motion: reduce) {
+      .todo-box-checked,
+      .todo-tick-path,
       .todo-strike-line,
       .todo-countdown-bar {
         animation: none;
+        stroke-dashoffset: 0;
       }
     }
   `,
@@ -65,7 +80,7 @@ function generateTodoId(): string {
           (keydown.enter)="addItem()"
           [placeholder]="i18n.t().analytics.todoPlaceholder"
           maxlength="160"
-          class="min-w-0 flex-1 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors focus:border-[var(--accent-color)]"
+          class="min-w-0 flex-1 rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none transition-colors focus:border-[var(--accent-color)]"
         />
         <button
           type="button"
@@ -73,7 +88,7 @@ function generateTodoId(): string {
           (click)="addItem()"
           [disabled]="!draftText().trim()"
           style="background-color: var(--accent-color); color: var(--bg-primary)"
-          class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+          class="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
           aria-label="Add task"
         >
           <app-line-icon name="plus" [size]="14" [strokeWidth]="2.6" />
@@ -82,7 +97,7 @@ function generateTodoId(): string {
 
       <div
         data-testid="todo-widget-list"
-        class="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-0.5"
+        class="min-h-0 flex-1 overflow-y-auto pr-0.5"
       >
         @if (items().length === 0) {
           <p class="py-6 text-center text-xs text-[var(--text-muted)]">
@@ -95,34 +110,52 @@ function generateTodoId(): string {
               type="button"
               [attr.data-testid]="'todo-item-' + item.id"
               (click)="toggleItem(item.id)"
-              [class.border-[var(--accent-color)]]="isPending"
-              [class.opacity-65]="isPending"
-              class="relative flex w-full cursor-pointer items-start gap-2.5 overflow-hidden rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-left transition-all duration-150 hover:border-[var(--border-strong)]"
+              class="group/row relative flex w-full cursor-pointer items-center gap-3 overflow-hidden py-2.5 px-1 text-left transition-colors hover:bg-white/[0.02]"
             >
+              <!-- Checkbox estilo Bencho con spring pop y tick dibujado -->
               <span
-                class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md border-[1.5px] transition-colors"
+                class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] border-[1.5px] transition-colors duration-150"
+                [class.todo-box-checked]="isPending"
                 [style.background-color]="isPending ? 'var(--accent-color)' : 'transparent'"
                 [style.border-color]="isPending ? 'var(--accent-color)' : 'var(--border-strong)'"
               >
                 @if (isPending) {
-                  <app-line-icon name="check" [size]="11" [strokeWidth]="3" class="text-[var(--bg-primary)]" />
+                  <svg viewBox="0 0 20 20" fill="none" class="h-3 w-3">
+                    <path
+                      d="M4.5 10.5L8.2 14.2L15.5 6.5"
+                      stroke="var(--bg-primary)"
+                      stroke-width="2.6"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      class="todo-tick-path"
+                    />
+                  </svg>
                 }
               </span>
 
-              <span class="relative min-w-0 flex-1 text-xs leading-snug text-[var(--text-primary)]">
-                <span class="break-words">{{ item.text }}</span>
-                @if (isPending) {
-                  <span
-                    aria-hidden="true"
-                    class="todo-strike-line pointer-events-none absolute left-0 right-0 top-1/2 h-[1.5px] bg-[var(--accent-color)]"
-                  ></span>
-                }
+              <!-- Texto con tachado animado suave -->
+              <span
+                class="relative min-w-0 flex-1 text-[13px] leading-snug transition-opacity duration-200"
+                [class.opacity-45]="isPending"
+                [class.text-[var(--text-muted)]]="isPending"
+                [class.text-[var(--text-primary)]]="!isPending"
+              >
+                <span class="relative inline-block max-w-full break-words">
+                  {{ item.text }}
+                  @if (isPending) {
+                    <span
+                      aria-hidden="true"
+                      class="todo-strike-line pointer-events-none absolute left-0 right-0 top-1/2 h-[1.5px] rounded-full bg-current"
+                    ></span>
+                  }
+                </span>
               </span>
 
+              <!-- Barra fina inferior de cuenta atras 2s -->
               @if (isPending) {
                 <span
                   aria-hidden="true"
-                  class="todo-countdown-bar pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--accent-color)]"
+                  class="todo-countdown-bar pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] bg-[var(--accent-color)]/80"
                 ></span>
               }
             </button>

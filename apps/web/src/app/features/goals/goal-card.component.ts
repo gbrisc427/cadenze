@@ -15,7 +15,9 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
   host: { class: 'block h-full' },
   template: `
     <article
-      class="group relative flex h-full flex-col rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-4 transition-all duration-[180ms] hover:border-[var(--border-strong)]"
+      class="@container group relative flex h-full flex-col overflow-hidden rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] transition-all duration-[180ms] hover:border-[var(--border-strong)]"
+      [class.p-3]="compactWidget()"
+      [class.p-4]="!compactWidget()"
       [style.border-color]="item().goal.status === 'COMPLETED' ? 'var(--accent-color)' : null"
       [class.omitted-pattern]="item().goal.status === 'DRAFT'"
       [class.opacity-85]="dragging()"
@@ -117,7 +119,8 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
           </div>
         </div>
 
-        <div class="pointer-events-none flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
+        @if (showActions()) {
+          <div class="pointer-events-none flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100">
           <button
             type="button"
             (click)="edit.emit(item())"
@@ -135,19 +138,28 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
             <app-line-icon name="trash" [size]="13" />
           </button>
         </div>
+        }
       </div>
 
       @if (viewMode() !== 'board') {
-        <p class="mt-2.5 min-h-[3.25rem] break-words text-[11px] leading-relaxed text-[var(--text-muted)]">
-          {{ item().goal.description || '' }}
-        </p>
+        @if (compactWidget()) {
+          @if (item().goal.description) {
+            <p class="mt-1.5 line-clamp-1 text-[11px] text-[var(--text-muted)]">
+              {{ item().goal.description }}
+            </p>
+          }
+        } @else {
+          <p class="mt-2.5 min-h-[3.25rem] break-words text-[11px] leading-relaxed text-[var(--text-muted)]">
+            {{ item().goal.description || '' }}
+          </p>
+        }
       }
 
       <!-- Bloque inferior alineado (progreso + acciones en modo Lista) -->
-      <div class="mt-auto">
+      <div [class]="compactWidget() ? 'mt-2 flex min-h-0 flex-1 flex-col overflow-hidden' : 'mt-auto'">
         <!-- Cuerpo segun mecanismo de computo -->
         @if (item().goal.computationType === 'MILESTONES' && item().goal.milestones.length > 0) {
-          <div class="mt-3 space-y-2">
+          <div [class]="compactWidget() ? 'mt-1.5 flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden' : 'mt-3 space-y-2'">
             @if (viewMode() !== 'board') {
               <div class="flex items-center justify-between gap-2 font-mono text-[10px]">
                 <span class="inline-flex min-w-0 items-center gap-1.5 text-[var(--text-muted)]">
@@ -182,16 +194,23 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
             </div>
 
             @if (expanded()) {
-              <ul class="space-y-1">
+              <ul
+                [class]="compactWidget()
+                  ? 'grid min-h-0 flex-1 grid-cols-1 content-start gap-x-2 gap-y-0.5 overflow-hidden @[340px]:grid-cols-2'
+                  : 'space-y-1'"
+              >
                 @for (milestone of item().goal.milestones; track milestone.id) {
                   <li>
                     <button
                       type="button"
                       (click)="toggleMilestone.emit({ goalId: item().goal.id, milestoneId: milestone.id, completed: !milestone.completed })"
-                      class="flex w-full cursor-pointer items-start gap-2 rounded-lg px-1.5 py-1 text-left text-[11px] transition-colors hover:bg-[var(--bg-elevated)]"
+                      [class]="compactWidget()
+                        ? 'flex w-full cursor-pointer items-center gap-1.5 rounded-md px-1 py-0.5 text-left text-[11px] transition-colors hover:bg-[var(--bg-elevated)]'
+                        : 'flex w-full cursor-pointer items-start gap-2 rounded-lg px-1.5 py-1 text-left text-[11px] transition-colors hover:bg-[var(--bg-elevated)]'"
                     >
                       <span
-                        class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md border-[1.5px] transition-colors duration-[180ms]"
+                        class="flex h-4 w-4 shrink-0 items-center justify-center rounded-md border-[1.5px] transition-colors duration-[180ms]"
+                        [class.mt-0.5]="!compactWidget()"
                         [style.border-color]="milestone.completed ? 'var(--accent-color)' : 'var(--border-strong)'"
                         [style.background-color]="milestone.completed ? 'var(--accent-color)' : 'transparent'"
                         [style.color]="'var(--bg-primary)'"
@@ -201,7 +220,9 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
                         }
                       </span>
                       <span
-                        class="break-words leading-snug transition-colors"
+                        class="min-w-0 leading-snug transition-colors"
+                        [class.truncate]="compactWidget()"
+                        [class.break-words]="!compactWidget()"
                         [class.line-through]="milestone.completed"
                         [class.text-[var(--text-muted)]]="milestone.completed"
                         [class.text-[var(--text-primary)]]="!milestone.completed"
@@ -262,7 +283,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
         }
 
         <!-- Accion principal + menu compacto secundario (solo en modo Lista) -->
-        @if (viewMode() !== 'board') {
+        @if (viewMode() !== 'board' && !compactWidget()) {
           <div class="mt-3 flex items-center justify-between gap-2 border-t-[1.5px] border-[var(--border-subtle)] pt-2.5">
             @if (primaryAction(); as primary) {
               <button
@@ -312,6 +333,8 @@ export class GoalCardComponent {
   readonly i18n = inject(I18nService);
   readonly item = input.required<GoalWithProgress>();
   readonly dragging = input<boolean>(false);
+  readonly showActions = input<boolean>(true);
+  readonly compactWidget = input<boolean>(false);
   readonly viewMode = input<'board' | 'list'>('list');
 
   readonly edit = output<GoalWithProgress>();

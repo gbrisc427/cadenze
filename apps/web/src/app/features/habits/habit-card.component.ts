@@ -22,7 +22,7 @@ import {
   host: { class: 'block h-full' },
   template: `
     <article
-      class="group flex h-full min-h-[144px] flex-col justify-between gap-4 rounded-2xl border-[1.5px] bg-[var(--bg-card)] p-4 transition-all duration-[180ms]"
+      class="@container group flex h-full min-h-[144px] flex-col justify-between gap-2.5 rounded-2xl border-[1.5px] bg-[var(--bg-card)] p-3 transition-all duration-[180ms] @[260px]:gap-4 @[260px]:p-4"
       [class.opacity-85]="dragging()"
       [class.scale-[0.99]]="dragging()"
       [class.shadow-xl]="dragging()"
@@ -31,7 +31,7 @@ import {
       [style.border-color]="isCompleted() ? 'var(--accent-color)' : 'var(--border-subtle)'"
     >
       <!-- Top row: input (left) + mini-heatmap (right) -->
-      <div class="flex items-start justify-between gap-4">
+      <div class="flex items-start justify-between gap-2 @[260px]:gap-4">
         <div class="min-w-0 shrink-0 pt-0.5">
           @if (item().habit.modality === 'BOOLEAN') {
             <button
@@ -66,11 +66,11 @@ import {
         <!-- Mini-heatmap -->
         <div class="flex min-w-0 flex-1 justify-end">
           @if (miniHeatmap().range === 'WEEK') {
-            <div class="flex items-center gap-1.5" [attr.aria-label]="i18n.t().habits.rangeWeek">
+            <div class="flex items-center gap-1 @[250px]:gap-1.5" [attr.aria-label]="i18n.t().habits.rangeWeek">
               @for (cell of miniHeatmap().cells; track cell.date) {
                 <div class="flex flex-col items-center gap-1" [title]="cell.date + ' · ' + cell.value">
                   <span
-                    class="block h-5 w-5 rounded-md border-[1.5px] transition-colors"
+                    class="block h-3.5 w-3.5 rounded-[4px] border-[1.5px] transition-colors @[250px]:h-5 @[250px]:w-5 @[250px]:rounded-md"
                     [style.background]="cellColor(cell.level)"
                     [style.border-color]="cell.isSelected ? '#EEE3E1' : 'transparent'"
                     [class.opacity-25]="cell.isFuture"
@@ -148,25 +148,27 @@ import {
             </p>
           </div>
 
-          <div class="pointer-events-none flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100">
-            <button
-              type="button"
-              (click)="edit.emit()"
-              [title]="i18n.t().habits.editHabit"
-              class="cursor-pointer rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-            >
-              <app-line-icon name="edit" [size]="13" />
-            </button>
-            <button
-              type="button"
-              data-testid="habit-remove-btn"
-              (click)="remove.emit()"
-              [title]="i18n.t().habits.archiveAction"
-              class="cursor-pointer rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-            >
-              <app-line-icon name="trash" [size]="13" />
-            </button>
-          </div>
+          @if (showActions()) {
+            <div class="pointer-events-none flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100">
+              <button
+                type="button"
+                (click)="edit.emit()"
+                [title]="i18n.t().habits.editHabit"
+                class="cursor-pointer rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              >
+                <app-line-icon name="edit" [size]="13" />
+              </button>
+              <button
+                type="button"
+                data-testid="habit-remove-btn"
+                (click)="remove.emit()"
+                [title]="i18n.t().habits.archiveAction"
+                class="cursor-pointer rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+              >
+                <app-line-icon name="trash" [size]="13" />
+              </button>
+            </div>
+          }
         </div>
 
         <div class="flex shrink-0 flex-wrap items-center justify-end gap-2 font-mono text-[11px]">
@@ -239,6 +241,7 @@ export class HabitCardComponent {
   readonly selectedDate = input.required<string>();
   readonly todayDate = input.required<string>();
   readonly dragging = input<boolean>(false);
+  readonly showActions = input<boolean>(true);
 
   readonly toggleBoolean = output<boolean>();
   readonly changeValue = output<number>();

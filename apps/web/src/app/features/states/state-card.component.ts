@@ -25,10 +25,12 @@ import {
     StateEvolutionChartComponent,
     WakeSliderComponent,
   ],
-  host: { class: 'block' },
+  host: { '[class]': 'compactWidget() ? "block h-full min-h-0" : "block"' },
   template: `
     <article
-      class="group rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-5 transition-all duration-[180ms] hover:border-[var(--border-strong)]"
+      [class]="compactWidget()
+        ? '@container group flex h-full min-h-0 flex-col justify-between overflow-hidden rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-2.5 transition-all duration-[180ms] hover:border-[var(--border-strong)]'
+        : '@container group rounded-2xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-card)] p-3 transition-all duration-[180ms] hover:border-[var(--border-strong)] @[280px]:p-4 @[380px]:p-5'"
       [class.omitted-pattern]="isOmitted()"
       [class.opacity-85]="dragging()"
       [class.scale-[0.99]]="dragging()"
@@ -36,9 +38,25 @@ import {
       [class.ring-2]="dragging()"
       [class.ring-[var(--accent-color)]]="dragging()"
     >
-      <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
+      <div
+        [class]="compactWidget()
+          ? (showChart()
+              ? 'grid h-full min-h-0 flex-1 grid-cols-1 gap-2.5 @[420px]:grid-cols-12 @[420px]:items-stretch @[420px]:gap-3'
+              : 'grid h-full min-h-0 flex-1 grid-cols-1 gap-2.5')
+          : (showChart()
+              ? 'grid grid-cols-1 gap-4 @[420px]:grid-cols-12 @[420px]:items-stretch @[420px]:gap-6'
+              : 'grid grid-cols-1 gap-4')"
+      >
         <!-- Left column: name, daily input, avg/min/max KPIs -->
-        <div class="flex flex-col justify-between gap-4 lg:col-span-5">
+        <div
+          [class]="compactWidget()
+            ? (showChart()
+                ? 'flex min-h-0 flex-col justify-between gap-2 @[420px]:col-span-5'
+                : 'flex min-h-0 flex-col justify-between gap-2')
+            : (showChart()
+                ? 'flex flex-col justify-between gap-4 @[420px]:col-span-5'
+                : 'flex flex-col justify-between gap-4')"
+        >
           <!-- Name + actions + value badge -->
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-2">
@@ -49,7 +67,11 @@ import {
                 <app-line-icon name="drag" [size]="12" />
               </span>
               <div class="min-w-0">
-                <h2 class="truncate text-base font-bold text-[var(--text-primary)]">
+                <h2
+                  class="truncate font-bold text-[var(--text-primary)]"
+                  [class.text-sm]="compactWidget()"
+                  [class.text-base]="!compactWidget()"
+                >
                   {{ item().state.name }}
                 </h2>
                 <p class="mt-0.5 font-mono text-[10px] text-[var(--text-muted)]">
@@ -60,25 +82,27 @@ import {
                 </p>
               </div>
 
-              <div class="pointer-events-none flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100">
-                <button
-                  type="button"
-                  (click)="edit.emit()"
-                  [title]="i18n.t().states.editState"
-                  class="cursor-pointer rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-                >
-                  <app-line-icon name="edit" [size]="13" />
-                </button>
-                <button
-                  type="button"
-                  data-testid="state-remove-btn"
-                  (click)="remove.emit()"
-                  [title]="i18n.t().states.archiveAction"
-                  class="cursor-pointer rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-                >
-                  <app-line-icon name="trash" [size]="13" />
-                </button>
-              </div>
+              @if (showActions()) {
+                <div class="pointer-events-none flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:pointer-events-auto group-hover:opacity-100">
+                  <button
+                    type="button"
+                    (click)="edit.emit()"
+                    [title]="i18n.t().states.editState"
+                    class="cursor-pointer rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                  >
+                    <app-line-icon name="edit" [size]="13" />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="state-remove-btn"
+                    (click)="remove.emit()"
+                    [title]="i18n.t().states.archiveAction"
+                    class="cursor-pointer rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                  >
+                    <app-line-icon name="trash" [size]="13" />
+                  </button>
+                </div>
+              }
             </div>
 
             @if (isOmitted()) {
@@ -133,28 +157,55 @@ import {
           </div>
 
           <!-- 3 KPIs: Media, Mínimo, Máximo -->
-          <div class="grid grid-cols-3 gap-2.5">
-            <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2.5">
-              <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+          <div class="grid grid-cols-3" [class]="compactWidget() ? 'gap-1.5' : 'gap-2.5'">
+            <div
+              class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)]"
+              [class]="compactWidget() ? 'px-2 py-1.5' : 'px-3 py-2.5'"
+            >
+              <p
+                class="font-bold uppercase tracking-wider text-[var(--text-muted)]"
+                [class]="compactWidget() ? 'text-[9px]' : 'text-[10px]'"
+              >
                 {{ i18n.t().states.avgLabel }}
               </p>
-              <p class="mt-1 font-mono text-base font-bold text-[var(--accent-color)]">
+              <p
+                class="font-mono font-bold text-[var(--accent-color)]"
+                [class]="compactWidget() ? 'mt-0.5 text-sm' : 'mt-1 text-base'"
+              >
                 <app-rolling-number [value]="periodStats().average" [decimals]="avgDecimals()" />
               </p>
             </div>
-            <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2.5">
-              <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <div
+              class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)]"
+              [class]="compactWidget() ? 'px-2 py-1.5' : 'px-3 py-2.5'"
+            >
+              <p
+                class="font-bold uppercase tracking-wider text-[var(--text-muted)]"
+                [class]="compactWidget() ? 'text-[9px]' : 'text-[10px]'"
+              >
                 {{ i18n.t().states.minLabel }}
               </p>
-              <p class="mt-1 font-mono text-base font-bold text-[var(--text-primary)]">
+              <p
+                class="font-mono font-bold text-[var(--text-primary)]"
+                [class]="compactWidget() ? 'mt-0.5 text-sm' : 'mt-1 text-base'"
+              >
                 <app-rolling-number [value]="periodStats().min" [decimals]="decimalPlaces()" />
               </p>
             </div>
-            <div class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2.5">
-              <p class="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            <div
+              class="rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)]"
+              [class]="compactWidget() ? 'px-2 py-1.5' : 'px-3 py-2.5'"
+            >
+              <p
+                class="font-bold uppercase tracking-wider text-[var(--text-muted)]"
+                [class]="compactWidget() ? 'text-[9px]' : 'text-[10px]'"
+              >
                 {{ i18n.t().states.maxLabel }}
               </p>
-              <p class="mt-1 font-mono text-base font-bold text-[var(--text-primary)]">
+              <p
+                class="font-mono font-bold text-[var(--text-primary)]"
+                [class]="compactWidget() ? 'mt-0.5 text-sm' : 'mt-1 text-base'"
+              >
                 <app-rolling-number [value]="periodStats().max" [decimals]="decimalPlaces()" />
               </p>
             </div>
@@ -162,23 +213,30 @@ import {
         </div>
 
         <!-- Right column: line chart for active period -->
-        <div class="flex min-h-[190px] flex-col justify-center rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] p-4 lg:col-span-7">
-          @if (periodPoints().length === 0) {
-            <p class="py-10 text-center text-xs text-[var(--text-muted)]">
-              {{ i18n.t().analytics.noStatePoints }}
-            </p>
-          } @else {
-            <app-state-evolution-chart
-              [points]="periodPoints()"
-              [minScale]="item().state.minScale"
-              [maxScale]="item().state.maxScale"
-              [unit]="item().state.unit ?? ''"
-              [average]="periodStats().average"
-              [selectedDate]="selectedDate()"
-              (selectDate)="selectDate.emit($event)"
-            />
-          }
-        </div>
+        @if (showChart()) {
+          <div
+            [class]="compactWidget()
+              ? 'hidden min-h-0 flex-1 flex-col justify-center overflow-hidden rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] p-2 @[420px]:col-span-7 @[420px]:flex'
+              : 'flex min-h-[190px] flex-col justify-center rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3 @[380px]:p-4 @[420px]:col-span-7'"
+          >
+            @if (periodPoints().length === 0) {
+              <p class="py-10 text-center text-xs text-[var(--text-muted)]">
+                {{ i18n.t().analytics.noStatePoints }}
+              </p>
+            } @else {
+              <app-state-evolution-chart
+                [points]="periodPoints()"
+                [minScale]="item().state.minScale"
+                [maxScale]="item().state.maxScale"
+                [unit]="item().state.unit ?? ''"
+                [average]="periodStats().average"
+                [selectedDate]="selectedDate()"
+                [fitContainer]="fitChart()"
+                (selectDate)="selectDate.emit($event)"
+              />
+            }
+          </div>
+        }
       </div>
     </article>
   `,
@@ -192,6 +250,10 @@ export class StateCardComponent {
   readonly selectedDate = input.required<string>();
   readonly todayDate = input.required<string>();
   readonly dragging = input<boolean>(false);
+  readonly showActions = input<boolean>(true);
+  readonly compactWidget = input<boolean>(false);
+  readonly showChart = input<boolean>(true);
+  readonly fitChart = input<boolean>(false);
 
   readonly changeValue = output<number | null>();
   readonly selectDate = output<string>();

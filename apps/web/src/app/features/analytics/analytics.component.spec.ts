@@ -105,23 +105,25 @@ describe('AnalyticsComponent', () => {
   it('renders drag-to-resize handles instead of a size-cycle button and updates widget dimensions via onResizeWidget', async () => {
     const el: HTMLElement = fixture.nativeElement;
     const resizeHandles = el.querySelectorAll('[data-testid="widget-resize-handle"]');
-    expect(resizeHandles.length).toBe(5);
+    // rings (1x1,2x2), stacked-bar, area allow SE; bar and heatmap are E-only
+    expect(resizeHandles.length).toBe(3);
 
     const resizeEHandles = el.querySelectorAll('[data-testid="widget-resize-e"]');
     expect(resizeEHandles.length).toBe(5);
 
     const resizeSHandles = el.querySelectorAll('[data-testid="widget-resize-s"]');
-    expect(resizeSHandles.length).toBe(5);
+    expect(resizeSHandles.length).toBe(3);
 
     const component = fixture.componentInstance;
     await component.onResizeWidget({ id: 'default-rings', colSpan: 2, rowSpan: 1, axis: 'e' });
     fixture.detectChanges();
 
-    // Expand default-rings vertically to 2x2 (allowed by rings spec), then drag E axis to 4 keeping rowSpan locked at 2
-    await component.onResizeWidget({ id: 'default-rings', colSpan: 2, rowSpan: 2, axis: 's' });
-    await component.onResizeWidget({ id: 'default-rings', colSpan: 4, rowSpan: 3, axis: 'e' });
+    // default-rings snaps to 1x1 (allowed: 1x1, 2x2) and expands via SE to 2x2
+    expect(component.placedWidgets().find((w) => w.id === 'default-rings')?.colSpan).toBe(1);
+    expect(component.placedWidgets().find((w) => w.id === 'default-rings')?.rowSpan).toBe(1);
+    await component.onResizeWidget({ id: 'default-rings', colSpan: 2, rowSpan: 2, axis: 'se' });
     const updated = component.placedWidgets().find((w) => w.id === 'default-rings');
-    expect(updated?.colSpan).toBe(4);
+    expect(updated?.colSpan).toBe(2);
     expect(updated?.rowSpan).toBe(2);
 
     // Top-right size badges exist for every widget
@@ -301,12 +303,12 @@ describe('AnalyticsComponent persistence across remount', () => {
     expect(component.galleryOpen()).toBe(false);
     expect(fixture.nativeElement.querySelector('[data-testid="widget-gallery-panel"]')).toBeNull();
 
-    // Toggle gallery open and verify all 10 widgets are listed
+    // Toggle gallery open and verify all 12 widgets are listed
     component.toggleGallery();
     fixture.detectChanges();
     const gallery = fixture.nativeElement.querySelector('[data-testid="widget-gallery-panel"]');
     expect(gallery).not.toBeNull();
-    expect(gallery.querySelectorAll('[data-testid^="gallery-item-"]').length).toBe(10);
+    expect(gallery.querySelectorAll('[data-testid^="gallery-item-"]').length).toBe(12);
 
     // Quick-add a todo widget with default size 2x3
     await component.onQuickAddWidget('todo');
@@ -331,13 +333,39 @@ describe('AnalyticsComponent persistence across remount', () => {
     titleInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    // Pressing edit on another widget flips it and auto-saves the previous one
-    const otherWidget = component.placedWidgets().find((w) => w.id !== firstId)!;
+    // Pressing edit on a 2x2 widget flips it and auto-saves the previous one
+    const otherWidget = component.placedWidgets().find((w) => w.id !== firstId && !(w.rowSpan === 1 && w.colSpan <= 2))!;
     await component.onRequestFlipWidget(otherWidget.id);
     fixture.detectChanges();
     expect(component.flippedWidgetId()).toBe(otherWidget.id);
+    expect(component.modalEditWidgetId()).toBeNull();
     expect(storedConfig.analyticsDashboard.widgets.find((w) => w.id === firstId)?.title).toBe(
       'Lista Auto Guardada',
+    );
+
+    // Quick-add a KPI widget (1x1) -> opens edit modal instead of flipping
+    await component.onQuickAddWidget('kpi');
+    fixture.detectChanges();
+    const kpiWidget = component.placedWidgets().find((w) => w.chartType === 'kpi')!;
+    await component.onRequestFlipWidget(kpiWidget.id);
+    fixture.detectChanges();
+    expect(component.modalEditWidgetId()).toBe(kpiWidget.id);
+    expect(component.flippedWidgetId()).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="widget-edit-modal"]')).not.toBeNull();
+
+    // Closing modal auto-saves title changes
+    const modal = fixture.nativeElement.querySelector('[data-testid="widget-edit-modal"]') as HTMLElement;
+    const modalTitleInput = modal.querySelector('input') as HTMLInputElement;
+    modalTitleInput.value = 'KPI Editado';
+    modalTitleInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    (modal.querySelector('[data-testid="widget-flip-save"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.modalEditWidgetId()).toBeNull();
+    expect(storedConfig.analyticsDashboard.widgets.find((w) => w.id === kpiWidget.id)?.title).toBe(
+      'KPI Editado',
     );
   });
 });

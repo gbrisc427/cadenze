@@ -290,8 +290,27 @@ export interface TranslationDictionary {
     chartKpi: string;
     chartTodo: string;
     chartGoalCard: string;
+    chartHabitCard: string;
+    chartStateCard: string;
     chartGroupSummary: string;
     chartGroupActions: string;
+    kpiSourceLabel: string;
+    kpiMetricLabel: string;
+    kpiSourceGlobal: string;
+    kpiCompletedDays: string;
+    kpiCurrentStreak: string;
+    kpiMaxStreak: string;
+    kpiConsistencyRate: string;
+    kpiTotalVolume: string;
+    kpiStateAverage: string;
+    kpiStateMin: string;
+    kpiStateMax: string;
+    kpiStateCoverage: string;
+    kpiGoalProgress: string;
+    kpiGoalDaysLeft: string;
+    kpiGoalsAvgProgress: string;
+    groupPulseDone: string;
+    groupRoutineToday: string;
     todoPlaceholder: string;
     todoEmpty: string;
     todoUndoHint: string;
@@ -713,8 +732,27 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       chartKpi: 'KPI',
       chartTodo: 'Lista de tareas (TO-DO)',
       chartGoalCard: 'Meta destacada',
-      chartGroupSummary: 'Conjunto (Lectura)',
-      chartGroupActions: 'Conjunto (Interactivo)',
+      chartHabitCard: 'Hábito destacado',
+      chartStateCard: 'Estado destacado',
+      chartGroupSummary: 'Pulso del bloque',
+      chartGroupActions: 'Rutina diaria',
+      kpiSourceLabel: 'Origen',
+      kpiMetricLabel: 'Métrica',
+      kpiSourceGlobal: 'Global',
+      kpiCompletedDays: 'Días completados',
+      kpiCurrentStreak: 'Racha actual',
+      kpiMaxStreak: 'Racha máxima',
+      kpiConsistencyRate: 'Cobertura %',
+      kpiTotalVolume: 'Total acumulado',
+      kpiStateAverage: 'Media',
+      kpiStateMin: 'Mínimo',
+      kpiStateMax: 'Máximo',
+      kpiStateCoverage: 'Cobertura %',
+      kpiGoalProgress: 'Progreso %',
+      kpiGoalDaysLeft: 'Días restantes',
+      kpiGoalsAvgProgress: 'Progreso medio metas %',
+      groupPulseDone: 'completado',
+      groupRoutineToday: 'hoy',
       todoPlaceholder: 'Nueva tarea... (Intro)',
       todoEmpty: 'Sin tareas pendientes.',
       todoUndoHint: 'Pulsa para desmarcar (2 s)',
@@ -1133,9 +1171,28 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       chartStacked: 'Stacked bar',
       chartKpi: 'KPI',
       chartTodo: 'To-Do List',
-      chartGoalCard: 'Featured goal',
-      chartGroupSummary: 'Group (Read-only)',
-      chartGroupActions: 'Group (Interactive)',
+      chartGoalCard: 'Meta destacada',
+      chartHabitCard: 'Hábito destacado',
+      chartStateCard: 'Estado destacado',
+      chartGroupSummary: 'Pulso del bloque',
+      chartGroupActions: 'Rutina diaria',
+      kpiSourceLabel: 'Origen',
+      kpiMetricLabel: 'Métrica',
+      kpiSourceGlobal: 'Global',
+      kpiCompletedDays: 'Días completados',
+      kpiCurrentStreak: 'Racha actual',
+      kpiMaxStreak: 'Racha máxima',
+      kpiConsistencyRate: 'Cobertura %',
+      kpiTotalVolume: 'Total acumulado',
+      kpiStateAverage: 'Media',
+      kpiStateMin: 'Mínimo',
+      kpiStateMax: 'Máximo',
+      kpiStateCoverage: 'Cobertura %',
+      kpiGoalProgress: 'Progreso %',
+      kpiGoalDaysLeft: 'Días restantes',
+      kpiGoalsAvgProgress: 'Progreso medio metas %',
+      groupPulseDone: 'completado',
+      groupRoutineToday: 'hoy',
       todoPlaceholder: 'New task... (Enter)',
       todoEmpty: 'No pending tasks.',
       todoUndoHint: 'Click to undo (2 s)',

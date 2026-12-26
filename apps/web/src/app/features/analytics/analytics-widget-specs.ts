@@ -10,9 +10,7 @@ export interface WidgetSpec {
 }
 
 /**
- * Catalogo central de especificaciones para los 10 widgets de /analytics.
- * Cada tipo declara su tamaño inicial, las combinaciones permitidas y si
- * responde al filtro temporal global.
+ * Catalogo central de especificaciones para los 12 widgets de /analytics.
  */
 export const WIDGET_SPECS: Record<AnalyticsWidgetChartType, WidgetSpec> = {
   todo: {
@@ -33,10 +31,7 @@ export const WIDGET_SPECS: Record<AnalyticsWidgetChartType, WidgetSpec> = {
     defaultSize: { colSpan: 2, rowSpan: 2 },
     allowedSizes: [
       { colSpan: 1, rowSpan: 1 },
-      { colSpan: 2, rowSpan: 1 },
       { colSpan: 2, rowSpan: 2 },
-      { colSpan: 3, rowSpan: 2 },
-      { colSpan: 4, rowSpan: 2 },
     ],
     usesTimeRange: true,
     interactive: false,
@@ -47,7 +42,6 @@ export const WIDGET_SPECS: Record<AnalyticsWidgetChartType, WidgetSpec> = {
     allowedSizes: [
       { colSpan: 1, rowSpan: 1 },
       { colSpan: 2, rowSpan: 1 },
-      { colSpan: 2, rowSpan: 2 },
     ],
     usesTimeRange: true,
     interactive: false,
@@ -56,26 +50,20 @@ export const WIDGET_SPECS: Record<AnalyticsWidgetChartType, WidgetSpec> = {
     chartType: 'bar',
     defaultSize: { colSpan: 2, rowSpan: 2 },
     allowedSizes: [
-      { colSpan: 2, rowSpan: 1 },
-      { colSpan: 3, rowSpan: 1 },
       { colSpan: 2, rowSpan: 2 },
       { colSpan: 3, rowSpan: 2 },
       { colSpan: 4, rowSpan: 2 },
-      { colSpan: 6, rowSpan: 2 },
     ],
     usesTimeRange: true,
     interactive: false,
   },
   heatmap: {
     chartType: 'heatmap',
-    defaultSize: { colSpan: 4, rowSpan: 2 },
+    defaultSize: { colSpan: 3, rowSpan: 2 },
     allowedSizes: [
-      { colSpan: 2, rowSpan: 1 },
-      { colSpan: 3, rowSpan: 1 },
-      { colSpan: 4, rowSpan: 1 },
+      { colSpan: 2, rowSpan: 2 },
+      { colSpan: 3, rowSpan: 2 },
       { colSpan: 4, rowSpan: 2 },
-      { colSpan: 6, rowSpan: 2 },
-      { colSpan: 6, rowSpan: 3 },
     ],
     usesTimeRange: true,
     interactive: false,
@@ -87,9 +75,7 @@ export const WIDGET_SPECS: Record<AnalyticsWidgetChartType, WidgetSpec> = {
       { colSpan: 2, rowSpan: 2 },
       { colSpan: 3, rowSpan: 2 },
       { colSpan: 4, rowSpan: 2 },
-      { colSpan: 6, rowSpan: 2 },
       { colSpan: 4, rowSpan: 3 },
-      { colSpan: 6, rowSpan: 3 },
     ],
     usesTimeRange: true,
     interactive: false,
@@ -117,6 +103,26 @@ export const WIDGET_SPECS: Record<AnalyticsWidgetChartType, WidgetSpec> = {
     usesTimeRange: false,
     interactive: true,
   },
+  'habit-card': {
+    chartType: 'habit-card',
+    defaultSize: { colSpan: 2, rowSpan: 2 },
+    allowedSizes: [
+      { colSpan: 2, rowSpan: 2 },
+      { colSpan: 3, rowSpan: 2 },
+    ],
+    usesTimeRange: false,
+    interactive: true,
+  },
+  'state-card': {
+    chartType: 'state-card',
+    defaultSize: { colSpan: 3, rowSpan: 2 },
+    allowedSizes: [
+      { colSpan: 3, rowSpan: 2 },
+      { colSpan: 4, rowSpan: 2 },
+    ],
+    usesTimeRange: false,
+    interactive: true,
+  },
   'group-summary': {
     chartType: 'group-summary',
     defaultSize: { colSpan: 2, rowSpan: 2 },
@@ -125,25 +131,19 @@ export const WIDGET_SPECS: Record<AnalyticsWidgetChartType, WidgetSpec> = {
       { colSpan: 2, rowSpan: 2 },
       { colSpan: 3, rowSpan: 2 },
       { colSpan: 4, rowSpan: 2 },
-      { colSpan: 4, rowSpan: 3 },
-      { colSpan: 6, rowSpan: 2 },
-      { colSpan: 6, rowSpan: 3 },
     ],
     usesTimeRange: false,
     interactive: false,
   },
   'group-actions': {
     chartType: 'group-actions',
-    defaultSize: { colSpan: 3, rowSpan: 2 },
+    defaultSize: { colSpan: 2, rowSpan: 2 },
     allowedSizes: [
       { colSpan: 2, rowSpan: 2 },
+      { colSpan: 2, rowSpan: 3 },
       { colSpan: 3, rowSpan: 2 },
-      { colSpan: 4, rowSpan: 2 },
       { colSpan: 3, rowSpan: 3 },
       { colSpan: 4, rowSpan: 3 },
-      { colSpan: 6, rowSpan: 2 },
-      { colSpan: 6, rowSpan: 3 },
-      { colSpan: 6, rowSpan: 4 },
     ],
     usesTimeRange: false,
     interactive: true,
@@ -180,4 +180,17 @@ export function formatAllowedSizesHint(chartType: AnalyticsWidgetChartType): str
   return getAllowedSizesForChart(chartType)
     .map((s) => `${s.colSpan}×${s.rowSpan}`)
     .join(', ');
+}
+
+/**
+ * Determina si un widget debe editarse en modal (KPIs o tamaños compactos 1×1 y 2×1)
+ * en lugar de girar la propia tarjeta en 3D.
+ */
+export function shouldEditWidgetInModal(widget: {
+  chartType: AnalyticsWidgetChartType;
+  colSpan: number;
+  rowSpan: number;
+}): boolean {
+  if (widget.chartType === 'kpi') return true;
+  return widget.rowSpan === 1 && widget.colSpan <= 2;
 }

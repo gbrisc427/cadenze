@@ -1,7 +1,7 @@
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, ViewChild, computed, inject, input, output } from '@angular/core';
 import type {
   AnalyticsGlobalFilter,
-  AnalyticsGroupMember,
+  AnalyticsKpiMetric,
   AnalyticsOverviewResult,
   AnalyticsTimeRange,
   AnalyticsWidgetConfig,
@@ -9,28 +9,29 @@ import type {
   GoalWithProgress,
   HabitAnalyticsSummary,
   HabitDayItem,
+  HeatmapCell,
+  StateAnalyticsPoint,
   StateAnalyticsSeries,
   StateDayItem,
   TodoChecklistItem,
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { ActivityRingsComponent, type ActivityRingItem } from '../../shared/ui/activity-rings.component';
-import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
-import { HoldButtonComponent } from '../../shared/ui/hold-button.component';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
 import { MiniBarChartComponent, type MiniBarItem } from '../../shared/ui/mini-bar-chart.component';
-import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
 import { StackedBarComponent, type StackedBarSegment } from '../../shared/ui/stacked-bar.component';
 import { GoalCardComponent } from '../goals/goal-card.component';
+import { HabitCardComponent } from '../habits/habit-card.component';
+import { StateCardComponent } from '../states/state-card.component';
 import type { ResizeAxis } from './analytics-grid.helper';
 import {
   computeStateRangeStats,
   filterHeatmapCellsByRange,
   filterStatePointsByRange,
 } from './analytics-range.helper';
+import { AnalyticsWidgetEditFormComponent } from './analytics-widget-edit-form.component';
 import {
   canResizeAxis,
-  formatAllowedSizesHint,
   getWidgetSpec,
 } from './analytics-widget-specs';
 import { GroupWidgetComponent } from './group-widget.component';
@@ -38,34 +39,43 @@ import { HabitHeatmapComponent } from './habit-heatmap.component';
 import { StateEvolutionChartComponent } from './state-evolution-chart.component';
 import { TodoChecklistWidgetComponent } from './todo-checklist-widget.component';
 
-type GroupTab = 'habit' | 'state' | 'goal';
+interface KpiView {
+  valueText: string;
+  label: string;
+  percent: number | null;
+  isStreak: boolean;
+}
+
+function formatTodayKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 /**
- * Widget modular del Bento Grid con giro 3D in-place (180° en eje Y) para
- * personalizarse sin modal. Al pasar de edicion a visualizacion, `commitAndClose()`
- * emite la configuracion actualizada para guardarla automaticamente.
+ * Widget modular del Bento Grid con giro 3D estrictamente dentro de su celda
+ * (sin saltar de 1x1 a 2x2 al girar). Al pasar de edicion a visualizacion,
+ * `commitAndClose()` guarda automaticamente los cambios.
  */
 @Component({
   selector: 'app-analytics-widget-card',
   standalone: true,
   imports: [
     ActivityRingsComponent,
-    FloatingInputComponent,
+    AnalyticsWidgetEditFormComponent,
     GoalCardComponent,
     GroupWidgetComponent,
+    HabitCardComponent,
     HabitHeatmapComponent,
-    HoldButtonComponent,
     LineIconComponent,
     MiniBarChartComponent,
-    SegmentedTabsComponent,
     StackedBarComponent,
+    StateCardComponent,
     StateEvolutionChartComponent,
     TodoChecklistWidgetComponent,
   ],
   host: {
     class: 'relative flex min-h-0 flex-col',
     '[class.z-30]': 'isFlipped()',
-    '[class.overflow-visible]': 'isFlipped()',
     '[style.grid-column]': 'colStart() + " / span " + colSpan()',
     '[style.grid-row]': 'rowStart() + " / span " + rowSpan()',
     '[style.perspective]': '"1200px"',
@@ -100,11 +110,11 @@ type GroupTab = 'habit' | 'state' | 'goal';
         [class.select-none]="isInteracting()"
         [class.z-20]="isInteracting()"
         [class.pointer-events-none]="isFlipped()"
-        class="widget-flip-face bento-card group relative flex h-full w-full flex-col justify-between overflow-hidden p-3.5"
+        class="@container widget-flip-face bento-card group relative flex h-full w-full flex-col justify-between overflow-hidden p-2.5 @[240px]:p-3.5"
       >
         <span
           data-testid="widget-size-badge"
-          class="pointer-events-none absolute right-2 top-2 z-20 rounded-md px-1.5 py-0.5 font-mono text-[9px] font-bold transition-opacity duration-150"
+          class="pointer-events-none absolute bottom-2 left-2 z-20 rounded-md px-1.5 py-0.5 font-mono text-[9px] font-bold transition-opacity duration-150"
           [style.background-color]="isInteracting() ? 'var(--accent-color)' : 'var(--bg-primary)'"
           [style.color]="isInteracting() ? 'var(--bg-primary)' : 'var(--text-muted)'"
           [class.opacity-100]="isInteracting()"
@@ -116,36 +126,30 @@ type GroupTab = 'habit' | 'state' | 'goal';
 
         <header
           (pointerdown)="onHeaderPointerDown($event)"
-          class="flex shrink-0 cursor-grab items-start justify-between gap-2 active:cursor-grabbing"
+          class="flex shrink-0 cursor-grab items-start justify-between gap-1.5 active:cursor-grabbing"
         >
-          <div class="min-w-0 flex-1 pr-10">
-            <div class="flex items-center gap-1.5">
-              <span class="text-[var(--text-muted)] opacity-0 transition-opacity group-hover:opacity-100">
-                <app-line-icon name="drag" [size]="12" />
+          <div class="min-w-0 flex-1">
+            <div class="flex min-w-0 items-center gap-1">
+              <span class="hidden shrink-0 text-[var(--text-muted)] opacity-0 transition-opacity @[175px]:inline-flex group-hover:opacity-100">
+                <app-line-icon name="drag" [size]="11" />
               </span>
-              <h3 class="truncate text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <h3 class="min-w-0 truncate text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 {{ widget().title }}
               </h3>
-              @if (spec().usesTimeRange && isMediumOrLarge()) {
-                <span class="shrink-0 rounded-md bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--accent-color)]">
+              @if (spec().usesTimeRange && !isCompactCell()) {
+                <span class="hidden shrink-0 rounded-md bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--accent-color)] @[210px]:inline-flex">
                   {{ effectiveRangeLabel() }}
                 </span>
               }
             </div>
-
-            @if (isLarge() && widget().description) {
-              <p class="mt-1 line-clamp-2 text-xs text-[var(--text-muted)]">
-                {{ widget().description }}
-              </p>
-            }
           </div>
 
-          <div class="mt-4 flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-            @if (spec().usesTimeRange && globalFilter() === 'custom') {
+          <div class="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+            @if (spec().usesTimeRange && globalFilter() === 'custom' && !isCompactCell()) {
               <select
                 [value]="widget().timeRange"
                 (change)="rangeChange.emit({ id: widget().id, timeRange: $any($event.target).value })"
-                class="rounded-md border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+                class="hidden rounded-md border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-1 py-0.5 font-mono text-[9px] font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)] @[260px]:block"
               >
                 <option value="1d">1d</option>
                 <option value="7d">7d</option>
@@ -168,7 +172,7 @@ type GroupTab = 'habit' | 'state' | 'goal';
           </div>
         </header>
 
-        <div class="mt-2 flex min-h-0 flex-1 flex-col overflow-hidden">
+        <div class="mt-1.5 flex min-h-0 flex-1 flex-col overflow-hidden">
           @switch (widget().chartType) {
             @case ('todo') {
               <app-todo-checklist-widget
@@ -181,154 +185,139 @@ type GroupTab = 'habit' | 'state' | 'goal';
             @case ('rings') {
               @if (colSpan() === 1 && rowSpan() === 1) {
                 <div class="flex flex-1 items-center justify-center">
-                  <app-activity-rings [rings]="overviewRings()" [size]="68" [compact]="false" />
-                </div>
-              } @else if (rowSpan() === 1) {
-                <div class="flex flex-1 items-center">
-                  <app-activity-rings class="w-full" [rings]="overviewRings()" [size]="56" [compact]="true" />
+                  <app-activity-rings [rings]="overviewRings()" [size]="68" [compact]="true" [showLegend]="false" />
                 </div>
               } @else {
-                <div class="flex flex-1 flex-col justify-between gap-2">
-                  <app-activity-rings [rings]="overviewRings()" [size]="isLarge() ? 124 : 96" [compact]="colSpan() >= 3" />
-                  @if (colSpan() >= 3) {
-                    <div class="flex items-center justify-between border-t border-[var(--border-divider)] pt-2 font-mono text-[11px] text-[var(--text-muted)]">
-                      <span>{{ bestStreak() }}d {{ i18n.t().ui.overviewBestStreak }}</span>
-                      <span>{{ overview()?.goalsSummary?.active ?? 0 }} {{ i18n.t().ui.overviewActiveGoals }}</span>
-                    </div>
-                  }
+                <div class="flex flex-1 items-center">
+                  <app-activity-rings class="w-full" [rings]="overviewRings()" [size]="116" [compact]="false" [showLegend]="true" />
+                </div>
+              }
+            }
+
+            @case ('kpi') {
+              @if (colSpan() === 1) {
+                <div class="flex flex-1 flex-col items-center justify-center text-center">
+                  <p class="w-full truncate font-mono text-2xl font-bold leading-none text-[var(--accent-color)] sm:text-[28px]">
+                    {{ kpiView().valueText }}
+                  </p>
+                  <p class="mt-1.5 w-full truncate font-mono text-[9px] uppercase tracking-wider text-[var(--text-muted)]">
+                    {{ kpiView().label }}
+                  </p>
+                </div>
+              } @else {
+                <div class="flex flex-1 items-center justify-between gap-2 @[230px]:gap-3">
+                  <div class="min-w-0">
+                    <p class="truncate font-mono text-xl font-bold leading-none text-[var(--accent-color)] @[230px]:text-2xl @[300px]:text-3xl">
+                      {{ kpiView().valueText }}
+                    </p>
+                    <p class="mt-1 truncate font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                      {{ kpiView().label }}
+                    </p>
+                  </div>
+                  <div class="flex min-w-0 flex-1 flex-col items-end justify-center gap-1.5">
+                    @if (widget().description) {
+                      <p class="hidden line-clamp-2 text-right text-[11px] text-[var(--text-muted)] @[230px]:block">
+                        {{ widget().description }}
+                      </p>
+                    }
+                    @if (kpiView().percent !== null) {
+                      <div class="h-1.5 w-full max-w-[120px] overflow-hidden rounded-full bg-[rgba(238,227,225,0.12)]">
+                        <div class="h-full rounded-full bg-[var(--accent-color)]" [style.width.%]="kpiView().percent"></div>
+                      </div>
+                    } @else if (kpiView().isStreak) {
+                      <app-line-icon name="flame" [size]="20" [animated]="true" class="text-[var(--accent-color)]" />
+                    }
+                  </div>
                 </div>
               }
             }
 
             @case ('stacked-bar') {
-              <div class="flex h-full flex-col justify-between gap-2.5">
+              <div class="flex h-full flex-col justify-between gap-2">
                 <div class="flex items-baseline justify-between">
-                  <span class="font-mono text-2xl font-bold text-[var(--accent-color)]">
+                  <span class="font-mono text-xl font-bold text-[var(--accent-color)]">
                     {{ overview()?.goalsSummary?.averageActiveProgress ?? 0 }}%
                   </span>
-                  <span class="font-mono text-xs text-[var(--text-muted)]">
+                  <span class="font-mono text-[11px] text-[var(--text-muted)]">
                     {{ overview()?.goalsSummary?.active ?? 0 }} / {{ overview()?.goalsSummary?.total ?? 0 }}
                   </span>
                 </div>
-                <app-stacked-bar [segments]="goalSegments()" />
-                @if (rowSpan() >= 2) {
-                  <div class="grid grid-cols-2 gap-1.5 font-mono text-[10px] text-[var(--text-muted)]">
-                    @for (seg of goalSegments(); track seg.label) {
-                      <div class="flex items-center justify-between rounded-lg bg-[var(--bg-primary)] px-2 py-1">
-                        <span class="truncate">{{ seg.label }}</span>
-                        <span class="font-bold text-[var(--text-primary)]">{{ seg.value }}</span>
-                      </div>
-                    }
-                  </div>
-                }
+                <app-stacked-bar [segments]="goalSegments()" [showLegend]="rowSpan() >= 2" />
               </div>
             }
 
             @case ('bar') {
-              <div class="flex h-full flex-col justify-between gap-2">
-                @if (rowSpan() >= 2 || colSpan() >= 3) {
-                  <div class="flex items-baseline justify-between font-mono">
-                    <span class="text-2xl font-bold text-[var(--text-primary)]">{{ totalCompletedInRange() }}</span>
-                    <div class="flex items-center gap-3 text-[11px]">
-                      @if (colSpan() >= 4) {
-                        <span class="text-[var(--text-muted)]">{{ avgConsistency() }}%</span>
-                      }
-                      <span class="font-semibold text-[var(--accent-color)]">{{ bestStreak() }}d</span>
-                    </div>
-                  </div>
-                }
-                <app-mini-bar-chart [items]="activityBars()" [height]="rowSpan() >= 2 ? 104 : 56" />
+              <div class="flex h-full min-h-0 flex-col justify-between gap-2">
+                <div class="flex shrink-0 items-baseline justify-between gap-2 font-mono">
+                  <span class="truncate text-xs font-semibold text-[var(--text-primary)]">
+                    {{ barEntityTitle() }}
+                  </span>
+                  <span class="shrink-0 text-[11px] font-bold text-[var(--accent-color)]">
+                    {{ barHighlightText() }}
+                  </span>
+                </div>
+                <app-mini-bar-chart
+                  class="min-h-0 flex-1"
+                  [items]="activityBars()"
+                  [fillHeight]="true"
+                  [showAxisLabels]="colSpan() >= 3"
+                />
               </div>
             }
 
             @case ('heatmap') {
-              @if (selectedHabit(); as h) {
-                <div class="flex flex-1 flex-col justify-between gap-2">
-                  @if (rowSpan() >= 2 || colSpan() >= 4) {
-                    <div class="flex flex-wrap items-center gap-3 font-mono text-[11px] text-[var(--text-muted)]">
-                      <span class="truncate font-semibold text-[var(--text-primary)]">{{ h.habit.name }}</span>
-                      <span class="text-[var(--accent-color)]">{{ h.currentStreak }}d</span>
-                      <span>{{ h.consistencyRate }}%</span>
+              @if (widget().entityType === 'state' ? selectedState() : selectedHabit()) {
+                <div class="flex min-h-0 flex-1 flex-col justify-between gap-1.5 overflow-hidden">
+                  @if (colSpan() >= 3) {
+                    <div class="flex shrink-0 items-center justify-between gap-2 font-mono text-[10px] text-[var(--text-muted)]">
+                      <span class="truncate font-semibold text-[var(--text-primary)]">{{ heatmapEntityTitle() }}</span>
+                      <span class="shrink-0 text-[var(--accent-color)]">{{ heatmapMetricsText() }}</span>
                     </div>
                   }
                   <app-habit-heatmap
-                    [cells]="effectiveRange() === '30d' || effectiveRange() === '7d' || effectiveRange() === '1d' ? h.monthlyHeatmap : h.annualHeatmap"
-                    [mode]="effectiveRange() === '30d' || effectiveRange() === '7d' || effectiveRange() === '1d' ? 'month' : 'year'"
+                    class="min-h-0 flex-1"
+                    [cells]="heatmapCells()"
+                    [compact]="true"
+                    [colSpan]="colSpan()"
+                    [timeRange]="effectiveRange()"
+                    [isState]="widget().entityType === 'state'"
+                    [showDayNumbers]="colSpan() >= 4"
                   />
-                  @if (rowSpan() >= 3) {
-                    <div class="flex items-center gap-4 border-t border-[var(--border-divider)] pt-2 font-mono text-[11px] text-[var(--text-muted)]">
-                      <span>{{ i18n.t().analytics.totalCompleted }}: <strong class="text-[var(--text-primary)]">{{ h.totalCompletedDays }}</strong></span>
-                      <span>{{ i18n.t().analytics.maxStreak }}: <strong class="text-[var(--accent-color)]">{{ h.maxStreak }}d</strong></span>
-                    </div>
-                  }
                 </div>
               } @else {
-                <p class="py-6 text-center text-xs text-[var(--text-muted)]">{{ i18n.t().analytics.noHabits }}</p>
+                <p class="py-6 text-center text-xs text-[var(--text-muted)]">
+                  {{ widget().entityType === 'state' ? i18n.t().analytics.noStates : i18n.t().analytics.noHabits }}
+                </p>
               }
             }
 
             @case ('area') {
-              @if (selectedState(); as s) {
-                <div class="flex flex-1 flex-col justify-between gap-2">
-                  @if (colSpan() >= 3 || rowSpan() >= 2) {
-                    <div class="flex flex-wrap items-center gap-3 font-mono text-[11px] text-[var(--text-muted)]">
-                      <span class="truncate font-semibold text-[var(--text-primary)]">{{ s.state.name }}</span>
-                      <span>Avg <strong class="text-[var(--accent-color)]">{{ filteredStateStats().average ?? '—' }}</strong></span>
+              @if (areaPoints().length > 0) {
+                <div class="flex min-h-0 flex-1 flex-col justify-between gap-1.5 overflow-hidden">
+                  <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-[var(--text-muted)]">
+                    <span class="truncate font-semibold text-[var(--text-primary)]">{{ areaEntityTitle() }}</span>
+                    <span>
+                      Avg <strong class="text-[var(--accent-color)]">{{ areaStats().average ?? '—' }}</strong>
                       @if (colSpan() >= 3) {
-                        <span>Min {{ filteredStateStats().min ?? '—' }}</span>
-                        <span>Max {{ filteredStateStats().max ?? '—' }}</span>
+                        <span class="ml-2">Min {{ areaStats().min ?? '—' }}</span>
+                        <span class="ml-2">Max {{ areaStats().max ?? '—' }}</span>
                       }
-                    </div>
-                  }
-                  @if (filteredStatePoints().length === 0) {
-                    <p class="py-6 text-center text-xs text-[var(--text-muted)]">{{ i18n.t().analytics.noStatePoints }}</p>
-                  } @else {
+                    </span>
+                  </div>
+                  <div class="min-h-0 flex-1 overflow-hidden">
                     <app-state-evolution-chart
-                      [points]="filteredStatePoints()"
-                      [minScale]="s.state.minScale"
-                      [maxScale]="s.state.maxScale"
-                      [unit]="s.state.unit ?? ''"
-                      [average]="filteredStateStats().average"
+                      [points]="areaPoints()"
+                      [minScale]="areaMinScale()"
+                      [maxScale]="areaMaxScale()"
+                      [unit]="areaUnit()"
+                      [average]="areaStats().average"
+                      [fitContainer]="true"
                     />
-                  }
-                  @if (colSpan() >= 6 && s.linkedGoals.length > 0) {
-                    <div class="flex flex-wrap items-center gap-2 border-t border-[var(--border-divider)] pt-2 text-[10px] text-[var(--text-muted)]">
-                      <span>{{ i18n.t().analytics.linkedGoalsTitle }}:</span>
-                      @for (g of s.linkedGoals.slice(0, 3); track g.id) {
-                        <span class="rounded bg-[var(--bg-primary)] px-2 py-0.5 font-mono text-[var(--text-primary)]">
-                          {{ g.title }} ({{ Math.round(g.overallProgress) }}%)
-                        </span>
-                      }
-                    </div>
-                  }
+                  </div>
                 </div>
               } @else {
-                <p class="py-6 text-center text-xs text-[var(--text-muted)]">{{ i18n.t().analytics.noStates }}</p>
+                <p class="py-6 text-center text-xs text-[var(--text-muted)]">{{ i18n.t().analytics.noStatePoints }}</p>
               }
-            }
-
-            @case ('kpi') {
-              <div class="flex h-full flex-col justify-end gap-1.5">
-                <div class="flex items-end justify-between gap-2">
-                  <p class="font-mono text-4xl font-bold leading-none text-[var(--accent-color)]">
-                    {{ totalCompletedInRange() }}
-                  </p>
-                  @if (colSpan() >= 2) {
-                    <div class="flex items-center gap-1 font-mono text-xs text-[var(--text-muted)]">
-                      <app-line-icon name="flame" [size]="14" [animated]="bestStreak() > 0" class="text-[var(--accent-color)]" />
-                      <span>{{ bestStreak() }}d</span>
-                    </div>
-                  }
-                </div>
-                <p class="font-mono text-[11px] text-[var(--text-muted)]">
-                  {{ bestStreak() }}d · {{ avgConsistency() }}%
-                </p>
-                @if (rowSpan() >= 2) {
-                  <div class="h-1.5 w-full overflow-hidden rounded-full bg-[rgba(238,227,225,0.12)]">
-                    <div class="h-full rounded-full bg-[var(--accent-color)]" [style.width.%]="avgConsistency()"></div>
-                  </div>
-                }
-              </div>
             }
 
             @case ('goal-card') {
@@ -337,12 +326,56 @@ type GroupTab = 'habit' | 'state' | 'goal';
                   class="min-h-0 flex-1"
                   [item]="g"
                   [viewMode]="colSpan() >= 3 ? 'list' : 'board'"
+                  [showActions]="false"
+                  [compactWidget]="true"
                   (toggleMilestone)="toggleGoalMilestone.emit($event)"
                   (transition)="transitionGoal.emit($event)"
                 />
               } @else {
                 <p class="flex flex-1 items-center justify-center text-center text-xs text-[var(--text-muted)]">
                   {{ i18n.t().analytics.groupSelectGoal }}
+                </p>
+              }
+            }
+
+            @case ('habit-card') {
+              @if (selectedHabitDay(); as hd) {
+                <app-habit-card
+                  class="min-h-0 flex-1"
+                  [item]="hd"
+                  [summary]="selectedHabit()"
+                  heatmapRange="WEEK"
+                  [selectedDate]="todayKey"
+                  [todayDate]="todayKey"
+                  [showActions]="false"
+                  (toggleBoolean)="toggleHabitBoolean.emit({ habitId: hd.habit.id, completed: $event })"
+                  (changeValue)="changeHabitValue.emit({ habitId: hd.habit.id, value: $event })"
+                />
+              } @else {
+                <p class="flex flex-1 items-center justify-center text-center text-xs text-[var(--text-muted)]">
+                  {{ i18n.t().analytics.noHabits }}
+                </p>
+              }
+            }
+
+            @case ('state-card') {
+              @if (selectedStateDay(); as sd) {
+                <app-state-card
+                  class="min-h-0 flex-1"
+                  [item]="sd"
+                  [series]="selectedState()"
+                  chartRange="WEEK"
+                  [selectedDate]="todayKey"
+                  [todayDate]="todayKey"
+                  [showActions]="false"
+                  [compactWidget]="true"
+                  [showChart]="colSpan() >= 4"
+                  [fitChart]="true"
+                  (changeValue)="logStateValue.emit({ stateId: sd.state.id, value: $event })"
+                />
+              } @else {
+                <p class="flex flex-1 items-center justify-center text-center text-xs text-[var(--text-muted)]">
+                  {{ i18n.t().analytics.noStates }}
                 </p>
               }
             }
@@ -381,7 +414,7 @@ type GroupTab = 'habit' | 'state' | 'goal';
           }
         </div>
 
-        <!-- Resize handles (ocultos cuando la tarjeta esta girada) -->
+        <!-- Resize handles -->
         @if (!isFlipped() && canResizeE()) {
           <div
             role="separator"
@@ -432,206 +465,33 @@ type GroupTab = 'habit' | 'state' | 'goal';
         }
       </article>
 
-      <!-- ==================== CARA TRASERA (FORMULARIO) ==================== -->
+      <!-- ==================== CARA TRASERA (SIEMPRE DENTRO DE SU CELDA) ==================== -->
       <article
         [attr.data-testid]="'widget-back-' + widget().id"
         [class.pointer-events-none]="!isFlipped()"
-        [class.min-h-[260px]]="isFlipped() && isCompactCell()"
-        [class.min-w-[260px]]="isFlipped() && colSpan() === 1"
-        [class.shadow-2xl]="isFlipped() && isCompactCell()"
-        class="widget-flip-face widget-flip-back bento-card absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden border-[var(--accent-color)] bg-[var(--bg-card)] p-3.5"
+        class="@container widget-flip-face widget-flip-back bento-card absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden border-[var(--accent-color)] bg-[var(--bg-card)] p-2 @[220px]:p-3.5"
       >
-        <div class="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--border-divider)] pb-2">
-          <div class="min-w-0">
-            <h4 class="truncate text-[11px] font-bold uppercase tracking-wider text-[var(--accent-color)]">
-              {{ i18n.t().analytics.editWidget }}
-            </h4>
-            <p class="truncate font-mono text-[9px] text-[var(--text-muted)]">
-              {{ allowedSizesText() }}
-            </p>
-          </div>
-          <button
-            type="button"
-            data-testid="widget-flip-close"
-            (click)="commitAndClose()"
-            [title]="i18n.t().analytics.flipToView"
-            class="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-          >
-            <app-line-icon name="close" [size]="14" />
-          </button>
-        </div>
-
-        <div class="my-2 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-0.5">
-          <app-floating-input
-            [label]="i18n.t().analytics.widgetTitleLabel"
-            [value]="draftTitle()"
-            (valueChange)="draftTitle.set($event)"
-          />
-
-          <app-floating-input
-            [label]="i18n.t().analytics.widgetDescLabel"
-            [value]="draftDescription()"
-            (valueChange)="draftDescription.set($event)"
-          />
-
-          @if (spec().usesTimeRange) {
-            <label class="block space-y-1">
-              <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                {{ i18n.t().analytics.widgetRangeLabel }}
-              </span>
-              <select
-                [value]="draftTimeRange()"
-                (change)="draftTimeRange.set($any($event.target).value)"
-                class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-1.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-              >
-                <option value="1d">{{ i18n.t().analytics.range1d }}</option>
-                <option value="7d">{{ i18n.t().analytics.range7d }}</option>
-                <option value="30d">{{ i18n.t().analytics.range30d }}</option>
-                <option value="90d">{{ i18n.t().analytics.range90d }}</option>
-                <option value="180d">{{ i18n.t().analytics.range180d }}</option>
-                <option value="365d">{{ i18n.t().analytics.range365d }}</option>
-                <option value="all">{{ i18n.t().analytics.rangeAll }}</option>
-              </select>
-            </label>
-          }
-
-          @if (widget().chartType === 'heatmap' || widget().chartType === 'bar' || widget().chartType === 'kpi') {
-            <label class="block space-y-1">
-              <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                {{ i18n.t().habits.title }}
-              </span>
-              <select
-                [value]="draftEntityId()"
-                (change)="draftEntityId.set($any($event.target).value)"
-                class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-1.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-              >
-                <option value="">{{ i18n.t().analytics.rangeAll }}</option>
-                @for (h of habits(); track h.habit.id) {
-                  <option [value]="h.habit.id">{{ h.habit.name }}</option>
-                }
-              </select>
-            </label>
-          }
-
-          @if (widget().chartType === 'area') {
-            <label class="block space-y-1">
-              <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                {{ i18n.t().states.title }}
-              </span>
-              <select
-                [value]="draftEntityId()"
-                (change)="draftEntityId.set($any($event.target).value)"
-                class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-1.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-              >
-                @for (s of states(); track s.state.id) {
-                  <option [value]="s.state.id">{{ s.state.name }}</option>
-                }
-              </select>
-            </label>
-          }
-
-          @if (widget().chartType === 'goal-card') {
-            <label class="block space-y-1">
-              <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                {{ i18n.t().goals.title }}
-              </span>
-              <select
-                [value]="draftEntityId()"
-                (change)="draftEntityId.set($any($event.target).value)"
-                class="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-1.5 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-              >
-                @for (g of goals(); track g.goal.id) {
-                  <option [value]="g.goal.id">{{ g.goal.title }}</option>
-                }
-              </select>
-            </label>
-          }
-
-          @if (isGroupType()) {
-            <div class="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-2">
-              <div class="flex items-center justify-between text-[10px]">
-                <span class="font-semibold uppercase text-[var(--text-muted)]">
-                  {{ i18n.t().analytics.groupMembersLabel }}
-                </span>
-                <span class="font-mono font-bold text-[var(--accent-color)]">
-                  {{ draftGroupMembers().length }}
-                </span>
-              </div>
-
-              <app-segmented-tabs
-                size="sm"
-                [tabs]="groupTabs()"
-                [activeId]="draftGroupTab()"
-                (selectTab)="draftGroupTab.set($any($event))"
-              />
-
-              <div class="max-h-28 space-y-0.5 overflow-y-auto pr-1">
-                @if (draftGroupTab() === 'habit') {
-                  @for (h of habits(); track h.habit.id) {
-                    <label class="flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-1 text-[11px] hover:bg-[var(--bg-elevated)]">
-                      <input
-                        type="checkbox"
-                        [checked]="isMemberSelected('habit', h.habit.id)"
-                        (change)="toggleMember('habit', h.habit.id)"
-                        class="accent-[var(--accent-color)]"
-                      />
-                      <span class="truncate text-[var(--text-primary)]">{{ h.habit.name }}</span>
-                    </label>
-                  }
-                } @else if (draftGroupTab() === 'state') {
-                  @for (s of states(); track s.state.id) {
-                    <label class="flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-1 text-[11px] hover:bg-[var(--bg-elevated)]">
-                      <input
-                        type="checkbox"
-                        [checked]="isMemberSelected('state', s.state.id)"
-                        (change)="toggleMember('state', s.state.id)"
-                        class="accent-[var(--accent-color)]"
-                      />
-                      <span class="truncate text-[var(--text-primary)]">{{ s.state.name }}</span>
-                    </label>
-                  }
-                } @else {
-                  @for (g of goals(); track g.goal.id) {
-                    <label class="flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-1 text-[11px] hover:bg-[var(--bg-elevated)]">
-                      <input
-                        type="checkbox"
-                        [checked]="isMemberSelected('goal', g.goal.id)"
-                        (change)="toggleMember('goal', g.goal.id)"
-                        class="accent-[var(--accent-color)]"
-                      />
-                      <span class="truncate text-[var(--text-primary)]">{{ g.goal.title }}</span>
-                    </label>
-                  }
-                }
-              </div>
-            </div>
-          }
-        </div>
-
-        <div class="flex shrink-0 items-center justify-between gap-2 border-t border-[var(--border-divider)] pt-2">
-          <app-hold-button
-            testId="widget-confirm-delete"
-            [label]="i18n.t().analytics.deleteWidget"
-            [holdingLabel]="i18n.t().analytics.deleteWidget"
-            (confirmed)="deleteWidget.emit(widget().id)"
-          />
-          <button
-            type="button"
-            data-testid="widget-flip-save"
-            (click)="commitAndClose()"
-            style="background-color: var(--accent-color); color: var(--bg-primary)"
-            class="cursor-pointer rounded-lg px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider"
-          >
-            {{ i18n.t().goals.save }}
-          </button>
-        </div>
+        <app-analytics-widget-edit-form
+          [widget]="widget()"
+          [habits]="habits()"
+          [states]="states()"
+          [goals]="goals()"
+          [active]="isFlipped()"
+          [compactCell]="isCompactCell()"
+          mode="card"
+          (commitClose)="commitFlipClose.emit($event)"
+          (deleteWidget)="deleteWidget.emit($event)"
+        />
       </article>
     </div>
   `,
 })
 export class AnalyticsWidgetCardComponent {
+  @ViewChild(AnalyticsWidgetEditFormComponent) private editForm?: AnalyticsWidgetEditFormComponent;
+
   readonly i18n = inject(I18nService);
   protected readonly Math = Math;
+  readonly todayKey = formatTodayKey();
 
   readonly widget = input.required<AnalyticsWidgetConfig>();
   readonly overview = input<AnalyticsOverviewResult | null>(null);
@@ -667,105 +527,29 @@ export class AnalyticsWidgetCardComponent {
   }>();
   readonly transitionGoal = output<{ id: string; nextStatus: GoalStatus }>();
 
-  // Estado borrador de la cara trasera
-  readonly draftTitle = signal('');
-  readonly draftDescription = signal('');
-  readonly draftTimeRange = signal<AnalyticsTimeRange>('30d');
-  readonly draftEntityId = signal('');
-  readonly draftGroupMembers = signal<AnalyticsGroupMember[]>([]);
-  readonly draftGroupTab = signal<GroupTab>('habit');
-
   readonly spec = computed(() => getWidgetSpec(this.widget().chartType));
-  readonly allowedSizesText = computed(() => formatAllowedSizesHint(this.widget().chartType));
   readonly canResizeE = computed(() => canResizeAxis(this.widget().chartType, 'e'));
   readonly canResizeS = computed(() => canResizeAxis(this.widget().chartType, 's'));
   readonly canResizeSE = computed(() => canResizeAxis(this.widget().chartType, 'se'));
-  readonly isGroupType = computed(
-    () => this.widget().chartType === 'group-summary' || this.widget().chartType === 'group-actions',
-  );
-  readonly isCompactCell = computed(() => this.colSpan() < 2 || this.rowSpan() < 2);
-
-  readonly groupTabs = computed((): SegmentedTabItem[] => [
-    { id: 'habit', label: this.i18n.t().habits.title },
-    { id: 'state', label: this.i18n.t().states.title },
-    { id: 'goal', label: this.i18n.t().goals.title },
-  ]);
-
+  readonly isCompactCell = computed(() => this.colSpan() === 1 || this.rowSpan() === 1);
   readonly isInteracting = computed(() => this.isActiveDrag() || this.isActiveResize());
-  readonly isMediumOrLarge = computed(() => this.colSpan() >= 3 || this.rowSpan() >= 2);
-  readonly isLarge = computed(() => this.colSpan() >= 4 || this.rowSpan() >= 2);
+  readonly discreteHabits = computed(() =>
+    this.habits().filter((h) => h.habit.modality === 'DISCRETE'),
+  );
 
-  constructor() {
-    effect(() => {
-      if (this.isFlipped()) {
-        const w = this.widget();
-        this.draftTitle.set(w.title);
-        this.draftDescription.set(w.description ?? '');
-        this.draftTimeRange.set(w.timeRange);
-        this.draftEntityId.set(w.entityId ?? '');
-        this.draftGroupMembers.set([...(w.groupMembers ?? [])]);
-        this.draftGroupTab.set('habit');
-      }
-    });
-  }
-
-  /**
-   * Construye la configuracion actualizada desde el formulario trasero.
-   * Permite guardar automaticamente al girar de edicion a visualizacion.
-   */
   buildUpdatedConfig(): AnalyticsWidgetConfig {
-    const w = this.widget();
-    const cleanTitle = this.draftTitle().trim() || w.title || 'Widget';
-    const cleanDesc = this.draftDescription().trim();
-
-    return {
-      ...w,
-      title: cleanTitle,
-      description: cleanDesc || undefined,
-      timeRange: this.draftTimeRange(),
-      entityId: this.draftEntityId() || undefined,
-      groupMembers: this.isGroupType() ? this.draftGroupMembers() : w.groupMembers,
-    };
-  }
-
-  /**
-   * Funcion auxiliar que guarda automaticamente y solicita volver a la cara visual.
-   */
-  commitAndClose(): void {
-    this.commitFlipClose.emit(this.buildUpdatedConfig());
-  }
-
-  isMemberSelected(entityType: GroupTab, entityId: string): boolean {
-    return this.draftGroupMembers().some(
-      (m) => m.entityType === entityType && m.entityId === entityId,
-    );
-  }
-
-  toggleMember(entityType: GroupTab, entityId: string): void {
-    this.draftGroupMembers.update((list) => {
-      const exists = list.some((m) => m.entityType === entityType && m.entityId === entityId);
-      if (exists) {
-        return list.filter((m) => !(m.entityType === entityType && m.entityId === entityId));
-      }
-      return [...list, { entityType, entityId }];
-    });
+    return this.editForm ? this.editForm.buildUpdatedConfig() : this.widget();
   }
 
   onHeaderPointerDown(event: PointerEvent): void {
-    if (this.isFlipped()) {
-      return;
-    }
+    if (this.isFlipped()) return;
     const target = event.target as HTMLElement | null;
-    if (target?.closest('button, select, input, option')) {
-      return;
-    }
+    if (target?.closest('button, select, input, option')) return;
     this.startMove.emit({ id: this.widget().id, event });
   }
 
   emitResize(event: PointerEvent, axis: ResizeAxis): void {
-    if (this.isFlipped()) {
-      return;
-    }
+    if (this.isFlipped()) return;
     event.preventDefault();
     event.stopPropagation();
     this.startResize.emit({ id: this.widget().id, axis, event });
@@ -784,73 +568,224 @@ export class AnalyticsWidgetCardComponent {
   readonly selectedHabit = computed(() => {
     const list = this.overview()?.habits ?? [];
     const targetId = this.widget().entityId;
-    if (targetId) {
-      return list.find((h) => h.habit.id === targetId) ?? list[0] ?? null;
-    }
+    if (targetId) return list.find((h) => h.habit.id === targetId) ?? list[0] ?? null;
+    return list[0] ?? null;
+  });
+
+  readonly selectedDiscreteHabit = computed(() => {
+    const list = this.discreteHabits();
+    const targetId = this.widget().entityId;
+    if (targetId) return list.find((h) => h.habit.id === targetId) ?? list[0] ?? null;
+    return list[0] ?? null;
+  });
+
+  readonly selectedHabitDay = computed(() => {
+    const list = this.habitDays();
+    const targetId = this.widget().entityId;
+    if (targetId) return list.find((h) => h.habit.id === targetId) ?? list[0] ?? null;
     return list[0] ?? null;
   });
 
   readonly selectedState = computed(() => {
     const list = this.overview()?.states ?? [];
     const targetId = this.widget().entityId;
-    if (targetId) {
-      return list.find((s) => s.state.id === targetId) ?? list[0] ?? null;
-    }
+    if (targetId) return list.find((s) => s.state.id === targetId) ?? list[0] ?? null;
+    return list[0] ?? null;
+  });
+
+  readonly selectedStateDay = computed(() => {
+    const list = this.stateDays();
+    const targetId = this.widget().entityId;
+    if (targetId) return list.find((s) => s.state.id === targetId) ?? list[0] ?? null;
     return list[0] ?? null;
   });
 
   readonly selectedGoal = computed((): GoalWithProgress | null => {
     const list = this.goals();
     const targetId = this.widget().entityId;
-    if (targetId) {
-      return list.find((g) => g.goal.id === targetId) ?? list[0] ?? null;
-    }
+    if (targetId) return list.find((g) => g.goal.id === targetId) ?? list[0] ?? null;
     return list[0] ?? null;
   });
 
-  readonly filteredStatePoints = computed(() => {
+  // ---------- Barras (habitos discretos o estados) ----------
+  readonly activityBars = computed((): MiniBarItem[] => {
+    if (this.widget().entityType === 'state') {
+      const s = this.selectedState();
+      if (!s) return [];
+      return filterStatePointsByRange(s.points, this.effectiveRange())
+        .filter((p) => p.value !== null)
+        .slice(-14)
+        .map((p) => ({ label: p.date.slice(5), value: p.value ?? 0 }));
+    }
+
+    const h = this.selectedDiscreteHabit();
+    if (!h) return [];
+    const source = h.allEntries?.length ? h.allEntries : h.monthlyHeatmap;
+    return filterHeatmapCellsByRange(source, this.effectiveRange())
+      .slice(-14)
+      .map((c) => ({ label: c.date.slice(5), value: c.value }));
+  });
+
+  readonly barEntityTitle = computed(() => {
+    if (this.widget().entityType === 'state') {
+      return this.selectedState()?.state.name ?? this.i18n.t().states.title;
+    }
+    return this.selectedDiscreteHabit()?.habit.name ?? this.i18n.t().habits.discreteOption;
+  });
+
+  readonly barHighlightText = computed(() => {
+    const bars = this.activityBars();
+    if (bars.length === 0) return '—';
+    const max = Math.max(...bars.map((b) => b.value));
+    return `max ${Math.round(max * 10) / 10}`;
+  });
+
+  // ---------- Heatmap (habitos o estados) ----------
+  readonly heatmapCells = computed((): HeatmapCell[] => {
+    if (this.widget().entityType === 'state') {
+      const s = this.selectedState();
+      if (!s) return [];
+      const range = Math.max(0.0001, s.state.maxScale - s.state.minScale);
+      return filterStatePointsByRange(s.points, this.effectiveRange()).map((p) => {
+        if (p.value === null) return { date: p.date, completed: false, value: 0, level: 0 };
+        const ratio = Math.max(0, Math.min(1, (p.value - s.state.minScale) / range));
+        const level = Math.max(1, Math.min(4, Math.ceil(ratio * 4)));
+        return { date: p.date, completed: true, value: p.value, level };
+      });
+    }
+
+    const h = this.selectedHabit();
+    if (!h) return [];
+    const source = h.allEntries?.length ? h.allEntries : h.monthlyHeatmap;
+    return filterHeatmapCellsByRange(source, this.effectiveRange());
+  });
+
+  readonly heatmapEntityTitle = computed(() =>
+    this.widget().entityType === 'state'
+      ? (this.selectedState()?.state.name ?? '')
+      : (this.selectedHabit()?.habit.name ?? ''),
+  );
+
+  readonly heatmapMetricsText = computed(() => {
+    if (this.widget().entityType === 'state') {
+      const s = this.selectedState();
+      if (!s) return '';
+      const avg = s.overallStats.average !== null ? s.overallStats.average.toFixed(1) : '—';
+      return `${avg} · ${s.overallStats.recordedDays}d`;
+    }
+    const h = this.selectedHabit();
+    if (!h) return '';
+    return `${h.currentStreak}d · ${h.consistencyRate}%`;
+  });
+
+  // ---------- Area (estados o habitos discretos) ----------
+  readonly areaPoints = computed((): StateAnalyticsPoint[] => {
+    if (this.widget().entityType === 'habit') {
+      const h = this.selectedDiscreteHabit();
+      if (!h) return [];
+      const source = h.allEntries?.length ? h.allEntries : h.monthlyHeatmap;
+      return filterHeatmapCellsByRange(source, this.effectiveRange()).map((c) => ({
+        date: c.date,
+        value: c.value,
+      }));
+    }
     const s = this.selectedState();
     if (!s) return [];
     return filterStatePointsByRange(s.points, this.effectiveRange());
   });
 
-  readonly filteredStateStats = computed(() => {
-    const s = this.selectedState();
-    return computeStateRangeStats(this.filteredStatePoints(), s?.state.decimalPlaces ?? 0);
-  });
+  readonly areaEntityTitle = computed(() =>
+    this.widget().entityType === 'habit'
+      ? (this.selectedDiscreteHabit()?.habit.name ?? '')
+      : (this.selectedState()?.state.name ?? ''),
+  );
 
-  readonly activityBars = computed((): MiniBarItem[] => {
-    const list = this.overview()?.habits ?? [];
-    const targetId = this.widget().entityId;
-    const habits = targetId ? list.filter((h) => h.habit.id === targetId) : list;
-    const byDate = new Map<string, number>();
+  readonly areaMinScale = computed(() =>
+    this.widget().entityType === 'habit' ? 0 : (this.selectedState()?.state.minScale ?? 0),
+  );
 
-    for (const h of habits) {
-      const source = h.allEntries?.length ? h.allEntries : h.monthlyHeatmap;
-      for (const cell of filterHeatmapCellsByRange(source, this.effectiveRange())) {
-        byDate.set(cell.date, (byDate.get(cell.date) ?? 0) + (cell.completed ? 1 : 0));
-      }
+  readonly areaMaxScale = computed(() => {
+    if (this.widget().entityType === 'habit') {
+      const vals = this.areaPoints().map((p) => p.value ?? 0);
+      return Math.max(1, ...vals, this.selectedDiscreteHabit()?.habit.targetThreshold ?? 1);
     }
-
-    return Array.from(byDate.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-14)
-      .map(([date, value]) => ({ label: date.slice(5), value }));
+    return this.selectedState()?.state.maxScale ?? 10;
   });
 
-  readonly totalCompletedInRange = computed(() => {
-    return this.activityBars().reduce((sum, b) => sum + b.value, 0);
-  });
+  readonly areaUnit = computed(() =>
+    this.widget().entityType === 'habit'
+      ? (this.selectedDiscreteHabit()?.habit.unit ?? '')
+      : (this.selectedState()?.state.unit ?? ''),
+  );
 
-  readonly bestStreak = computed(() => {
-    const list = this.overview()?.habits ?? [];
-    return list.reduce((max, h) => Math.max(max, h.currentStreak), 0);
-  });
+  readonly areaStats = computed(() =>
+    computeStateRangeStats(
+      this.areaPoints(),
+      this.widget().entityType === 'habit' ? 1 : (this.selectedState()?.state.decimalPlaces ?? 0),
+    ),
+  );
+
+  // ---------- KPI universal ----------
+  readonly bestStreak = computed(() =>
+    (this.overview()?.habits ?? []).reduce((max, h) => Math.max(max, h.currentStreak), 0),
+  );
 
   readonly avgConsistency = computed(() => {
     const list = this.overview()?.habits ?? [];
     if (list.length === 0) return 0;
     return Math.round(list.reduce((sum, h) => sum + h.consistencyRate, 0) / list.length);
+  });
+
+  readonly kpiView = computed((): KpiView => {
+    const t = this.i18n.t().analytics;
+    const metric = this.widget().kpiMetric ?? 'completed_days';
+    const entityType = this.widget().entityType;
+
+    if (entityType === 'habit') {
+      const h = this.selectedHabit();
+      if (!h) return { valueText: '—', label: t.kpiCurrentStreak, percent: null, isStreak: false };
+      if (metric === 'current_streak') return { valueText: `${h.currentStreak}d`, label: t.kpiCurrentStreak, percent: null, isStreak: true };
+      if (metric === 'max_streak') return { valueText: `${h.maxStreak}d`, label: t.kpiMaxStreak, percent: null, isStreak: true };
+      if (metric === 'consistency_rate') return { valueText: `${h.consistencyRate}%`, label: t.kpiConsistencyRate, percent: h.consistencyRate, isStreak: false };
+      if (metric === 'total_volume') {
+        const vol = (h.allEntries?.length ? h.allEntries : h.monthlyHeatmap).reduce((s, c) => s + c.value, 0);
+        return { valueText: `${Math.round(vol)}`, label: t.kpiTotalVolume, percent: null, isStreak: false };
+      }
+      return { valueText: `${h.totalCompletedDays}`, label: t.kpiCompletedDays, percent: null, isStreak: false };
+    }
+
+    if (entityType === 'state') {
+      const s = this.selectedState();
+      if (!s) return { valueText: '—', label: t.kpiStateAverage, percent: null, isStreak: false };
+      const st = s.overallStats;
+      if (metric === 'state_min') return { valueText: st.min !== null ? `${st.min}` : '—', label: t.kpiStateMin, percent: null, isStreak: false };
+      if (metric === 'state_max') return { valueText: st.max !== null ? `${st.max}` : '—', label: t.kpiStateMax, percent: null, isStreak: false };
+      if (metric === 'state_coverage') return { valueText: `${st.recordedDays}d`, label: t.kpiStateCoverage, percent: null, isStreak: false };
+      return { valueText: st.average !== null ? `${st.average.toFixed(1)}` : '—', label: t.kpiStateAverage, percent: null, isStreak: false };
+    }
+
+    if (entityType === 'goal') {
+      const g = this.selectedGoal();
+      if (!g) return { valueText: '—', label: t.kpiGoalProgress, percent: null, isStreak: false };
+      if (metric === 'goal_days_left') {
+        const [y, m, d] = g.goal.deadline.split('-').map(Number);
+        const now = new Date();
+        const diff = Math.round((Date.UTC(y!, m! - 1, d!) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
+        return { valueText: `${diff}d`, label: t.kpiGoalDaysLeft, percent: null, isStreak: false };
+      }
+      const pct = Math.round(g.overallProgress);
+      return { valueText: `${pct}%`, label: t.kpiGoalProgress, percent: pct, isStreak: false };
+    }
+
+    // Global
+    if (metric === 'current_streak') return { valueText: `${this.bestStreak()}d`, label: t.kpiCurrentStreak, percent: null, isStreak: true };
+    if (metric === 'consistency_rate') return { valueText: `${this.avgConsistency()}%`, label: t.kpiConsistencyRate, percent: this.avgConsistency(), isStreak: false };
+    if (metric === 'goals_avg_progress') {
+      const pct = Math.round(this.overview()?.goalsSummary.averageActiveProgress ?? 0);
+      return { valueText: `${pct}%`, label: t.kpiGoalsAvgProgress, percent: pct, isStreak: false };
+    }
+    const completed = (this.overview()?.habits ?? []).reduce((sum, h) => sum + h.totalCompletedDays, 0);
+    return { valueText: `${completed}`, label: t.kpiCompletedDays, percent: null, isStreak: false };
   });
 
   readonly overviewRings = computed((): ActivityRingItem[] => {

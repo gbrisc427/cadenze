@@ -18,6 +18,7 @@ interface ResolvedMemberView {
   name: string;
   metricText: string;
   progressPct: number;
+  isDoneToday: boolean;
   isHabitBool: boolean;
   isHabitDiscrete: boolean;
   habitCompleted: boolean;
@@ -28,168 +29,195 @@ interface ResolvedMemberView {
   stateMax: number;
   stateStep: number;
   stateDecimals: number;
-  stateUnit: string;
   goalNextMilestoneId: string | null;
-  goalNextMilestoneTitle: string | null;
 }
 
+const RING_RADIUS = 13;
+const RING_CIRC = 2 * Math.PI * RING_RADIUS;
+
 /**
- * Widget de Conjunto (homogeneo o mixto) en dos modos:
- * - `summary`: solo lectura con % agregado y tarjetas proporcionales al tamaño.
- * - `actions`: interactivo (marcar habitos, registrar/omitir estados, completar hitos).
- * Sin scroll interno: limita los elementos visibles segun (colSpan, rowSpan) y muestra `+N`.
+ * Conjuntos editoriales cohesionados (sin sub-tarjetas recargadas ni scroll interno):
+ * - `summary` ("Pulso del bloque"): mini anillo + lista limpia con divisores finos.
+ * - `actions` ("Rutina diaria"): barra superior de avance + filas tactiles unificadas.
  */
 @Component({
   selector: 'app-group-widget',
   standalone: true,
   imports: [LineIconComponent],
-  host: { class: 'flex min-h-0 flex-1 flex-col overflow-hidden' },
+  host: { class: '@container flex min-h-0 flex-1 flex-col overflow-hidden' },
   template: `
     @if (resolvedMembers().length === 0) {
       <div class="flex flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 text-center text-xs text-[var(--text-muted)]">
         {{ i18n.t().analytics.groupEmpty }}
       </div>
-    } @else {
+    } @else if (mode() === 'summary') {
+      <!-- ==================== PULSO DEL BLOQUE (LECTURA) ==================== -->
       <div class="flex min-h-0 flex-1 flex-col justify-between gap-2.5 overflow-hidden">
-        <!-- Cabecera de progreso agregado -->
-        <div class="flex shrink-0 items-center justify-between gap-3">
-          <div class="flex items-baseline gap-2">
-            <span class="font-mono text-2xl font-bold leading-none text-[var(--accent-color)]">
+        <div class="flex shrink-0 items-center gap-3">
+          <div class="relative flex h-9 w-9 shrink-0 items-center justify-center">
+            <svg viewBox="0 0 34 34" class="h-9 w-9 -rotate-90">
+              <circle cx="17" cy="17" [attr.r]="ringRadius" fill="none" stroke="rgba(238,227,225,0.12)" stroke-width="3.5" />
+              <circle
+                cx="17"
+                cy="17"
+                [attr.r]="ringRadius"
+                fill="none"
+                stroke="var(--accent-color)"
+                stroke-width="3.5"
+                stroke-linecap="round"
+                [attr.stroke-dasharray]="ringCirc"
+                [attr.stroke-dashoffset]="ringDashOffset()"
+                class="transition-[stroke-dashoffset] duration-300"
+              />
+            </svg>
+            <span class="absolute font-mono text-[9px] font-bold text-[var(--text-primary)]">
               {{ aggregatePercent() }}%
             </span>
-            <span class="font-mono text-[10px] text-[var(--text-muted)]">
-              {{ resolvedMembers().length }}
-            </span>
           </div>
-          <span class="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            {{ mode() === 'actions' ? i18n.t().analytics.groupTypeInteractive : i18n.t().analytics.groupTypeReadOnly }}
-          </span>
+
+          <div class="min-w-0 flex-1">
+            <p class="font-mono text-sm font-bold leading-none text-[var(--text-primary)]">
+              {{ doneCount() }}/{{ resolvedMembers().length }}
+            </p>
+            <p class="mt-0.5 text-[10px] text-[var(--text-muted)]">
+              {{ i18n.t().analytics.groupPulseDone }}
+            </p>
+          </div>
         </div>
 
-        @if (showAggregateBar()) {
-          <div class="h-1.5 w-full shrink-0 overflow-hidden rounded-full bg-[rgba(238,227,225,0.12)]">
+        @if (maxVisible() > 0) {
+          <ul class="min-h-0 flex-1 divide-y divide-[var(--border-divider)] overflow-hidden">
+            @for (m of visibleMembers(); track m.key) {
+              <li class="flex items-center gap-1.5 py-1.5 @[230px]:gap-2.5 @[230px]:py-2">
+                <app-line-icon [name]="m.icon" [size]="13" class="shrink-0 text-[var(--accent-color)]" />
+                <span class="min-w-0 flex-1 truncate text-xs font-medium text-[var(--text-primary)]">
+                  {{ m.name }}
+                </span>
+                @if (colSpan() >= 3) {
+                  <div class="hidden h-1 w-14 shrink-0 overflow-hidden rounded-full bg-[rgba(238,227,225,0.1)] @[260px]:block">
+                    <div
+                      class="h-full rounded-full bg-[var(--accent-color)]"
+                      [style.width.%]="m.progressPct"
+                    ></div>
+                  </div>
+                }
+                <span class="shrink-0 font-mono text-[11px] font-semibold text-[var(--text-muted)]">
+                  {{ m.metricText }}
+                </span>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (hiddenCount() > 0) {
+          <p class="shrink-0 text-right font-mono text-[10px] text-[var(--text-muted)]">
+            +{{ hiddenCount() }} {{ i18n.t().analytics.moreItems }}
+          </p>
+        }
+      </div>
+    } @else {
+      <!-- ==================== RUTINA DIARIA (INTERACTIVA) ==================== -->
+      <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+        <div class="shrink-0 space-y-1.5">
+          <div class="flex items-center justify-between font-mono text-[10px]">
+            <span class="text-[var(--text-muted)]">
+              {{ doneCount() }}/{{ resolvedMembers().length }} {{ i18n.t().analytics.groupRoutineToday }}
+            </span>
+            <span class="font-bold text-[var(--accent-color)]">{{ aggregatePercent() }}%</span>
+          </div>
+          <div class="h-1 w-full overflow-hidden rounded-full bg-[rgba(238,227,225,0.1)]">
             <div
-              class="h-full rounded-full bg-[var(--accent-color)] transition-all duration-200"
+              class="h-full rounded-full bg-[var(--accent-color)] transition-all duration-300"
               [style.width.%]="aggregatePercent()"
             ></div>
           </div>
-        }
+        </div>
 
-        <!-- Grid sin scroll -->
-        @if (maxVisible() > 0) {
-          <div
-            class="grid min-h-0 flex-1 content-start gap-2 overflow-hidden"
-            [class.grid-cols-1]="gridColumns() === 1"
-            [class.grid-cols-2]="gridColumns() === 2"
-            [class.grid-cols-3]="gridColumns() === 3"
-          >
-            @for (m of visibleMembers(); track m.key) {
-              <div
-                class="flex min-w-0 flex-col justify-between gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2"
-                [class.omitted-pattern]="m.entityType === 'state' && m.stateValue === null"
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <span class="flex min-w-0 items-center gap-1.5">
-                    <app-line-icon [name]="m.icon" [size]="13" class="text-[var(--accent-color)]" />
-                    <span class="truncate text-[11px] font-semibold text-[var(--text-primary)]">
-                      {{ m.name }}
-                    </span>
-                  </span>
-                  <span class="shrink-0 font-mono text-[10px] font-bold text-[var(--accent-color)]">
-                    {{ m.metricText }}
-                  </span>
-                </div>
-
-                @if (mode() === 'summary') {
-                  @if (rowSpan() >= 2) {
-                    <div class="h-1 w-full overflow-hidden rounded-full bg-[rgba(238,227,225,0.1)]">
-                      <div
-                        class="h-full rounded-full bg-[var(--accent-color)]"
-                        [style.width.%]="m.progressPct"
-                      ></div>
-                    </div>
-                  }
-                } @else {
-                  <!-- Controles interactivos por tipo -->
-                  @if (m.entityType === 'habit' && m.isHabitBool) {
-                    <button
-                      type="button"
-                      [attr.data-testid]="'group-habit-toggle-' + m.entityId"
-                      (click)="toggleHabitBoolean.emit({ habitId: m.entityId, completed: !m.habitCompleted })"
-                      class="flex cursor-pointer items-center justify-between rounded-lg border border-[var(--border-subtle)] px-2 py-1 text-[10px] font-semibold transition-colors"
-                      [style.border-color]="m.habitCompleted ? 'var(--accent-color)' : null"
-                      [style.color]="m.habitCompleted ? 'var(--accent-color)' : 'var(--text-muted)'"
-                    >
-                      <span>{{ m.habitCompleted ? '✓' : '○' }}</span>
-                      <span class="font-mono">{{ m.habitCompleted ? '100%' : '0%' }}</span>
-                    </button>
-                  } @else if (m.entityType === 'habit' && m.isHabitDiscrete) {
-                    <div class="flex items-center justify-between gap-1.5">
-                      <button
-                        type="button"
-                        (click)="changeHabitValue.emit({ habitId: m.entityId, value: Math.max(0, m.habitValue - 1) })"
-                        class="h-6 w-6 cursor-pointer rounded-md border border-[var(--border-strong)] bg-[var(--bg-card)] font-mono text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-color)]"
-                      >
-                        −
-                      </button>
-                      <span class="font-mono text-[11px] font-bold text-[var(--text-primary)]">
-                        {{ m.habitValue }}/{{ m.habitThreshold }}
-                      </span>
-                      <button
-                        type="button"
-                        (click)="changeHabitValue.emit({ habitId: m.entityId, value: m.habitValue + 1 })"
-                        class="h-6 w-6 cursor-pointer rounded-md border border-[var(--border-strong)] bg-[var(--bg-card)] font-mono text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-color)]"
-                      >
-                        +
-                      </button>
-                    </div>
-                  } @else if (m.entityType === 'state') {
-                    <div class="flex items-center justify-between gap-1">
-                      <button
-                        type="button"
-                        (click)="stepState(m, -1)"
-                        class="h-6 w-6 cursor-pointer rounded-md border border-[var(--border-strong)] bg-[var(--bg-card)] font-mono text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-color)]"
-                      >
-                        −
-                      </button>
-                      <button
-                        type="button"
-                        (click)="logStateValue.emit({ stateId: m.entityId, value: null })"
-                        class="flex-1 cursor-pointer truncate rounded-md border border-[var(--border-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
-                      >
-                        {{ i18n.t().analytics.stateOmitShort }}
-                      </button>
-                      <button
-                        type="button"
-                        (click)="stepState(m, 1)"
-                        class="h-6 w-6 cursor-pointer rounded-md border border-[var(--border-strong)] bg-[var(--bg-card)] font-mono text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent-color)]"
-                      >
-                        +
-                      </button>
-                    </div>
-                  } @else if (m.entityType === 'goal') {
-                    @if (m.goalNextMilestoneId) {
-                      <button
-                        type="button"
-                        (click)="toggleGoalMilestone.emit({ goalId: m.entityId, milestoneId: m.goalNextMilestoneId!, completed: true })"
-                        class="truncate rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-card)] px-2 py-1 text-left text-[10px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-color)]"
-                      >
-                        ○ {{ m.goalNextMilestoneTitle || i18n.t().analytics.goalNextMilestone }}
-                      </button>
-                    } @else {
-                      <div class="h-1.5 w-full overflow-hidden rounded-full bg-[rgba(238,227,225,0.12)]">
-                        <div
-                          class="h-full rounded-full bg-[var(--accent-color)]"
-                          [style.width.%]="m.progressPct"
-                        ></div>
-                      </div>
-                    }
-                  }
-                }
+        <ul class="min-h-0 flex-1 divide-y divide-[var(--border-divider)] overflow-hidden">
+          @for (m of visibleMembers(); track m.key) {
+            <li class="flex items-center justify-between gap-1.5 py-1.5 @[230px]:gap-2.5 @[230px]:py-2">
+              <div class="flex min-w-0 flex-1 items-center gap-2">
+                <app-line-icon
+                  [name]="m.icon"
+                  [size]="13"
+                  class="shrink-0"
+                  [style.color]="m.isDoneToday ? 'var(--accent-color)' : 'var(--text-muted)'"
+                />
+                <span
+                  class="truncate text-xs font-medium transition-colors"
+                  [class.text-[var(--text-primary)]]="!m.isDoneToday"
+                  [class.text-[var(--text-muted)]]="m.isDoneToday"
+                >
+                  {{ m.name }}
+                </span>
               </div>
-            }
-          </div>
-        }
+
+              @if (m.entityType === 'habit' && m.isHabitBool) {
+                <button
+                  type="button"
+                  [attr.data-testid]="'group-habit-toggle-' + m.entityId"
+                  (click)="toggleHabitBoolean.emit({ habitId: m.entityId, completed: !m.habitCompleted })"
+                  class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors"
+                  [style.background-color]="m.habitCompleted ? 'var(--accent-color)' : 'var(--bg-elevated)'"
+                  [style.border]="m.habitCompleted ? '1px solid var(--accent-color)' : '1px solid var(--border-strong)'"
+                >
+                  <span
+                    class="h-3.5 w-3.5 rounded-full transition-transform duration-200"
+                    [style.background-color]="m.habitCompleted ? 'var(--bg-primary)' : 'rgba(238,227,225,0.55)'"
+                    [style.transform]="m.habitCompleted ? 'translateX(15px)' : 'translateX(0)'"
+                  ></span>
+                </button>
+              } @else if (m.entityType === 'habit' && m.isHabitDiscrete) {
+                <div
+                  class="inline-flex shrink-0 items-center rounded-full border bg-[var(--bg-primary)] font-mono text-[10px]"
+                  [style.border-color]="m.habitCompleted ? 'var(--accent-color)' : 'var(--border-subtle)'"
+                >
+                  <button
+                    type="button"
+                    (click)="changeHabitValue.emit({ habitId: m.entityId, value: Math.max(0, m.habitValue - 1) })"
+                    class="cursor-pointer px-2 py-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  >−</button>
+                  <span class="font-bold" [style.color]="m.habitCompleted ? 'var(--accent-color)' : 'var(--text-primary)'">
+                    {{ m.habitValue }}/{{ m.habitThreshold }}
+                  </span>
+                  <button
+                    type="button"
+                    (click)="changeHabitValue.emit({ habitId: m.entityId, value: m.habitValue + 1 })"
+                    class="cursor-pointer px-2 py-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  >+</button>
+                </div>
+              } @else if (m.entityType === 'state') {
+                <div class="inline-flex shrink-0 items-center gap-1 font-mono text-[10px]">
+                  <div class="inline-flex items-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-primary)]">
+                    <button type="button" (click)="stepState(m, -1)" class="cursor-pointer px-1.5 py-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]">−</button>
+                    <span class="px-1 font-bold text-[var(--text-primary)]">{{ m.metricText }}</span>
+                    <button type="button" (click)="stepState(m, 1)" class="cursor-pointer px-1.5 py-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]">+</button>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="logStateValue.emit({ stateId: m.entityId, value: null })"
+                    [title]="i18n.t().analytics.stateOmitShort"
+                    class="hidden cursor-pointer rounded-full border border-[var(--border-subtle)] px-1 py-0.5 text-[var(--text-muted)] hover:border-[var(--accent-color)] hover:text-[var(--accent-color)] @[210px]:inline-flex @[230px]:px-1.5"
+                  >—</button>
+                </div>
+              } @else {
+                @if (m.goalNextMilestoneId) {
+                  <button
+                    type="button"
+                    (click)="toggleGoalMilestone.emit({ goalId: m.entityId, milestoneId: m.goalNextMilestoneId!, completed: true })"
+                    class="shrink-0 cursor-pointer rounded-full border border-[var(--border-strong)] bg-[var(--bg-primary)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-primary)] hover:border-[var(--accent-color)] hover:text-[var(--accent-color)]"
+                  >
+                    +1 · {{ m.progressPct }}%
+                  </button>
+                } @else {
+                  <span class="shrink-0 font-mono text-[10px] font-bold text-[var(--accent-color)]">
+                    {{ m.progressPct }}%
+                  </span>
+                }
+              }
+            </li>
+          }
+        </ul>
 
         @if (hiddenCount() > 0) {
           <p class="shrink-0 text-right font-mono text-[10px] text-[var(--text-muted)]">
@@ -203,6 +231,8 @@ interface ResolvedMemberView {
 export class GroupWidgetComponent {
   readonly i18n = inject(I18nService);
   protected readonly Math = Math;
+  readonly ringRadius = RING_RADIUS;
+  readonly ringCirc = RING_CIRC;
 
   readonly mode = input<'summary' | 'actions'>('summary');
   readonly members = input<ReadonlyArray<AnalyticsGroupMember>>([]);
@@ -253,6 +283,7 @@ export class GroupWidgetComponent {
             ? (completed ? '✓' : `${summary?.currentStreak ?? 0}d`)
             : `${val}/${threshold}`,
           progressPct: pct,
+          isDoneToday: completed,
           isHabitBool: def.modality === 'BOOLEAN',
           isHabitDiscrete: def.modality === 'DISCRETE',
           habitCompleted: completed,
@@ -263,9 +294,7 @@ export class GroupWidgetComponent {
           stateMax: 10,
           stateStep: 1,
           stateDecimals: 0,
-          stateUnit: '',
           goalNextMilestoneId: null,
-          goalNextMilestoneTitle: null,
         });
       } else if (member.entityType === 'state') {
         const day = stateDayMap.get(member.entityId);
@@ -283,8 +312,9 @@ export class GroupWidgetComponent {
           entityId: def.id,
           icon: 'states',
           name: def.name,
-          metricText: value === null ? '—' : `${value.toFixed(decimals)}${def.unit ? ' ' + def.unit : ''}`,
+          metricText: value === null ? '—' : value.toFixed(decimals),
           progressPct: pct,
+          isDoneToday: value !== null,
           isHabitBool: false,
           isHabitDiscrete: false,
           habitCompleted: false,
@@ -295,9 +325,7 @@ export class GroupWidgetComponent {
           stateMax: def.maxScale,
           stateStep: step,
           stateDecimals: decimals,
-          stateUnit: def.unit ?? '',
           goalNextMilestoneId: null,
-          goalNextMilestoneTitle: null,
         });
       } else {
         const g = goalMap.get(member.entityId);
@@ -311,6 +339,7 @@ export class GroupWidgetComponent {
           name: g.goal.title,
           metricText: `${Math.round(g.overallProgress)}%`,
           progressPct: Math.round(g.overallProgress),
+          isDoneToday: g.overallProgress >= 100,
           isHabitBool: false,
           isHabitDiscrete: false,
           habitCompleted: false,
@@ -321,14 +350,16 @@ export class GroupWidgetComponent {
           stateMax: 10,
           stateStep: 1,
           stateDecimals: 0,
-          stateUnit: '',
           goalNextMilestoneId: nextMs?.id ?? null,
-          goalNextMilestoneTitle: nextMs?.title ?? null,
         });
       }
     }
     return views;
   });
+
+  readonly doneCount = computed(() =>
+    this.resolvedMembers().filter((m) => m.isDoneToday).length,
+  );
 
   readonly aggregatePercent = computed(() => {
     const list = this.resolvedMembers();
@@ -337,34 +368,20 @@ export class GroupWidgetComponent {
     return Math.round(sum / list.length);
   });
 
-  readonly gridColumns = computed(() => {
-    const c = this.colSpan();
-    if (c >= 6) return 3;
-    if (c >= 3) return 2;
-    return 1;
+  readonly ringDashOffset = computed(() => {
+    const pct = Math.max(0, Math.min(100, this.aggregatePercent()));
+    return RING_CIRC * (1 - pct / 100);
   });
 
-  readonly showAggregateBar = computed(() => this.rowSpan() >= 2 || this.colSpan() >= 4);
-
   readonly maxVisible = computed(() => {
-    const c = this.colSpan();
     const r = this.rowSpan();
     if (this.mode() === 'summary') {
-      if (r === 1 && c <= 2) return 0;
-      if (c <= 2 && r === 2) return 3;
-      if (c <= 4 && r === 2) return 4;
-      if (c <= 4 && r >= 3) return 6;
-      if (c >= 6 && r === 2) return 6;
-      return 9;
+      if (r <= 1) return 0;
+      if (r === 2) return this.colSpan() >= 3 ? 4 : 3;
+      return 6;
     }
-
-    // Modo interactivo (cada tarjeta necesita mas altura para sus botones)
-    if (c <= 2 && r === 2) return 2;
-    if (c <= 4 && r === 2) return 4;
-    if (c <= 4 && r >= 3) return 6;
-    if (c >= 6 && r === 2) return 6;
-    if (c >= 6 && r === 3) return 9;
-    return 12;
+    if (r === 2) return 3;
+    return 7;
   });
 
   readonly visibleMembers = computed(() =>

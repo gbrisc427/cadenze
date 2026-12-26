@@ -26,22 +26,25 @@ export interface StackedBarSegment {
         }
       </div>
 
-      <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 font-mono text-[11px] text-[var(--text-muted)]">
-        @for (seg of segments(); track seg.label) {
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex min-w-0 items-center gap-1.5">
-              <span class="h-2.5 w-2.5 shrink-0 rounded-[3px]" [style.background]="seg.color"></span>
-              <span class="truncate">{{ seg.label }}</span>
+      @if (showLegend()) {
+        <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 font-mono text-[11px] text-[var(--text-muted)]">
+          @for (seg of segments(); track seg.label) {
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex min-w-0 items-center gap-1.5">
+                <span class="h-2.5 w-2.5 shrink-0 rounded-[3px]" [style.background]="seg.color"></span>
+                <span class="truncate">{{ seg.label }}</span>
+              </div>
+              <span class="font-bold text-[var(--text-primary)]">{{ seg.value }}</span>
             </div>
-            <span class="font-bold text-[var(--text-primary)]">{{ seg.value }}</span>
-          </div>
-        }
-      </div>
+          }
+        </div>
+      }
     </div>
   `,
 })
 export class StackedBarComponent {
   readonly segments = input<ReadonlyArray<StackedBarSegment>>([]);
+  readonly showLegend = input<boolean>(true);
 
   readonly total = computed(() =>
     this.segments().reduce((sum, seg) => sum + Math.max(0, seg.value), 0),

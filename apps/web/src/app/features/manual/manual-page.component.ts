@@ -61,7 +61,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
   ],
   host: { class: 'flex h-full min-w-0 flex-1 flex-col overflow-hidden' },
   template: `
-    <div class="flex h-full w-full overflow-hidden bg-[var(--bg-primary)]">
+    <div class="flex h-full w-full overflow-hidden bg-[var(--bg-sidebar)]">
       <app-manual-sidebar
         [groups]="content().groups"
         [activeSectionId]="activeSectionId()"
@@ -77,7 +77,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
       <div
         #scrollContainer
         (scroll)="onContentScroll()"
-        class="flex-1 overflow-y-auto px-6 py-8 md:px-10"
+        class="flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] px-6 py-8 md:px-10"
       >
         <div class="mx-auto max-w-5xl space-y-14 pb-20">
           <!-- Hero -->

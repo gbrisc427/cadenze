@@ -20,14 +20,27 @@ interface ComputedRing {
 @Component({
   selector: 'app-activity-rings',
   standalone: true,
+  host: { class: 'block w-full' },
   template: `
-    <div class="flex items-center" [class.gap-3]="compact()" [class.gap-5]="!compact()">
-      <div class="relative shrink-0" [style.width.px]="size()" [style.height.px]="size()">
+    <div
+      class="@container flex w-full items-center"
+      [class]="showLegend() && !compact()
+        ? 'flex-col gap-2 @[250px]:flex-row @[250px]:gap-4'
+        : compact()
+          ? 'gap-3'
+          : 'justify-center'"
+    >
+      <div
+        class="relative shrink-0"
+        [class]="showLegend() && !compact() ? 'h-[76px] w-[76px] @[250px]:h-auto @[250px]:w-auto' : ''"
+        [style.width.px]="showLegend() && !compact() ? null : size()"
+        [style.height.px]="showLegend() && !compact() ? null : size()"
+      >
         <svg
           [attr.width]="size()"
           [attr.height]="size()"
           [attr.viewBox]="'0 0 ' + size() + ' ' + size()"
-          class="block -rotate-90"
+          class="block h-full w-full -rotate-90 @[250px]:h-auto @[250px]:w-auto"
           role="img"
           aria-label="Activity progress rings"
         >
@@ -67,7 +80,8 @@ interface ComputedRing {
         }
       </div>
 
-      @if (compact()) {
+      @if (showLegend()) {
+        @if (compact()) {
         <div class="grid min-w-0 flex-1 grid-cols-3 gap-2">
           @for (ring of computedRings(); track ring.label; let idx = $index) {
             <div
@@ -89,25 +103,26 @@ interface ComputedRing {
           }
         </div>
       } @else {
-        <div class="min-w-0 flex-1 space-y-2.5">
+        <div class="w-full min-w-0 flex-1 space-y-1 @[250px]:space-y-2">
           @for (ring of computedRings(); track ring.label; let idx = $index) {
             <div
-              class="flex cursor-default items-center justify-between gap-2 rounded-lg px-2 py-1.5 transition-all duration-[220ms]"
+              class="flex cursor-default items-center justify-between gap-2 rounded-lg px-1.5 py-0.5 transition-all duration-[220ms] @[250px]:px-2 @[250px]:py-1.5"
               [class.bg-[var(--bg-elevated)]]="hoveredIndex() === idx"
               [class.opacity-30]="hoveredIndex() !== null && hoveredIndex() !== idx"
               (mouseenter)="hoveredIndex.set(idx)"
               (mouseleave)="hoveredIndex.set(null)"
             >
-              <div class="flex min-w-0 items-center gap-2.5">
-                <span class="h-2.5 w-2.5 shrink-0 rounded-full" [style.background]="ring.color"></span>
-                <span class="truncate text-xs font-medium text-[var(--text-muted)]">{{ ring.label }}</span>
+              <div class="flex min-w-0 items-center gap-2 @[250px]:gap-2.5">
+                <span class="h-2 w-2 shrink-0 rounded-full @[250px]:h-2.5 @[250px]:w-2.5" [style.background]="ring.color"></span>
+                <span class="truncate text-[11px] font-medium text-[var(--text-muted)] @[250px]:text-xs">{{ ring.label }}</span>
               </div>
-              <span class="shrink-0 font-mono text-sm font-bold text-[var(--text-primary)]">
+              <span class="shrink-0 font-mono text-xs font-bold text-[var(--text-primary)] @[250px]:text-sm">
                 {{ ring.valueText }}
               </span>
             </div>
           }
         </div>
+      }
       }
     </div>
   `,
@@ -116,6 +131,7 @@ export class ActivityRingsComponent {
   readonly rings = input<ReadonlyArray<ActivityRingItem>>([]);
   readonly size = input<number>(108);
   readonly compact = input<boolean>(false);
+  readonly showLegend = input<boolean>(true);
 
   readonly hoveredIndex = signal<number | null>(null);
 
