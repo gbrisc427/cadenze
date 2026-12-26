@@ -54,6 +54,7 @@ type GoalFilter = 'ALL' | GoalStatus;
         @for (item of filteredGoals(); track item.goal.id) {
           <app-goal-card
             [item]="item"
+            [fillHeight]="false"
             (edit)="openEditModal($event)"
             (remove)="pendingDeleteGoal.set($event.goal)"
             (toggleMilestone)="onToggleMilestone($event)"

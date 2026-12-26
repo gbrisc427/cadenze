@@ -51,6 +51,7 @@ import { listHabits } from '../../application/use-cases/habit/listHabits';
 import { logHabitDay } from '../../application/use-cases/habit/logHabitDay';
 import { updateHabit } from '../../application/use-cases/habit/updateHabit';
 import { addJournalSection } from '../../application/use-cases/journal/addJournalSection';
+import { deleteJournalDay } from '../../application/use-cases/journal/deleteJournalDay';
 import { deleteJournalSection } from '../../application/use-cases/journal/deleteJournalSection';
 import { exportJournalMd } from '../../application/use-cases/journal/exportJournalMd';
 import { exportJournalZip } from '../../application/use-cases/journal/exportJournalZip';
@@ -122,6 +123,7 @@ export function registerIpcHandlers(): void {
     IPC_CHANNELS.JOURNAL_SAVE_DAY,
     IPC_CHANNELS.JOURNAL_ADD_SECTION,
     IPC_CHANNELS.JOURNAL_DELETE_SECTION,
+    IPC_CHANNELS.JOURNAL_DELETE_DAY,
     IPC_CHANNELS.JOURNAL_LIST_DATES,
     IPC_CHANNELS.JOURNAL_SEARCH,
     IPC_CHANNELS.JOURNAL_EXPORT_MD,
@@ -230,6 +232,11 @@ export function registerIpcHandlers(): void {
   ipcMain.handle(IPC_CHANNELS.JOURNAL_DELETE_SECTION, async (_event, rawPayload) => {
     const payload = JournalDeleteSectionRequestSchema.parse(rawPayload);
     return deleteJournalSection(payload, appStatePort, journalStorage);
+  });
+
+  ipcMain.handle(IPC_CHANNELS.JOURNAL_DELETE_DAY, async (_event, rawDate) => {
+    const date = DateKeySchema.parse(rawDate);
+    return deleteJournalDay(date, appStatePort, journalStorage);
   });
 
   ipcMain.handle(IPC_CHANNELS.JOURNAL_LIST_DATES, async () => {

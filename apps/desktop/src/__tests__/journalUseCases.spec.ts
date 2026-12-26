@@ -6,9 +6,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createDefaultUserConfig } from '@cadenze/shared';
 import type { FileExportDialogPort } from '../application/ports';
 import { addJournalSection } from '../application/use-cases/journal/addJournalSection';
+import { deleteJournalDay } from '../application/use-cases/journal/deleteJournalDay';
 import { exportJournalMd } from '../application/use-cases/journal/exportJournalMd';
 import { exportJournalZip } from '../application/use-cases/journal/exportJournalZip';
 import { getJournalDay } from '../application/use-cases/journal/getJournalDay';
+import { listJournalDates } from '../application/use-cases/journal/listJournalDates';
 import { saveJournalDay } from '../application/use-cases/journal/saveJournalDay';
 import { searchJournal } from '../application/use-cases/journal/searchJournal';
 import { AppStateFsAdapter } from '../infrastructure/fs-adapters/appStateFsAdapter';
@@ -193,5 +195,45 @@ describe('Journal use cases & FS adapter (TF-I2-01..TF-I2-06)', () => {
     expect(Object.keys(loadedZip.files)).toContain('journals/2026/12/2026-12-15.md');
     expect(Object.keys(loadedZip.files)).toContain('journals/2026/12/2026-12-20.md');
     expect(Object.keys(loadedZip.files)).not.toContain('journals/2026/11/2026-11-10.md');
+  });
+
+  it('deleteJournalDay removes markdown file, cleans monthly index & search, and rejects invalid dates', async () => {
+    const { vaultRoot, appStatePort, journalStorage } = await setupVault();
+
+    await saveJournalDay(
+      {
+        date: '2026-12-20',
+        rawMarkdown: '10:00 _____\n# Nota a borrar\nContenido unico de prueba #borrar',
+        allowPastEdit: true,
+      },
+      appStatePort,
+      journalStorage,
+      new Date('2026-12-21T12:00:00'),
+    );
+
+    expect(await listJournalDates(appStatePort, journalStorage)).toContain('2026-12-20');
+    expect(
+      await searchJournal({ query: 'borrar', mode: 'all' }, appStatePort, journalStorage),
+    ).toHaveLength(1);
+
+    await deleteJournalDay('2026-12-20', appStatePort, journalStorage);
+
+    expect(await journalStorage.readRawDay(vaultRoot, '2026-12-20')).toBeNull();
+    expect(await listJournalDates(appStatePort, journalStorage)).not.toContain('2026-12-20');
+    const index = await journalStorage.readMonthlyIndex(vaultRoot, '2026-12');
+    expect(index?.days['2026-12-20']).toBeUndefined();
+    expect(
+      await searchJournal({ query: 'borrar', mode: 'all' }, appStatePort, journalStorage),
+    ).toHaveLength(0);
+
+    // Idempotent second deletion
+    await expect(
+      deleteJournalDay('2026-12-20', appStatePort, journalStorage),
+    ).resolves.toBeUndefined();
+
+    // Reject path traversal / invalid date format
+    await expect(
+      deleteJournalDay('../etc/passwd', appStatePort, journalStorage),
+    ).rejects.toThrow();
   });
 });

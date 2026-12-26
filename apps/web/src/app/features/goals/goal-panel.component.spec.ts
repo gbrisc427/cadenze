@@ -142,6 +142,12 @@ describe('GoalPanelComponent', () => {
     expect(component.filteredGoals()).toHaveLength(1);
     expect(fixture.nativeElement.textContent).toContain('Lanzar CADENZE Beta');
 
+    const cardHost = fixture.nativeElement.querySelector('app-goal-card') as HTMLElement;
+    const cardArticle = cardHost.querySelector('article') as HTMLElement;
+    expect(cardHost.classList.contains('h-full')).toBe(false);
+    expect(cardHost.classList.contains('shrink-0')).toBe(true);
+    expect(cardArticle.classList.contains('h-full')).toBe(false);
+
     await component.onToggleMilestone({
       goalId: goals[0]!.goal.id,
       milestoneId: goals[0]!.goal.milestones[0]!.id,

@@ -64,6 +64,7 @@ describe('JournalEditorComponent — Live Preview & Date Policy', () => {
       saveDay: saveDaySpy as JournalGateway['saveDay'],
       addSection: addSectionSpy as JournalGateway['addSection'],
       deleteSection: async () => daysByDate['2026-12-21']!,
+      deleteDay: async () => undefined,
       listDates: async () => ['2026-12-21', '2026-12-20'],
       search: async () => [],
       exportMd: async () => ({ canceled: true, outputPath: null, exportedFiles: 0 }),
@@ -190,5 +191,23 @@ describe('JournalEditorComponent — Live Preview & Date Policy', () => {
         allowPastEdit: true,
       }),
     );
+  });
+
+  it('cancels pending 5000ms autosave and clears content when active day is discarded', async () => {
+    const fixture = TestBed.createComponent(JournalEditorComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('date', '2026-12-21');
+    fixture.componentRef.setInput('todayDate', '2026-12-21');
+    await component.ngOnInit();
+    await component.loadDate('2026-12-21', false);
+
+    component.onBlockChange(2, 'Texto antes de borrar');
+    component.discardDate('2026-12-21');
+
+    expect(component.rawMarkdown()).toBe('');
+    expect(component.blocks()).toHaveLength(0);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(saveDaySpy).not.toHaveBeenCalled();
   });
 });

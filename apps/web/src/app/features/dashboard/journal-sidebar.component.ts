@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, OnDestroy, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { JournalSearchHit, JournalSearchMode } from '@cadenze/shared';
 import { JOURNAL_GATEWAY } from '../../core/gateways/journal.gateway';
@@ -45,6 +45,8 @@ const MONTH_NAMES_EN = [
   'November',
   'December',
 ];
+
+const HOLD_DELETE_DURATION_MS = 1100;
 
 @Component({
   selector: 'app-journal-sidebar',
@@ -137,18 +139,53 @@ const MONTH_NAMES_EN = [
                             <ul class="mt-0.5 space-y-0.5 border-l border-[var(--border-subtle)] pl-2.5 ml-2.5">
                               @for (date of monthGroup.dates; track date) {
                                 <li>
-                                  <button
-                                    type="button"
-                                    (click)="selectDate.emit(date)"
-                                    [class.glass-nav-active]="activeDate() === date"
-                                    [class.text-[var(--accent-color)]]="activeDate() === date"
-                                    class="flex w-full cursor-pointer items-center justify-between rounded px-2 py-1 font-mono text-[11px] text-[var(--text-muted)] transition-colors hover:bg-[var(--glass-control-hover-bg)] hover:text-[var(--text-primary)]"
+                                  <div
+                                    class="group/row relative flex w-full items-center overflow-hidden rounded transition-colors hover:bg-[var(--glass-control-hover-bg)]"
+                                    [class.glass-nav-active]="activeDate() === date && holdingDate() !== date"
+                                    [style.box-shadow]="holdingDate() === date ? 'inset 0 0 0 1px #DC2626' : null"
                                   >
-                                    <span>{{ date }}</span>
-                                    @if (date === todayDate()) {
-                                      <span class="h-1.5 w-1.5 rounded-full bg-[var(--accent-color)]"></span>
+                                    @if (holdingDate() === date) {
+                                      <span
+                                        aria-hidden="true"
+                                        data-testid="journal-delete-progress"
+                                        class="pointer-events-none absolute inset-y-0 left-0 bg-[#DC2626]/85"
+                                        [style.width.%]="holdProgress()"
+                                      ></span>
                                     }
-                                  </button>
+
+                                    <button
+                                      type="button"
+                                      (click)="selectDate.emit(date)"
+                                      [class.text-[var(--accent-color)]]="activeDate() === date && holdingDate() !== date"
+                                      [class.text-[var(--text-primary)]]="holdingDate() === date"
+                                      class="relative z-10 flex min-w-0 flex-1 cursor-pointer items-center justify-between px-2 py-1 text-left font-mono text-[11px] text-[var(--text-muted)] transition-colors group-hover/row:text-[var(--text-primary)]"
+                                    >
+                                      <span class="truncate">{{ date }}</span>
+                                      @if (date === todayDate()) {
+                                        <span class="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-color)] group-hover/row:hidden"></span>
+                                      }
+                                    </button>
+
+                                    <button
+                                      type="button"
+                                      data-testid="journal-delete-day-btn"
+                                      [attr.aria-label]="i18n.t().journal.deleteDayHold + ' ' + date"
+                                      [title]="i18n.t().journal.deleteDayHold"
+                                      (click)="$event.stopPropagation()"
+                                      (pointerdown)="startHoldDelete($event, date)"
+                                      (pointerup)="cancelHoldDelete()"
+                                      (pointerleave)="cancelHoldDelete()"
+                                      (pointercancel)="cancelHoldDelete()"
+                                      (keydown.space)="startHoldDelete($event, date)"
+                                      (keyup.space)="cancelHoldDelete()"
+                                      [class.opacity-100]="holdingDate() === date"
+                                      [class.pointer-events-auto]="holdingDate() === date"
+                                      [class.text-[var(--text-primary)]]="holdingDate() === date"
+                                      class="pointer-events-none relative z-10 mr-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-[var(--text-muted)] opacity-0 transition-opacity duration-150 hover:text-[#EF4444] group-hover/row:pointer-events-auto group-hover/row:opacity-100"
+                                    >
+                                      <app-line-icon name="trash" [size]="12" />
+                                    </button>
+                                  </div>
                                 </li>
                               }
                             </ul>
@@ -258,7 +295,7 @@ const MONTH_NAMES_EN = [
     }
   `,
 })
-export class JournalSidebarComponent {
+export class JournalSidebarComponent implements OnDestroy {
   private readonly journalGateway = inject(JOURNAL_GATEWAY);
   readonly i18n = inject(I18nService);
 
@@ -268,7 +305,56 @@ export class JournalSidebarComponent {
   readonly collapsed = input<boolean>(false);
 
   readonly selectDate = output<string>();
+  readonly deleteDate = output<string>();
   readonly toggleCollapse = output<void>();
+
+  readonly holdingDate = signal<string | null>(null);
+  readonly holdProgress = signal<number>(0);
+  private holdRafId: number | null = null;
+  private holdStartTime = 0;
+
+  ngOnDestroy(): void {
+    this.cancelHoldDelete();
+  }
+
+  startHoldDelete(event: Event, date: string): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.holdingDate() === date) {
+      return;
+    }
+
+    this.cancelHoldDelete();
+    this.holdingDate.set(date);
+    this.holdProgress.set(0);
+    this.holdStartTime = performance.now();
+
+    const step = (now: number): void => {
+      if (this.holdingDate() !== date) return;
+      const elapsed = now - this.holdStartTime;
+      const pct = Math.min(100, (elapsed / HOLD_DELETE_DURATION_MS) * 100);
+      this.holdProgress.set(pct);
+
+      if (pct >= 100) {
+        this.cancelHoldDelete();
+        this.deleteDate.emit(date);
+        return;
+      }
+
+      this.holdRafId = requestAnimationFrame(step);
+    };
+
+    this.holdRafId = requestAnimationFrame(step);
+  }
+
+  cancelHoldDelete(): void {
+    if (this.holdRafId !== null) {
+      cancelAnimationFrame(this.holdRafId);
+      this.holdRafId = null;
+    }
+    this.holdingDate.set(null);
+    this.holdProgress.set(0);
+  }
 
   private readonly collapsedYears = signal<Set<string>>(new Set());
   private readonly collapsedMonths = signal<Set<string>>(new Set());

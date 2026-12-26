@@ -11,6 +11,7 @@ export const IPC_CHANNELS = {
   JOURNAL_SAVE_DAY: 'journal:saveDay',
   JOURNAL_ADD_SECTION: 'journal:addSection',
   JOURNAL_DELETE_SECTION: 'journal:deleteSection',
+  JOURNAL_DELETE_DAY: 'journal:deleteDay',
   JOURNAL_LIST_DATES: 'journal:listDates',
   JOURNAL_SEARCH: 'journal:search',
   JOURNAL_EXPORT_MD: 'journal:exportMd',

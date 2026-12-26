@@ -318,7 +318,6 @@ interface MetricOption {
           testId="widget-confirm-delete"
           [compact]="false"
           [label]="i18n.t().analytics.deleteWidget"
-          [holdingLabel]="i18n.language() === 'en' ? 'Deleting...' : 'Borrando...'"
           (confirmed)="deleteWidget.emit(widget().id)"
         />
         <button
@@ -338,7 +337,6 @@ interface MetricOption {
           [label]="i18n.t().analytics.deleteWidget"
           [shortLabel]="i18n.language() === 'en' ? 'Delete' : 'Borrar'"
           iconLabel="✕"
-          [holdingLabel]="i18n.language() === 'en' ? 'Deleting...' : 'Borrando...'"
           (confirmed)="deleteWidget.emit(widget().id)"
         />
         <button

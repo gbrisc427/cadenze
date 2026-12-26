@@ -21,4 +21,27 @@ describe('HoldButtonComponent', () => {
     expect(fixture.componentInstance.isHolding()).toBe(false);
     expect(confirmedSpy).not.toHaveBeenCalled();
   });
+
+  it('keeps label text unchanged while holding in both standard and compact modes', async () => {
+    await TestBed.configureTestingModule({
+      imports: [HoldButtonComponent],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(HoldButtonComponent);
+    fixture.componentRef.setInput('label', 'Eliminar widget');
+    fixture.componentRef.setInput('shortLabel', 'Borrar');
+    fixture.componentRef.setInput('iconLabel', '✕');
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const textBefore = button.textContent?.trim();
+
+    fixture.componentInstance.startHold();
+    fixture.detectChanges();
+    expect(button.textContent?.trim()).toBe(textBefore);
+    expect(button.textContent).not.toContain('...');
+
+    fixture.componentInstance.cancelHold();
+  });
 });

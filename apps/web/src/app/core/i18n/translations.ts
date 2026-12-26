@@ -68,6 +68,7 @@ export interface TranslationDictionary {
     journalsLabel: string;
     addSection: string;
     deleteSection: string;
+    deleteDayHold: string;
     editorPlaceholder: string;
     emptyDayHint: string;
     refactoredNotice: string;
@@ -519,6 +520,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       journalsLabel: 'Diarios',
       addSection: '+ Sección',
       deleteSection: 'Eliminar sección',
+      deleteDayHold: 'Mantén pulsado para borrar este día',
       editorPlaceholder: 'Escribe en Markdown...',
       emptyDayHint: 'Pulsa aquí o en "+ Sección" para empezar a escribir hoy...',
       refactoredNotice: 'Se suprimió texto externo por encima del primer separador.',
@@ -968,6 +970,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       journalsLabel: 'Journals',
       addSection: '+ Section',
       deleteSection: 'Delete section',
+      deleteDayHold: 'Hold to delete this day',
       editorPlaceholder: 'Write in Markdown...',
       emptyDayHint: 'Click here or "+ Section" to start writing today...',
       refactoredNotice: 'External text above the first separator was removed.',

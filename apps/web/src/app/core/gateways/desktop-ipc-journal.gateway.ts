@@ -74,6 +74,14 @@ export class DesktopIpcJournalGateway implements JournalGateway {
     return this.getDay(payload.date);
   }
 
+  async deleteDay(date: string): Promise<void> {
+    if (window.cadenzeApi?.journal) {
+      await window.cadenzeApi.journal.deleteDay(date);
+      return;
+    }
+    this.fallbackDays.delete(date);
+  }
+
   async listDates(): Promise<string[]> {
     if (window.cadenzeApi?.journal) {
       return window.cadenzeApi.journal.listDates();

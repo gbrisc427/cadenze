@@ -34,7 +34,6 @@ import { HoldButtonComponent } from '../../shared/ui/hold-button.component';
           <app-hold-button
             testId="goal-confirm-delete"
             [label]="i18n.t().habits.deleteForeverAction"
-            [holdingLabel]="i18n.t().habits.deleteForeverAction"
             (confirmed)="deleteForever.emit()"
           />
         </div>

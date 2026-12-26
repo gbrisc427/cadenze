@@ -35,16 +35,11 @@ import { Component, OnDestroy, input, output, signal } from '@angular/core';
         [style.color]="'var(--text-primary)'"
       >
         @if (iconLabel() && shortLabel()) {
-          @if (isHolding()) {
-            <span class="hidden @[185px]:inline">{{ holdingLabel() }}</span>
-            <span class="@[185px]:hidden">...</span>
-          } @else {
-            <span class="hidden @[275px]:inline">{{ label() }}</span>
-            <span class="hidden @[185px]:inline @[275px]:hidden">{{ shortLabel() }}</span>
-            <span class="@[185px]:hidden">{{ iconLabel() }}</span>
-          }
+          <span class="hidden @[275px]:inline">{{ label() }}</span>
+          <span class="hidden @[185px]:inline @[275px]:hidden">{{ shortLabel() }}</span>
+          <span class="@[185px]:hidden">{{ iconLabel() }}</span>
         } @else {
-          {{ isHolding() ? holdingLabel() : label() }}
+          {{ label() }}
         }
       </span>
     </button>
@@ -55,7 +50,6 @@ export class HoldButtonComponent implements OnDestroy {
   readonly shortLabel = input<string | null>(null);
   readonly iconLabel = input<string | null>(null);
   readonly compact = input<boolean>(false);
-  readonly holdingLabel = input<string>('...');
   readonly durationMs = input<number>(1100);
   readonly testId = input<string>('hold-confirm-btn');
 

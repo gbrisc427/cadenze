@@ -368,7 +368,6 @@ function shiftDateKey(base: Date, offsetDays: number): string {
                 <app-hold-button
                   testId="manual-hold-demo"
                   [label]="content().pages.habits.holdLabel"
-                  [holdingLabel]="content().pages.habits.holdingLabel"
                   (confirmed)="onDemoHoldConfirmed()"
                 />
               </div>

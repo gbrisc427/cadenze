@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, rmdir, unlink } from 'node:fs/promises';
+import path from 'node:path';
 import {
   GoalDefinitionSchema,
   HabitDefinitionSchema,
@@ -26,6 +27,31 @@ export class JournalFsAdapter implements JournalStoragePort {
 
   async writeRawDay(vaultRoot: string, date: string, rawMarkdown: string): Promise<void> {
     await atomicWriteFile(vaultRoot, buildJournalRelativePath(date), rawMarkdown);
+  }
+
+  async deleteRawDay(vaultRoot: string, date: string): Promise<boolean> {
+    const filePath = resolveSafeVaultPath(vaultRoot, buildJournalRelativePath(date));
+    if (!existsSync(filePath)) {
+      return false;
+    }
+
+    await unlink(filePath);
+
+    // Clean up empty MM and YYYY folders without risking deletion failures
+    const monthDir = path.dirname(filePath);
+    const yearDir = path.dirname(monthDir);
+    for (const dir of [monthDir, yearDir]) {
+      try {
+        const remaining = await readdir(dir);
+        if (remaining.length === 0) {
+          await rmdir(dir);
+        }
+      } catch {
+        break;
+      }
+    }
+
+    return true;
   }
 
   async listJournalDates(vaultRoot: string): Promise<string[]> {

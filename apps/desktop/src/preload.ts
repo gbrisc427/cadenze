@@ -51,6 +51,7 @@ const CHANNELS = {
   JOURNAL_SAVE_DAY: 'journal:saveDay',
   JOURNAL_ADD_SECTION: 'journal:addSection',
   JOURNAL_DELETE_SECTION: 'journal:deleteSection',
+  JOURNAL_DELETE_DAY: 'journal:deleteDay',
   JOURNAL_LIST_DATES: 'journal:listDates',
   JOURNAL_SEARCH: 'journal:search',
   JOURNAL_EXPORT_MD: 'journal:exportMd',
@@ -107,6 +108,7 @@ const api: CadenzeApi = {
       ipcRenderer.invoke(CHANNELS.JOURNAL_ADD_SECTION, payload),
     deleteSection: (payload: JournalDeleteSectionRequest) =>
       ipcRenderer.invoke(CHANNELS.JOURNAL_DELETE_SECTION, payload),
+    deleteDay: (date: string) => ipcRenderer.invoke(CHANNELS.JOURNAL_DELETE_DAY, date),
     listDates: () => ipcRenderer.invoke(CHANNELS.JOURNAL_LIST_DATES),
     search: (payload: JournalSearchRequest) =>
       ipcRenderer.invoke(CHANNELS.JOURNAL_SEARCH, payload),

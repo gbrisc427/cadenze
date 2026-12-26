@@ -332,6 +332,7 @@ export class JournalEditorComponent implements OnInit, OnDestroy {
   private readonly autosave$ = new Subject<string>();
   private autosaveSub?: Subscription;
   private isDirty = false;
+  private saveGeneration = 0;
   private lastLoadedDate: string | null = null;
   private readonly encoder = new TextEncoder();
 
@@ -349,7 +350,8 @@ export class JournalEditorComponent implements OnInit, OnDestroy {
     this.autosaveSub = this.autosave$
       .pipe(debounceTime(5000), distinctUntilChanged())
       .subscribe((markdown) => {
-        void this.persistMarkdown(this.currentDate(), markdown);
+        if (!this.isDirty) return;
+        void this.persistMarkdown(this.currentDate(), markdown, this.saveGeneration);
       });
 
     await this.refreshReferenceables();
@@ -385,6 +387,8 @@ export class JournalEditorComponent implements OnInit, OnDestroy {
       await this.persistMarkdown(this.currentDate(), this.rawMarkdown());
     }
 
+    this.lastLoadedDate = targetDate;
+    this.saveGeneration += 1;
     this.activeBlockIndex.set(null);
     this.pendingPastAction.set(null);
     this.errorMessage.set(null);
@@ -398,6 +402,31 @@ export class JournalEditorComponent implements OnInit, OnDestroy {
     this.wasRefactored.set(result.wasRefactored);
     this.saveStatus.set('saved');
     this.isDirty = false;
+  }
+
+  /**
+   * Cancela cualquier autoguardado pendiente y limpia el lienzo cuando el dia
+   * activo ha sido eliminado desde la barra lateral.
+   */
+  discardDate(deletedDate: string): void {
+    if (this.currentDate() !== deletedDate) {
+      return;
+    }
+
+    this.saveGeneration += 1;
+    this.isDirty = false;
+    this.activeBlockIndex.set(null);
+    this.pendingPastAction.set(null);
+    this.rawMarkdown.set('');
+    this.blocks.set([]);
+    this.sections.set([]);
+    this.wasRefactored.set(false);
+    this.saveStatus.set('saved');
+    this.errorMessage.set(null);
+
+    const nextUnlocked = new Set(this.unlockedPastDates());
+    nextUnlocked.delete(deletedDate);
+    this.unlockedPastDates.set(nextUnlocked);
   }
 
   requestEditBlock(index: number): void {
@@ -654,7 +683,14 @@ export class JournalEditorComponent implements OnInit, OnDestroy {
     this.autosave$.next(markdown);
   }
 
-  private async persistMarkdown(date: string, markdown: string): Promise<void> {
+  private async persistMarkdown(
+    date: string,
+    markdown: string,
+    expectedGen?: number,
+  ): Promise<void> {
+    if (expectedGen !== undefined && expectedGen !== this.saveGeneration) {
+      return;
+    }
     this.saveStatus.set('saving');
     try {
       const result = await this.journalGateway.saveDay({

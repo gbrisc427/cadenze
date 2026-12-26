@@ -58,6 +58,7 @@ function formatTodayDateKey(date: Date = new Date()): string {
         [todayDate]="todayDate"
         [collapsed]="sidebarCollapsed()"
         (selectDate)="onSelectDate($event)"
+        (deleteDate)="onDeleteDate($event)"
         (toggleCollapse)="shortcuts.toggleLeftSidebar()"
       />
 
@@ -282,6 +283,23 @@ export class DashboardComponent implements OnInit {
     if (date <= this.todayDate) {
       this.activeDate.set(date);
       void this.refreshPulse();
+    }
+  }
+
+  async onDeleteDate(date: string): Promise<void> {
+    const wasActive = this.activeDate() === date;
+    if (wasActive) {
+      this.editor?.discardDate(date);
+    }
+    await this.journalGateway.deleteDay(date);
+    await this.refreshDates();
+    if (wasActive) {
+      if (date !== this.todayDate) {
+        this.activeDate.set(this.todayDate);
+        void this.refreshPulse();
+      } else {
+        await this.editor?.loadDate(this.todayDate, false);
+      }
     }
   }
 

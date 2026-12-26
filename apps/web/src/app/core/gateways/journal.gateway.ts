@@ -17,6 +17,7 @@ export interface JournalGateway {
   saveDay(payload: JournalSaveRequest): Promise<JournalDayResult>;
   addSection(payload: JournalAddSectionRequest): Promise<JournalDayResult>;
   deleteSection(payload: JournalDeleteSectionRequest): Promise<JournalDayResult>;
+  deleteDay(date: string): Promise<void>;
   listDates(): Promise<string[]>;
   search(payload: JournalSearchRequest): Promise<JournalSearchHit[]>;
   exportMd(payload: JournalExportMdRequest): Promise<JournalExportResult>;

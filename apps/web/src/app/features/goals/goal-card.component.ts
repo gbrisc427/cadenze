@@ -12,10 +12,11 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
   selector: 'app-goal-card',
   standalone: true,
   imports: [LineIconComponent, RollingNumberComponent],
-  host: { class: 'block h-full' },
+  host: { '[class]': 'fillHeight() ? "block h-full" : "block shrink-0"' },
   template: `
     <article
-      class="glass-card @container group relative flex h-full flex-col overflow-hidden rounded-2xl"
+      class="glass-card @container group relative flex flex-col overflow-hidden rounded-2xl"
+      [class.h-full]="fillHeight()"
       [class.p-3]="compactWidget()"
       [class.p-4]="!compactWidget()"
       [style.border-color]="item().goal.status === 'COMPLETED' ? 'var(--accent-color)' : null"
@@ -335,6 +336,7 @@ export class GoalCardComponent {
   readonly dragging = input<boolean>(false);
   readonly showActions = input<boolean>(true);
   readonly compactWidget = input<boolean>(false);
+  readonly fillHeight = input<boolean>(true);
   readonly viewMode = input<'board' | 'list'>('list');
 
   readonly edit = output<GoalWithProgress>();
