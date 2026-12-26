@@ -48,7 +48,13 @@ export class App implements OnInit {
     return url.startsWith('/manual');
   });
 
+  readonly isAnalyticsRoute = computed(() => {
+    const url = this.currentUrl().split('?')[0] ?? '';
+    return url.startsWith('/analytics');
+  });
+
   readonly hasLeftSidebarRoute = computed(() => this.isDashboardRoute() || this.isManualRoute());
+  readonly hasRightPanelRoute = computed(() => this.isDashboardRoute() || this.isAnalyticsRoute());
 
   readonly vaultName = computed(() => {
     const raw = this.vaultStore.vaultPath();

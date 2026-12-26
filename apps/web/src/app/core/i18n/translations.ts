@@ -306,6 +306,13 @@ export interface TranslationDictionary {
     stateOmitShort: string;
     groupTypeReadOnly: string;
     groupTypeInteractive: string;
+    toggleGallery: string;
+    galleryTitle: string;
+    galleryHint: string;
+    galleryFilterAll: string;
+    galleryFilterInteractive: string;
+    galleryFilterReadOnly: string;
+    flipToView: string;
     currentStreak: string;
     maxStreak: string;
     consistency30d: string;
@@ -722,6 +729,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       stateOmitShort: 'Omitir',
       groupTypeReadOnly: 'Solo lectura',
       groupTypeInteractive: 'Interactivo',
+      toggleGallery: 'Mostrar u ocultar galería de widgets',
+      galleryTitle: 'Galería de widgets',
+      galleryHint: 'Arrastra un widget al tablero o pulsa +',
+      galleryFilterAll: 'Todos',
+      galleryFilterInteractive: 'Interactivos',
+      galleryFilterReadOnly: 'Lectura',
+      flipToView: 'Volver y guardar',
       currentStreak: 'Racha actual',
       maxStreak: 'Racha máxima',
       consistency30d: 'Consistencia (30d)',
@@ -1136,6 +1150,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       stateOmitShort: 'Omit',
       groupTypeReadOnly: 'Read-only',
       groupTypeInteractive: 'Interactive',
+      toggleGallery: 'Toggle widget gallery',
+      galleryTitle: 'Widget gallery',
+      galleryHint: 'Drag a widget onto the board or click +',
+      galleryFilterAll: 'All',
+      galleryFilterInteractive: 'Interactive',
+      galleryFilterReadOnly: 'Read-only',
+      flipToView: 'Flip back & save',
       currentStreak: 'Current streak',
       maxStreak: 'Best streak',
       consistency30d: 'Consistency (30d)',

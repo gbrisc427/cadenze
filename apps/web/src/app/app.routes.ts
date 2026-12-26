@@ -1,6 +1,5 @@
 import { Routes } from '@angular/router';
 import { vaultGuard } from './core/guards/vault.guard';
-import { AnalyticsComponent } from './features/analytics/analytics.component';
 import { DashboardComponent } from './features/dashboard/dashboard.component';
 import { GoalsPageComponent } from './features/goals/goals-page.component';
 import { HabitsPageComponent } from './features/habits/habits-page.component';
@@ -15,7 +14,12 @@ export const routes: Routes = [
   { path: 'habits', component: HabitsPageComponent, canActivate: [vaultGuard] },
   { path: 'states', component: StatesPageComponent, canActivate: [vaultGuard] },
   { path: 'goals', component: GoalsPageComponent, canActivate: [vaultGuard] },
-  { path: 'analytics', component: AnalyticsComponent, canActivate: [vaultGuard] },
+  {
+    path: 'analytics',
+    loadComponent: () =>
+      import('./features/analytics/analytics.component').then((m) => m.AnalyticsComponent),
+    canActivate: [vaultGuard],
+  },
   {
     path: 'manual',
     loadComponent: () =>

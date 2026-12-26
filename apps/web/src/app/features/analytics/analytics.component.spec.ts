@@ -236,4 +236,108 @@ describe('AnalyticsComponent persistence across remount', () => {
       'Probar persistencia',
     );
   });
+
+  it('opens the right widget gallery, quick-adds a preset widget and auto-saves on flip close', async () => {
+    let storedConfig: UserConfig = createDefaultUserConfig({
+      username: 'Gabriel',
+      language: 'es',
+      onboardingCompleted: true,
+    });
+
+    const userConfigGateway: UserConfigGateway = {
+      get: async () => storedConfig,
+      update: async (patch: UserConfigUpdate) => {
+        storedConfig = {
+          ...storedConfig,
+          ...patch,
+          updatedAt: new Date().toISOString(),
+        };
+        return storedConfig;
+      },
+    };
+
+    const vaultGateway: VaultGateway = {
+      getStatus: async () => ({
+        hasVault: true,
+        vaultPath: '/tmp/cadenze-vault',
+        isValid: true,
+      }),
+      selectFolder: async () => null,
+      create: async () => {
+        throw new Error('unused');
+      },
+      open: async () => {
+        throw new Error('unused');
+      },
+      relocate: async () => {
+        throw new Error('unused');
+      },
+    };
+
+    const analyticsGateway: AnalyticsGateway = {
+      getOverview: vi.fn().mockResolvedValue(MOCK_OVERVIEW),
+      getGraph: vi.fn().mockResolvedValue(MOCK_GRAPH),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [AnalyticsComponent],
+      providers: [
+        { provide: ANALYTICS_GATEWAY, useValue: analyticsGateway },
+        { provide: USER_CONFIG_GATEWAY, useValue: userConfigGateway },
+        { provide: VAULT_GATEWAY, useValue: vaultGateway },
+      ],
+    }).compileComponents();
+
+    const vaultStore = TestBed.inject(VaultStoreService);
+    await vaultStore.ensureInitialized();
+
+    const fixture = TestBed.createComponent(AnalyticsComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // Gallery starts closed
+    expect(component.galleryOpen()).toBe(false);
+    expect(fixture.nativeElement.querySelector('[data-testid="widget-gallery-panel"]')).toBeNull();
+
+    // Toggle gallery open and verify all 10 widgets are listed
+    component.toggleGallery();
+    fixture.detectChanges();
+    const gallery = fixture.nativeElement.querySelector('[data-testid="widget-gallery-panel"]');
+    expect(gallery).not.toBeNull();
+    expect(gallery.querySelectorAll('[data-testid^="gallery-item-"]').length).toBe(10);
+
+    // Quick-add a todo widget with default size 2x3
+    await component.onQuickAddWidget('todo');
+    fixture.detectChanges();
+    const added = component.placedWidgets().find((w) => w.chartType === 'todo');
+    expect(added).toBeDefined();
+    expect(added?.colSpan).toBe(2);
+    expect(added?.rowSpan).toBe(3);
+
+    // Flip first widget, edit draft title, then flip another widget -> auto-saves first
+    const firstId = added!.id;
+    await component.onRequestFlipWidget(firstId);
+    fixture.detectChanges();
+    expect(component.flippedWidgetId()).toBe(firstId);
+
+    const cardInstances = fixture.debugElement.children;
+    expect(cardInstances.length).toBeGreaterThan(0);
+
+    const backEl = fixture.nativeElement.querySelector(`[data-testid="widget-back-${firstId}"]`) as HTMLElement;
+    const titleInput = backEl.querySelector('input') as HTMLInputElement;
+    titleInput.value = 'Lista Auto Guardada';
+    titleInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    // Pressing edit on another widget flips it and auto-saves the previous one
+    const otherWidget = component.placedWidgets().find((w) => w.id !== firstId)!;
+    await component.onRequestFlipWidget(otherWidget.id);
+    fixture.detectChanges();
+    expect(component.flippedWidgetId()).toBe(otherWidget.id);
+    expect(storedConfig.analyticsDashboard.widgets.find((w) => w.id === firstId)?.title).toBe(
+      'Lista Auto Guardada',
+    );
+  });
 });

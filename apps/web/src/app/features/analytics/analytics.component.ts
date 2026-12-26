@@ -3,8 +3,11 @@ import {
   ElementRef,
   HostListener,
   OnInit,
+  QueryList,
   ViewChild,
+  ViewChildren,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -14,7 +17,9 @@ import {
   type AnalyticsGlobalFilter,
   type AnalyticsOverviewResult,
   type AnalyticsTimeRange,
+  type AnalyticsWidgetChartType,
   type AnalyticsWidgetConfig,
+  type AnalyticsWidgetEntityType,
   type GoalStatus,
   type GoalWithProgress,
   type HabitDayItem,
@@ -27,6 +32,7 @@ import { GOAL_GATEWAY } from '../../core/gateways/goal.gateway';
 import { HABIT_GATEWAY } from '../../core/gateways/habit.gateway';
 import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { VaultStoreService } from '../../core/services/vault-store.service';
 import { FilterSelectComponent, type FilterSelectOption } from '../../shared/ui/filter-select.component';
@@ -43,10 +49,10 @@ import {
   type PlacedAnalyticsWidget,
   type ResizeAxis,
 } from './analytics-grid.helper';
-import { getAllowedSizesForChart } from './analytics-widget-specs';
 import { AnalyticsWidgetCardComponent } from './analytics-widget-card.component';
-import { AnalyticsWidgetModalComponent } from './analytics-widget-modal.component';
+import { getAllowedSizesForChart, getDefaultSizeForChart } from './analytics-widget-specs';
 import { RelationshipGraphComponent } from './relationship-graph.component';
+import { WidgetGalleryPanelComponent } from './widget-gallery-panel.component';
 
 type AnalyticsTab = 'overview' | 'graph';
 
@@ -60,6 +66,15 @@ interface ActiveGridInteraction {
   current: GridRect;
   colStep: number;
   rowStep: number;
+}
+
+interface GalleryDragState {
+  chartType: AnalyticsWidgetChartType;
+  label: string;
+  sizeLabel: string;
+  clientX: number;
+  clientY: number;
+  rect: GridRect | null;
 }
 
 const FALLBACK_ANALYTICS_DASHBOARD: AnalyticsDashboardConfig = {
@@ -146,15 +161,14 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
   standalone: true,
   imports: [
     AnalyticsWidgetCardComponent,
-    AnalyticsWidgetModalComponent,
     FilterSelectComponent,
     LineIconComponent,
     RelationshipGraphComponent,
     SegmentedTabsComponent,
+    WidgetGalleryPanelComponent,
   ],
   host: { class: 'flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-[var(--bg-sidebar)]' },
   template: `
-    <!-- Minimalist top bar: NO title, compact RESUMEN | GRAFO submenu, range filter, + widget, icon-only refresh -->
     <header class="flex h-14 shrink-0 items-center justify-between gap-4 bg-[var(--bg-sidebar)] px-5">
       <div class="w-44 shrink-0">
         <app-segmented-tabs
@@ -178,9 +192,11 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
           <button
             type="button"
             data-testid="analytics-add-widget"
-            (click)="openCreateWidget()"
-            style="background-color: var(--accent-color); color: #FFFFFF"
-            class="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-transform active:scale-95"
+            (click)="toggleGallery()"
+            [style.background-color]="galleryOpen() ? 'var(--bg-elevated)' : 'var(--accent-color)'"
+            [style.color]="galleryOpen() ? 'var(--accent-color)' : '#FFFFFF'"
+            class="flex cursor-pointer items-center gap-1 rounded-lg border border-transparent px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition-transform active:scale-95"
+            [class.border-[var(--accent-color)]]="galleryOpen()"
           >
             <app-line-icon name="plus" [size]="14" [strokeWidth]="2.8" />
             <span>Widget</span>
@@ -210,91 +226,119 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
         <app-relationship-graph [graph]="graph()" />
       </div>
     } @else {
-      <div class="flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-5">
-        @if (displayedWidgets().length === 0) {
-          <div
-            data-testid="analytics-empty-state"
-            class="mx-auto flex max-w-md flex-col items-center justify-center gap-3 rounded-2xl border-[1.5px] border-dashed border-[var(--border-subtle)] bg-[var(--bg-card)] px-6 py-12 text-center"
-          >
-            <p class="text-xs text-[var(--text-muted)]">
-              {{ i18n.language() === 'en' ? 'No widgets on this dashboard yet.' : 'Todavía no hay widgets en este panel.' }}
-            </p>
-            <button
-              type="button"
-              data-testid="analytics-empty-add-widget"
-              (click)="openCreateWidget()"
-              style="background-color: var(--accent-color); color: var(--bg-primary)"
-              class="flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition-transform active:scale-95"
+      <div class="flex min-h-0 flex-1 overflow-hidden">
+        <div
+          #gridScrollArea
+          class="flex-1 overflow-y-auto rounded-tl-2xl border-l border-t border-[var(--border-divider)] bg-[var(--bg-primary)] p-5"
+        >
+          @if (displayedWidgets().length === 0 && !galleryDrag()?.rect) {
+            <div
+              data-testid="analytics-empty-state"
+              class="mx-auto flex max-w-md flex-col items-center justify-center gap-3 rounded-2xl border-[1.5px] border-dashed border-[var(--border-subtle)] bg-[var(--bg-card)] px-6 py-12 text-center"
             >
-              <app-line-icon name="plus" [size]="14" [strokeWidth]="2.8" />
-              <span>{{ i18n.t().analytics.addWidget }}</span>
-            </button>
-          </div>
-        } @else {
-          <div
-            #bentoGrid
-            data-testid="analytics-bento-grid"
-            class="relative mx-auto grid max-w-7xl grid-cols-6 gap-4"
-            [style.grid-auto-rows.px]="gridRowHeight"
-          >
-            @if (interaction(); as inter) {
-              @if (inter.mode === 'move') {
+              <p class="text-xs text-[var(--text-muted)]">
+                {{ i18n.language() === 'en' ? 'No widgets on this dashboard yet.' : 'Todavía no hay widgets en este panel.' }}
+              </p>
+              <button
+                type="button"
+                data-testid="analytics-empty-add-widget"
+                (click)="galleryOpen.set(true)"
+                style="background-color: var(--accent-color); color: var(--bg-primary)"
+                class="flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition-transform active:scale-95"
+              >
+                <app-line-icon name="plus" [size]="14" [strokeWidth]="2.8" />
+                <span>{{ i18n.t().analytics.addWidget }}</span>
+              </button>
+            </div>
+          } @else {
+            <div
+              #bentoGrid
+              data-testid="analytics-bento-grid"
+              class="relative mx-auto grid max-w-7xl grid-cols-6 gap-4"
+              [style.grid-auto-rows.px]="gridRowHeight"
+            >
+              @if (interaction(); as inter) {
+                @if (inter.mode === 'move') {
+                  <div
+                    data-testid="widget-drop-ghost"
+                    [style.grid-column]="inter.current.colStart + ' / span ' + inter.current.colSpan"
+                    [style.grid-row]="inter.current.rowStart + ' / span ' + inter.current.rowSpan"
+                    class="pointer-events-none rounded-2xl border-2 border-dashed border-[var(--accent-color)] bg-[var(--accent-color)]/10"
+                  ></div>
+                }
+              }
+
+              @if (galleryDrag()?.rect; as gRect) {
                 <div
                   data-testid="widget-drop-ghost"
-                  [style.grid-column]="inter.current.colStart + ' / span ' + inter.current.colSpan"
-                  [style.grid-row]="inter.current.rowStart + ' / span ' + inter.current.rowSpan"
-                  class="pointer-events-none rounded-2xl border-2 border-dashed border-[var(--accent-color)] bg-[var(--accent-color)]/10"
+                  [style.grid-column]="gRect.colStart + ' / span ' + gRect.colSpan"
+                  [style.grid-row]="gRect.rowStart + ' / span ' + gRect.rowSpan"
+                  class="pointer-events-none rounded-2xl border-2 border-dashed border-[var(--accent-color)] bg-[var(--accent-color)]/12"
                 ></div>
               }
-            }
 
-            @for (widget of displayedWidgets(); track widget.id) {
-              <app-analytics-widget-card
-                [widget]="widget"
-                [overview]="overview()"
-                [habitDays]="habitDays()"
-                [stateDays]="stateDays()"
-                [goals]="goals()"
-                [globalFilter]="dashboardConfig().globalFilter"
-                [colStart]="widget.colStart"
-                [rowStart]="widget.rowStart"
-                [colSpan]="widget.colSpan"
-                [rowSpan]="widget.rowSpan"
-                [isActiveDrag]="interaction()?.mode === 'move' && interaction()?.id === widget.id"
-                [isActiveResize]="interaction()?.mode === 'resize' && interaction()?.id === widget.id"
-                [activeAxis]="interaction()?.id === widget.id ? (interaction()?.axis ?? null) : null"
-                (edit)="openEditWidget($event)"
-                (rangeChange)="onWidgetRangeChange($event)"
-                (todoItemsChange)="onTodoItemsChange($event)"
-                (toggleHabitBoolean)="onToggleHabitBoolean($event)"
-                (changeHabitValue)="onChangeHabitValue($event)"
-                (logStateValue)="onLogStateValue($event)"
-                (toggleGoalMilestone)="onToggleGoalMilestone($event)"
-                (transitionGoal)="onTransitionGoal($event)"
-                (startMove)="onStartMove($event)"
-                (startResize)="onStartResize($event)"
-              />
-            }
-          </div>
-        }
+              @for (widget of displayedWidgets(); track widget.id) {
+                <app-analytics-widget-card
+                  [widget]="widget"
+                  [overview]="overview()"
+                  [habits]="overview()?.habits ?? []"
+                  [states]="overview()?.states ?? []"
+                  [habitDays]="habitDays()"
+                  [stateDays]="stateDays()"
+                  [goals]="goals()"
+                  [globalFilter]="dashboardConfig().globalFilter"
+                  [colStart]="widget.colStart"
+                  [rowStart]="widget.rowStart"
+                  [colSpan]="widget.colSpan"
+                  [rowSpan]="widget.rowSpan"
+                  [isActiveDrag]="interaction()?.mode === 'move' && interaction()?.id === widget.id"
+                  [isActiveResize]="interaction()?.mode === 'resize' && interaction()?.id === widget.id"
+                  [activeAxis]="interaction()?.id === widget.id ? (interaction()?.axis ?? null) : null"
+                  [isFlipped]="flippedWidgetId() === widget.id"
+                  (requestFlip)="onRequestFlipWidget($event)"
+                  (commitFlipClose)="onCommitFlipClose($event)"
+                  (deleteWidget)="onDeleteWidget($event)"
+                  (rangeChange)="onWidgetRangeChange($event)"
+                  (todoItemsChange)="onTodoItemsChange($event)"
+                  (toggleHabitBoolean)="onToggleHabitBoolean($event)"
+                  (changeHabitValue)="onChangeHabitValue($event)"
+                  (logStateValue)="onLogStateValue($event)"
+                  (toggleGoalMilestone)="onToggleGoalMilestone($event)"
+                  (transitionGoal)="onTransitionGoal($event)"
+                  (startMove)="onStartMove($event)"
+                  (startResize)="onStartResize($event)"
+                />
+              }
+            </div>
+          }
+        </div>
+
+        <app-widget-gallery-panel
+          [open]="galleryOpen()"
+          (startDragCreate)="onStartGalleryDrag($event)"
+          (quickAdd)="onQuickAddWidget($event)"
+          (close)="galleryOpen.set(false)"
+        />
       </div>
     }
 
-    @if (widgetModalOpen()) {
-      <app-analytics-widget-modal
-        [initialWidget]="editingWidget()"
-        [habits]="overview()?.habits ?? []"
-        [states]="overview()?.states ?? []"
-        [goals]="goals()"
-        (saveWidget)="onSaveWidget($event)"
-        (deleteWidget)="onDeleteWidget($event)"
-        (cancel)="closeWidgetModal()"
-      />
+    @if (galleryDrag(); as drag) {
+      <div
+        class="pointer-events-none fixed z-50 w-44 -translate-x-1/2 -translate-y-1/2 rounded-xl border-[1.5px] border-[var(--accent-color)] bg-[var(--bg-card)]/95 px-3 py-2 shadow-2xl"
+        [style.left.px]="drag.clientX"
+        [style.top.px]="drag.clientY"
+      >
+        <p class="truncate text-xs font-bold text-[var(--text-primary)]">{{ drag.label }}</p>
+        <p class="font-mono text-[10px] text-[var(--accent-color)]">{{ drag.sizeLabel }}</p>
+      </div>
     }
   `,
 })
 export class AnalyticsComponent implements OnInit {
   @ViewChild('bentoGrid') private bentoGridRef?: ElementRef<HTMLElement>;
+  @ViewChild('gridScrollArea') private gridScrollAreaRef?: ElementRef<HTMLElement>;
+  @ViewChildren(AnalyticsWidgetCardComponent)
+  private widgetCards?: QueryList<AnalyticsWidgetCardComponent>;
 
   private readonly analyticsGateway = inject(ANALYTICS_GATEWAY);
   private readonly habitGateway = inject(HABIT_GATEWAY, { optional: true });
@@ -302,6 +346,7 @@ export class AnalyticsComponent implements OnInit {
   private readonly goalGateway = inject(GOAL_GATEWAY, { optional: true });
   private readonly userConfigStore = inject(UserConfigStoreService);
   private readonly vaultStore = inject(VaultStoreService);
+  readonly shortcuts = inject(KeyboardShortcutsService);
   readonly i18n = inject(I18nService);
 
   readonly gridRowHeight = GRID_ROW_HEIGHT;
@@ -314,11 +359,13 @@ export class AnalyticsComponent implements OnInit {
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
 
-  readonly widgetModalOpen = signal(false);
-  readonly editingWidget = signal<AnalyticsWidgetConfig | null>(null);
+  readonly galleryOpen = signal(false);
+  readonly flippedWidgetId = signal<string | null>(null);
   readonly interaction = signal<ActiveGridInteraction | null>(null);
+  readonly galleryDrag = signal<GalleryDragState | null>(null);
 
   private readonly localDashboard = signal<AnalyticsDashboardConfig>(cloneDefaultDashboard());
+  private lastInspectorTick = this.shortcuts.toggleRightInspectorTick();
 
   readonly dashboardConfig = computed(() => {
     const persisted = this.userConfigStore.config()?.analyticsDashboard;
@@ -335,8 +382,31 @@ export class AnalyticsComponent implements OnInit {
   readonly displayedWidgets = computed((): PlacedAnalyticsWidget[] => {
     const base = this.placedWidgets();
     const inter = this.interaction();
-    if (!inter) return base;
-    return placeAndResolveCollisions(base, inter.id, inter.current);
+    if (inter) {
+      return placeAndResolveCollisions(base, inter.id, inter.current);
+    }
+
+    const gDrag = this.galleryDrag();
+    if (gDrag?.rect) {
+      const ghostId = '__gallery_drop_ghost__';
+      const ghostWidget: PlacedAnalyticsWidget = {
+        id: ghostId,
+        title: gDrag.label,
+        chartType: gDrag.chartType,
+        entityType: 'overview',
+        colStart: gDrag.rect.colStart,
+        rowStart: gDrag.rect.rowStart,
+        colSpan: gDrag.rect.colSpan,
+        rowSpan: gDrag.rect.rowSpan,
+        timeRange: '30d',
+        order: base.length,
+      };
+      return placeAndResolveCollisions([...base, ghostWidget], ghostId, gDrag.rect).filter(
+        (w) => w.id !== ghostId,
+      );
+    }
+
+    return base;
   });
 
   readonly analyticsTabs = computed((): SegmentedTabItem[] => [
@@ -358,10 +428,27 @@ export class AnalyticsComponent implements OnInit {
     ];
   });
 
+  constructor() {
+    effect(() => {
+      const tick = this.shortcuts.toggleRightInspectorTick();
+      if (tick !== this.lastInspectorTick) {
+        this.lastInspectorTick = tick;
+        this.toggleGallery();
+      }
+    });
+  }
+
   onSelectTab(id: string): void {
     if (id === 'overview' || id === 'graph') {
+      if (id === 'graph') {
+        void this.flushAndCloseFlippedWidget();
+      }
       this.activeTab.set(id);
     }
+  }
+
+  toggleGallery(): void {
+    this.galleryOpen.update((open) => !open);
   }
 
   async ngOnInit(): Promise<void> {
@@ -386,8 +473,7 @@ export class AnalyticsComponent implements OnInit {
     this.loading.set(true);
     try {
       this.errorMessage.set(null);
-      const d = new Date();
-      const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const todayKey = this.getTodayKey();
       const [overview, graph, habitRes, stateRes, goalRes] = await Promise.all([
         this.analyticsGateway.getOverview(),
         this.analyticsGateway.getGraph(),
@@ -407,26 +493,166 @@ export class AnalyticsComponent implements OnInit {
     }
   }
 
+  // ---------- Giro 3D unico con guardado automatico ----------
+  async onRequestFlipWidget(id: string): Promise<void> {
+    const current = this.flippedWidgetId();
+    if (current === id) {
+      await this.flushAndCloseFlippedWidget();
+      return;
+    }
+    if (current) {
+      await this.flushAndCloseFlippedWidget();
+    }
+    this.flippedWidgetId.set(id);
+  }
+
+  async onCommitFlipClose(updated: AnalyticsWidgetConfig): Promise<void> {
+    await this.onSaveWidget(updated);
+    if (this.flippedWidgetId() === updated.id) {
+      this.flippedWidgetId.set(null);
+    }
+  }
+
+  /**
+   * Funcion auxiliar que guarda automaticamente los cambios de la tarjeta
+   * actualmente girada antes de volver a su cara de visualizacion.
+   */
+  async flushAndCloseFlippedWidget(): Promise<void> {
+    const activeId = this.flippedWidgetId();
+    if (!activeId) return;
+
+    const card = this.widgetCards?.find((c) => c.widget().id === activeId);
+    this.flippedWidgetId.set(null);
+    if (card) {
+      const updated = card.buildUpdatedConfig();
+      await this.onSaveWidget(updated);
+    }
+  }
+
+  @HostListener('window:keydown.escape')
+  onEscapeKey(): void {
+    if (this.flippedWidgetId()) {
+      void this.flushAndCloseFlippedWidget();
+    }
+  }
+
+  // ---------- Creacion desde galeria (arrastre o clic +) ----------
+  private widgetLabelFor(chartType: AnalyticsWidgetChartType): string {
+    const t = this.i18n.t().analytics;
+    const labels: Record<AnalyticsWidgetChartType, string> = {
+      todo: t.chartTodo,
+      rings: t.chartRings,
+      kpi: t.chartKpi,
+      bar: t.chartBar,
+      heatmap: t.chartHeatmap,
+      area: t.chartArea,
+      'stacked-bar': t.chartStacked,
+      'goal-card': t.chartGoalCard,
+      'group-summary': t.chartGroupSummary,
+      'group-actions': t.chartGroupActions,
+    };
+    return labels[chartType];
+  }
+
+  private createPresetWidget(
+    chartType: AnalyticsWidgetChartType,
+    pos?: { colStart: number; rowStart: number },
+  ): AnalyticsWidgetConfig {
+    const defSize = getDefaultSizeForChart(chartType);
+    let entityType: AnalyticsWidgetEntityType = 'overview';
+    let entityId: string | undefined;
+
+    if (chartType === 'area') {
+      entityType = 'state';
+      entityId = this.overview()?.states[0]?.state.id;
+    } else if (chartType === 'goal-card') {
+      entityType = 'goal';
+      entityId = this.goals()[0]?.goal.id;
+    } else if (chartType === 'stacked-bar') {
+      entityType = 'goal';
+    } else if (chartType === 'heatmap' || chartType === 'bar' || chartType === 'kpi') {
+      entityType = 'habit';
+      entityId = this.overview()?.habits[0]?.habit.id;
+    }
+
+    return {
+      id: `w-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      title: this.widgetLabelFor(chartType),
+      chartType,
+      entityType,
+      entityId,
+      colStart: pos?.colStart,
+      rowStart: pos?.rowStart,
+      colSpan: defSize.colSpan,
+      rowSpan: defSize.rowSpan,
+      timeRange: '30d',
+      order: this.placedWidgets().length,
+      todoItems: chartType === 'todo' ? [] : undefined,
+      groupMembers:
+        chartType === 'group-summary' || chartType === 'group-actions' ? [] : undefined,
+    };
+  }
+
+  async onQuickAddWidget(chartType: AnalyticsWidgetChartType): Promise<void> {
+    await this.flushAndCloseFlippedWidget();
+    const widget = this.createPresetWidget(chartType);
+    await this.onSaveWidget(widget);
+  }
+
+  onStartGalleryDrag(payload: { chartType: AnalyticsWidgetChartType; event: PointerEvent }): void {
+    payload.event.preventDefault();
+    const defSize = getDefaultSizeForChart(payload.chartType);
+    this.galleryDrag.set({
+      chartType: payload.chartType,
+      label: this.widgetLabelFor(payload.chartType),
+      sizeLabel: `${defSize.colSpan}×${defSize.rowSpan}`,
+      clientX: payload.event.clientX,
+      clientY: payload.event.clientY,
+      rect: this.computeDropRect(payload.event.clientX, payload.event.clientY, defSize),
+    });
+  }
+
+  private computeDropRect(
+    clientX: number,
+    clientY: number,
+    size: { colSpan: number; rowSpan: number },
+  ): GridRect | null {
+    const areaEl = this.gridScrollAreaRef?.nativeElement;
+    if (!areaEl) return null;
+    const areaRect = areaEl.getBoundingClientRect();
+    if (
+      clientX < areaRect.left ||
+      clientX > areaRect.right ||
+      clientY < areaRect.top ||
+      clientY > areaRect.bottom
+    ) {
+      return null;
+    }
+
+    const gridEl = this.bentoGridRef?.nativeElement;
+    if (!gridEl) {
+      return { colStart: 1, rowStart: 1, colSpan: size.colSpan, rowSpan: size.rowSpan };
+    }
+
+    const gridRect = gridEl.getBoundingClientRect();
+    const colStep = (gridRect.width + GRID_GAP) / GRID_COLUMNS;
+    const rowStep = GRID_ROW_HEIGHT + GRID_GAP;
+    const maxColStart = Math.max(1, GRID_COLUMNS - size.colSpan + 1);
+    const colStart = Math.max(
+      1,
+      Math.min(maxColStart, Math.floor((clientX - gridRect.left) / colStep) + 1),
+    );
+    const rowStart = Math.max(1, Math.floor((clientY - gridRect.top) / rowStep) + 1);
+
+    return { colStart, rowStart, colSpan: size.colSpan, rowSpan: size.rowSpan };
+  }
+
+  // ---------- CRUD y acciones ----------
   async onGlobalFilterChange(next: AnalyticsGlobalFilter): Promise<void> {
     await this.persistDashboard({
       ...this.dashboardConfig(),
       globalFilter: next,
     });
-  }
-
-  openCreateWidget(): void {
-    this.editingWidget.set(null);
-    this.widgetModalOpen.set(true);
-  }
-
-  openEditWidget(widget: AnalyticsWidgetConfig): void {
-    this.editingWidget.set(widget);
-    this.widgetModalOpen.set(true);
-  }
-
-  closeWidgetModal(): void {
-    this.widgetModalOpen.set(false);
-    this.editingWidget.set(null);
   }
 
   async onSaveWidget(widget: AnalyticsWidgetConfig): Promise<void> {
@@ -441,16 +667,17 @@ export class AnalyticsComponent implements OnInit {
       ...this.dashboardConfig(),
       widgets: normalized,
     });
-    this.closeWidgetModal();
   }
 
   async onDeleteWidget(id: string): Promise<void> {
+    if (this.flippedWidgetId() === id) {
+      this.flippedWidgetId.set(null);
+    }
     const current = this.placedWidgets();
     const widgets = current
       .filter((w) => w.id !== id)
       .map((w, idx) => ({ ...w, order: idx }));
     await this.persistDashboard({ ...this.dashboardConfig(), widgets });
-    this.closeWidgetModal();
   }
 
   async onWidgetRangeChange(event: { id: string; timeRange: AnalyticsTimeRange }): Promise<void> {
@@ -617,6 +844,18 @@ export class AnalyticsComponent implements OnInit {
 
   @HostListener('window:pointermove', ['$event'])
   onWindowPointerMove(event: PointerEvent): void {
+    const gDrag = this.galleryDrag();
+    if (gDrag) {
+      const defSize = getDefaultSizeForChart(gDrag.chartType);
+      this.galleryDrag.set({
+        ...gDrag,
+        clientX: event.clientX,
+        clientY: event.clientY,
+        rect: this.computeDropRect(event.clientX, event.clientY, defSize),
+      });
+      return;
+    }
+
     const inter = this.interaction();
     if (!inter) return;
 
@@ -668,6 +907,32 @@ export class AnalyticsComponent implements OnInit {
 
   @HostListener('window:pointerup')
   onWindowPointerUp(): void {
+    const gDrag = this.galleryDrag();
+    if (gDrag) {
+      this.galleryDrag.set(null);
+      if (gDrag.rect) {
+        const created = this.createPresetWidget(gDrag.chartType, {
+          colStart: gDrag.rect.colStart,
+          rowStart: gDrag.rect.rowStart,
+        });
+        const placedNew: PlacedAnalyticsWidget = {
+          ...created,
+          colStart: gDrag.rect.colStart,
+          rowStart: gDrag.rect.rowStart,
+        };
+        const resolved = placeAndResolveCollisions(
+          [...this.placedWidgets(), placedNew],
+          placedNew.id,
+          gDrag.rect,
+        );
+        void this.persistDashboard({
+          ...this.dashboardConfig(),
+          widgets: resolved,
+        });
+      }
+      return;
+    }
+
     const inter = this.interaction();
     if (!inter) return;
 
