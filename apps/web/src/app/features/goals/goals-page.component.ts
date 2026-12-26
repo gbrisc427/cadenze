@@ -352,7 +352,9 @@ export class GoalsPageComponent implements OnInit, OnDestroy {
     const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
     const deltas = active
       .map((g) => {
-        const [y, m, d] = g.goal.deadline.split('-').map(Number);
+        const due = g.goal.deadline ?? g.periodProgress?.periodEnd;
+        if (!due) return Number.POSITIVE_INFINITY;
+        const [y, m, d] = due.split('-').map(Number);
         if (!y || !m || !d) return Number.POSITIVE_INFINITY;
         return Math.round((Date.UTC(y, m - 1, d) - todayUtc) / 86_400_000);
       })

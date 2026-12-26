@@ -1,11 +1,15 @@
 import type {
   GoalComputationType,
   GoalDefinition,
+  GoalMilestone,
+  GoalPeriodProgress,
+  GoalRecurrence,
   GoalStatus,
   GoalWithProgress,
   HabitDefinition,
   StateDefinition,
 } from '@cadenze/shared';
+import { addDaysUtc, getPeriodBoundsUtc } from '../habit/habitRules';
 import { roundToDecimalPlaces } from '../state/stateRules';
 
 export const ALLOWED_GOAL_TRANSITIONS: Record<GoalStatus, ReadonlyArray<GoalStatus>> = {
@@ -42,12 +46,54 @@ function round1(value: number): number {
 }
 
 /**
- * Valida que la fecha limite sea obligatoria y no anterior a la fecha de inicio.
+ * Valida que la fecha limite sea obligatoria en metas puntuales y, si se indica,
+ * no anterior a la fecha de inicio.
  */
-export function assertGoalDatesValid(startDate: string, deadline: string): void {
-  if (!deadline || deadline < startDate) {
+export function assertGoalDatesValid(
+  startDate: string,
+  deadline: string | undefined,
+  recurrence: GoalRecurrence = 'NONE',
+): void {
+  if (recurrence === 'NONE') {
+    if (!deadline || deadline < startDate) {
+      throw new Error(`INVALID_GOAL_DATES: deadline (${deadline ?? 'missing'}) < startDate (${startDate})`);
+    }
+    return;
+  }
+
+  if (deadline && deadline < startDate) {
     throw new Error(`INVALID_GOAL_DATES: deadline (${deadline}) < startDate (${startDate})`);
   }
+}
+
+/**
+ * Devuelve la clave y los limites [inicio, fin] del ciclo semanal (lunes-domingo)
+ * o mensual (01..ultimo dia) para una fecha dada.
+ */
+export function getGoalPeriodBounds(
+  recurrence: 'WEEKLY' | 'MONTHLY',
+  referenceDate: string,
+): { periodKey: string; periodStart: string; periodEnd: string } {
+  const bounds = getPeriodBoundsUtc(recurrence, referenceDate);
+  const periodKey =
+    recurrence === 'WEEKLY' ? bounds.periodStart : bounds.periodStart.slice(0, 7);
+  return {
+    periodKey,
+    periodStart: bounds.periodStart,
+    periodEnd: bounds.periodEnd,
+  };
+}
+
+/**
+ * Devuelve una fecha dentro del periodo inmediatamente anterior a `periodStart`.
+ */
+export function getPreviousGoalPeriodDate(
+  recurrence: 'WEEKLY' | 'MONTHLY',
+  periodStart: string,
+): string {
+  return recurrence === 'WEEKLY'
+    ? addDaysUtc(periodStart, -7)
+    : addDaysUtc(periodStart, -1);
 }
 
 /**
@@ -154,21 +200,36 @@ export function assertGoalComputationConfigValid(input: GoalComputationValidatio
   }
 }
 
-/**
- * Calcula el progreso de una meta segun sus 3 motores puros (TF-I5-01).
- */
-export function computeGoalProgress(
+interface EvaluatedGoalWindow {
+  overallProgress: number;
+  currentMetricValue: number | null;
+  targetMetricValue: number | null;
+  completedMilestones: number;
+  totalMilestones: number;
+  linkedEntityName: string | null;
+  linkedEntityUnit: string | null;
+  projectedMilestones: GoalMilestone[];
+}
+
+function evaluateGoalWindow(
   goal: GoalDefinition,
-  context: GoalProgressContext = {},
-): GoalWithProgress {
+  context: GoalProgressContext,
+  windowStart: string,
+  windowEnd: string,
+  periodKey: string | null,
+): EvaluatedGoalWindow {
   if (goal.computationType === 'MILESTONES') {
-    const totalMilestones = goal.milestones.length;
-    const completedMilestones = goal.milestones.filter((m) => m.completed).length;
+    const doneSet =
+      periodKey !== null ? new Set(goal.milestonePeriodCompletions?.[periodKey] ?? []) : null;
+    const projectedMilestones = doneSet
+      ? goal.milestones.map((m) => ({ ...m, completed: doneSet.has(m.id) }))
+      : goal.milestones;
+    const totalMilestones = projectedMilestones.length;
+    const completedMilestones = projectedMilestones.filter((m) => m.completed).length;
     const overallProgress =
       totalMilestones === 0 ? 0 : round1((completedMilestones / totalMilestones) * 100);
 
     return {
-      goal,
       overallProgress,
       currentMetricValue: completedMilestones,
       targetMetricValue: totalMilestones,
@@ -176,6 +237,7 @@ export function computeGoalProgress(
       totalMilestones,
       linkedEntityName: null,
       linkedEntityUnit: null,
+      projectedMilestones,
     };
   }
 
@@ -185,7 +247,7 @@ export function computeGoalProgress(
     let accumulated = 0;
 
     for (const entry of entries) {
-      if (entry.date < goal.startDate || entry.date > goal.deadline) {
+      if (entry.date < windowStart || entry.date > windowEnd) {
         continue;
       }
       accumulated += habit?.modality === 'BOOLEAN' ? (entry.completed ? 1 : 0) : entry.value;
@@ -196,7 +258,6 @@ export function computeGoalProgress(
       target > 0 ? clamp0To100(round1((accumulated / target) * 100)) : 0;
 
     return {
-      goal,
       overallProgress,
       currentMetricValue: accumulated,
       targetMetricValue: target > 0 ? target : null,
@@ -204,6 +265,7 @@ export function computeGoalProgress(
       totalMilestones: 0,
       linkedEntityName: habit?.name ?? null,
       linkedEntityUnit: habit?.unit ?? null,
+      projectedMilestones: goal.milestones,
     };
   }
 
@@ -212,7 +274,7 @@ export function computeGoalProgress(
   const realValues: number[] = [];
 
   for (const entry of entries) {
-    if (entry.date < goal.startDate || entry.date > goal.deadline) {
+    if (entry.date < windowStart || entry.date > windowEnd) {
       continue;
     }
     // Omision estricta de `null` mientras `0` cuenta como valor real.
@@ -224,7 +286,6 @@ export function computeGoalProgress(
   const target = goal.targetMetricValue ?? state?.maxScale ?? null;
   if (!state || realValues.length === 0 || target === null) {
     return {
-      goal,
       overallProgress: 0,
       currentMetricValue: null,
       targetMetricValue: target,
@@ -232,6 +293,7 @@ export function computeGoalProgress(
       totalMilestones: 0,
       linkedEntityName: state?.name ?? null,
       linkedEntityUnit: state?.unit ?? null,
+      projectedMilestones: goal.milestones,
     };
   }
 
@@ -262,7 +324,6 @@ export function computeGoalProgress(
   }
 
   return {
-    goal,
     overallProgress,
     currentMetricValue: avg,
     targetMetricValue: target,
@@ -270,5 +331,116 @@ export function computeGoalProgress(
     totalMilestones: 0,
     linkedEntityName: state.name,
     linkedEntityUnit: state.unit ?? null,
+    projectedMilestones: goal.milestones,
+  };
+}
+
+/**
+ * Calcula el progreso de una meta segun sus 3 motores puros (TF-I5-01).
+ * Para metas recurrentes (`WEEKLY` / `MONTHLY`), evalua el ciclo actual en torno a
+ * `referenceDate` y calcula la racha y el total de ciclos completados.
+ */
+export function computeGoalProgress(
+  goal: GoalDefinition,
+  context: GoalProgressContext = {},
+  referenceDate?: string,
+): GoalWithProgress {
+  const recurrence = goal.recurrence ?? 'NONE';
+  if (recurrence === 'NONE') {
+    const evaluated = evaluateGoalWindow(
+      goal,
+      context,
+      goal.startDate,
+      goal.deadline ?? '9999-12-31',
+      null,
+    );
+    return {
+      goal,
+      overallProgress: evaluated.overallProgress,
+      currentMetricValue: evaluated.currentMetricValue,
+      targetMetricValue: evaluated.targetMetricValue,
+      completedMilestones: evaluated.completedMilestones,
+      totalMilestones: evaluated.totalMilestones,
+      linkedEntityName: evaluated.linkedEntityName,
+      linkedEntityUnit: evaluated.linkedEntityUnit,
+    };
+  }
+
+  const refDate = referenceDate ?? new Date().toISOString().slice(0, 10);
+  const currentBounds = getGoalPeriodBounds(recurrence, refDate);
+  const startBounds = getGoalPeriodBounds(recurrence, goal.startDate);
+
+  const effectiveCurrentStart =
+    currentBounds.periodStart < goal.startDate ? goal.startDate : currentBounds.periodStart;
+  const currentEval = evaluateGoalWindow(
+    goal,
+    context,
+    effectiveCurrentStart,
+    currentBounds.periodEnd,
+    currentBounds.periodKey,
+  );
+  const currentCompleted = currentEval.overallProgress >= 100;
+
+  let completedPeriods = currentCompleted ? 1 : 0;
+  let currentStreak = currentCompleted ? 1 : 0;
+  let streakBroken = false;
+
+  let cursorBounds = currentBounds;
+  const maxIterations = 500;
+  for (let i = 0; i < maxIterations; i += 1) {
+    if (cursorBounds.periodStart <= startBounds.periodStart) {
+      break;
+    }
+    const prevDate = getPreviousGoalPeriodDate(recurrence, cursorBounds.periodStart);
+    const prevBounds = getGoalPeriodBounds(recurrence, prevDate);
+    if (prevBounds.periodStart < startBounds.periodStart) {
+      break;
+    }
+    const effStart =
+      prevBounds.periodStart < goal.startDate ? goal.startDate : prevBounds.periodStart;
+    const prevEval = evaluateGoalWindow(
+      goal,
+      context,
+      effStart,
+      prevBounds.periodEnd,
+      prevBounds.periodKey,
+    );
+    const prevCompleted = prevEval.overallProgress >= 100;
+    if (prevCompleted) {
+      completedPeriods += 1;
+      if (!streakBroken) {
+        currentStreak += 1;
+      }
+    } else if (i > 0 || currentCompleted) {
+      streakBroken = true;
+    } else {
+      // Periodo en curso incompleto y periodo anterior incompleto -> racha 0
+      streakBroken = true;
+    }
+    cursorBounds = prevBounds;
+  }
+
+  const periodProgress: GoalPeriodProgress = {
+    periodKey: currentBounds.periodKey,
+    periodStart: currentBounds.periodStart,
+    periodEnd: currentBounds.periodEnd,
+    completed: currentCompleted,
+    currentStreak,
+    completedPeriods,
+  };
+
+  return {
+    goal:
+      goal.computationType === 'MILESTONES'
+        ? { ...goal, milestones: currentEval.projectedMilestones }
+        : goal,
+    overallProgress: currentEval.overallProgress,
+    currentMetricValue: currentEval.currentMetricValue,
+    targetMetricValue: currentEval.targetMetricValue,
+    completedMilestones: currentEval.completedMilestones,
+    totalMilestones: currentEval.totalMilestones,
+    linkedEntityName: currentEval.linkedEntityName,
+    linkedEntityUnit: currentEval.linkedEntityUnit,
+    periodProgress,
   };
 }

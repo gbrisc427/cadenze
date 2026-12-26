@@ -49,10 +49,12 @@ export class DesktopIpcGoalGateway implements GoalGateway {
         title: payload.title,
         description: payload.description,
         status: payload.status ?? 'ACTIVE',
+        recurrence: payload.recurrence ?? 'NONE',
         computationType: payload.computationType,
         startDate: payload.startDate ?? new Date().toISOString().slice(0, 10),
         deadline: payload.deadline,
         milestones,
+        milestonePeriodCompletions: {},
         linkedHabitId: payload.linkedHabitId,
         linkedStateId: payload.linkedStateId,
         targetMetricValue: payload.targetMetricValue,
@@ -90,8 +92,12 @@ export class DesktopIpcGoalGateway implements GoalGateway {
       goal: {
         ...current.goal,
         title: payload.title ?? current.goal.title,
+        recurrence: payload.recurrence ?? current.goal.recurrence ?? 'NONE',
         startDate: payload.startDate ?? current.goal.startDate,
-        deadline: payload.deadline ?? current.goal.deadline,
+        deadline:
+          payload.deadline === null
+            ? undefined
+            : (payload.deadline ?? current.goal.deadline),
       },
     };
     this.goals = this.goals.map((item) => (item.goal.id === updated.goal.id ? updated : item));

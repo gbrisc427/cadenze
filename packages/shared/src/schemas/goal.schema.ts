@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { DateKeySchema } from './journal.schema';
 
 export const GoalStatusSchema = z.enum(['DRAFT', 'ACTIVE', 'COMPLETED', 'ABANDONED']);
+export const GoalRecurrenceSchema = z.enum(['NONE', 'WEEKLY', 'MONTHLY']);
 export const GoalComputationTypeSchema = z.enum([
   'MILESTONES',
   'HABIT_ACCUMULATION',
@@ -15,6 +16,15 @@ export const GoalSortModeSchema = z.enum([
   'CUSTOM',
 ]);
 
+export const GoalPeriodProgressSchema = z.object({
+  periodKey: z.string().min(1),
+  periodStart: DateKeySchema,
+  periodEnd: DateKeySchema,
+  completed: z.boolean(),
+  currentStreak: z.number().int().nonnegative(),
+  completedPeriods: z.number().int().nonnegative(),
+});
+
 export const GoalMilestoneSchema = z.object({
   id: z.string().uuid(),
   title: z.string().min(1).max(120),
@@ -27,21 +37,33 @@ export const GoalMilestoneInputSchema = z.object({
   completed: z.boolean().default(false),
 });
 
-export const GoalDefinitionSchema = z.object({
-  id: z.string().uuid(),
-  title: z.string().min(1).max(120),
-  description: z.string().max(500).optional(),
-  status: GoalStatusSchema.default('DRAFT'),
-  computationType: GoalComputationTypeSchema,
-  startDate: DateKeySchema,
-  deadline: DateKeySchema,
-  milestones: z.array(GoalMilestoneSchema).default([]),
-  linkedHabitId: z.string().uuid().optional(),
-  linkedStateId: z.string().uuid().optional(),
-  targetMetricValue: z.number().optional(),
-  targetDirection: GoalTargetDirectionSchema.default('AT_LEAST'),
-  createdAt: z.string().datetime(),
-});
+export const GoalDefinitionSchema = z
+  .object({
+    id: z.string().uuid(),
+    title: z.string().min(1).max(120),
+    description: z.string().max(500).optional(),
+    status: GoalStatusSchema.default('DRAFT'),
+    recurrence: GoalRecurrenceSchema.default('NONE'),
+    computationType: GoalComputationTypeSchema,
+    startDate: DateKeySchema,
+    deadline: DateKeySchema.optional(),
+    milestones: z.array(GoalMilestoneSchema).default([]),
+    milestonePeriodCompletions: z.record(z.string(), z.array(z.string().uuid())).default({}),
+    linkedHabitId: z.string().uuid().optional(),
+    linkedStateId: z.string().uuid().optional(),
+    targetMetricValue: z.number().optional(),
+    targetDirection: GoalTargetDirectionSchema.default('AT_LEAST'),
+    createdAt: z.string().datetime(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.recurrence === 'NONE' && !val.deadline) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['deadline'],
+        message: 'Deadline is required for non-recurring goals',
+      });
+    }
+  });
 
 export const GoalWithProgressSchema = z.object({
   goal: GoalDefinitionSchema,
@@ -52,6 +74,7 @@ export const GoalWithProgressSchema = z.object({
   totalMilestones: z.number().int().nonnegative(),
   linkedEntityName: z.string().nullable().default(null),
   linkedEntityUnit: z.string().nullable().default(null),
+  periodProgress: GoalPeriodProgressSchema.optional(),
 });
 
 export const GoalListRequestSchema = z
@@ -60,27 +83,39 @@ export const GoalListRequestSchema = z
   })
   .optional();
 
-export const GoalCreateRequestSchema = z.object({
-  title: z.string().trim().min(1).max(120),
-  description: z.string().trim().max(500).optional(),
-  status: z.enum(['DRAFT', 'ACTIVE']).default('ACTIVE'),
-  computationType: GoalComputationTypeSchema,
-  startDate: DateKeySchema.optional(),
-  deadline: DateKeySchema,
-  milestones: z.array(GoalMilestoneInputSchema).default([]),
-  linkedHabitId: z.string().uuid().optional(),
-  linkedStateId: z.string().uuid().optional(),
-  targetMetricValue: z.number().finite().optional(),
-  targetDirection: GoalTargetDirectionSchema.default('AT_LEAST'),
-});
+export const GoalCreateRequestSchema = z
+  .object({
+    title: z.string().trim().min(1).max(120),
+    description: z.string().trim().max(500).optional(),
+    status: z.enum(['DRAFT', 'ACTIVE']).default('ACTIVE'),
+    recurrence: GoalRecurrenceSchema.default('NONE'),
+    computationType: GoalComputationTypeSchema,
+    startDate: DateKeySchema.optional(),
+    deadline: DateKeySchema.optional(),
+    milestones: z.array(GoalMilestoneInputSchema).default([]),
+    linkedHabitId: z.string().uuid().optional(),
+    linkedStateId: z.string().uuid().optional(),
+    targetMetricValue: z.number().finite().optional(),
+    targetDirection: GoalTargetDirectionSchema.default('AT_LEAST'),
+  })
+  .superRefine((val, ctx) => {
+    if (val.recurrence === 'NONE' && !val.deadline) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['deadline'],
+        message: 'Deadline is required for non-recurring goals',
+      });
+    }
+  });
 
 export const GoalUpdateRequestSchema = z.object({
   id: z.string().uuid(),
   title: z.string().trim().min(1).max(120).optional(),
   description: z.string().trim().max(500).nullable().optional(),
+  recurrence: GoalRecurrenceSchema.optional(),
   computationType: GoalComputationTypeSchema.optional(),
   startDate: DateKeySchema.optional(),
-  deadline: DateKeySchema.optional(),
+  deadline: DateKeySchema.nullable().optional(),
   milestones: z.array(GoalMilestoneInputSchema).optional(),
   linkedHabitId: z.string().uuid().nullable().optional(),
   linkedStateId: z.string().uuid().nullable().optional(),
@@ -104,6 +139,8 @@ export const GoalIdRequestSchema = z.object({
 });
 
 export type GoalStatus = z.infer<typeof GoalStatusSchema>;
+export type GoalRecurrence = z.infer<typeof GoalRecurrenceSchema>;
+export type GoalPeriodProgress = z.infer<typeof GoalPeriodProgressSchema>;
 export type GoalComputationType = z.infer<typeof GoalComputationTypeSchema>;
 export type GoalTargetDirection = z.infer<typeof GoalTargetDirectionSchema>;
 export type GoalSortMode = z.infer<typeof GoalSortModeSchema>;

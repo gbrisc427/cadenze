@@ -1,12 +1,15 @@
 import type { GoalToggleMilestoneRequest, GoalWithProgress } from '@cadenze/shared';
-import { resolveGoalAutoStatus } from '../../../domain/goal/goalRules';
+import {
+  getGoalPeriodBounds,
+  resolveGoalAutoStatus,
+} from '../../../domain/goal/goalRules';
 import type {
   AppStatePort,
   GoalRepositoryPort,
   HabitRepositoryPort,
   StateRepositoryPort,
 } from '../../ports';
-import { hydrateGoals, requireActiveVaultPath } from './helpers';
+import { getTodayDateKey, hydrateGoals, requireActiveVaultPath } from './helpers';
 
 export async function toggleGoalMilestone(
   request: GoalToggleMilestoneRequest,
@@ -28,21 +31,41 @@ export async function toggleGoalMilestone(
     throw new Error(`MILESTONE_NOT_FOUND: ${request.milestoneId}`);
   }
 
-  const milestones = current.milestones.map((m, i) =>
-    i === milestoneIdx
-      ? {
-          ...m,
-          completed: request.completed !== undefined ? request.completed : !m.completed,
-        }
-      : m,
-  );
+  const todayKey = getTodayDateKey();
+  const recurrence = current.recurrence ?? 'NONE';
+  let updated = current;
 
-  const updated = {
-    ...current,
-    milestones,
-  };
+  if (recurrence === 'NONE') {
+    const milestones = current.milestones.map((m, i) =>
+      i === milestoneIdx
+        ? {
+            ...m,
+            completed: request.completed !== undefined ? request.completed : !m.completed,
+          }
+        : m,
+    );
+    updated = { ...current, milestones };
+  } else {
+    const currentPeriodKey = getGoalPeriodBounds(recurrence, todayKey).periodKey;
+    const prevMap = current.milestonePeriodCompletions ?? {};
+    const prevIds = prevMap[currentPeriodKey] ?? [];
+    const isCurrentlyDone = prevIds.includes(request.milestoneId);
+    const nextDone = request.completed !== undefined ? request.completed : !isCurrentlyDone;
+    const nextIds = nextDone
+      ? Array.from(new Set([...prevIds, request.milestoneId]))
+      : prevIds.filter((id) => id !== request.milestoneId);
 
-  const [hydrated] = await hydrateGoals(vaultRoot, [updated], habitRepo, stateRepo);
+    const nextMap = { ...prevMap };
+    if (nextIds.length > 0) {
+      nextMap[currentPeriodKey] = nextIds;
+    } else {
+      delete nextMap[currentPeriodKey];
+    }
+
+    updated = { ...current, milestonePeriodCompletions: nextMap };
+  }
+
+  const [hydrated] = await hydrateGoals(vaultRoot, [updated], habitRepo, stateRepo, todayKey);
   const nextStatus = resolveGoalAutoStatus(updated, hydrated!.overallProgress);
   const finalGoal = nextStatus !== updated.status ? { ...updated, status: nextStatus } : updated;
 
@@ -51,6 +74,6 @@ export async function toggleGoalMilestone(
   await goalRepo.writeGoals(vaultRoot, nextGoals);
   return {
     ...hydrated!,
-    goal: finalGoal,
+    goal: { ...hydrated!.goal, status: finalGoal.status },
   };
 }

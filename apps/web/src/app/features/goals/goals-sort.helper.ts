@@ -1,5 +1,9 @@
 import type { GoalSortMode, GoalWithProgress } from '@cadenze/shared';
 
+function effectiveGoalDeadline(item: GoalWithProgress): string {
+  return item.goal.deadline ?? item.periodProgress?.periodEnd ?? '9999-12-31';
+}
+
 /**
  * Sorts goal items by progress, nearest deadline, or persisted custom order.
  */
@@ -21,7 +25,9 @@ export function sortGoalItems(
       }
 
       if (sortMode === 'DEADLINE_ASC') {
-        const dateDiff = a.item.goal.deadline.localeCompare(b.item.goal.deadline);
+        const dateDiff = effectiveGoalDeadline(a.item).localeCompare(
+          effectiveGoalDeadline(b.item),
+        );
         if (dateDiff !== 0) return dateDiff;
         const progDiff = b.item.overallProgress - a.item.overallProgress;
         if (progDiff !== 0) return progDiff;
@@ -34,7 +40,9 @@ export function sortGoalItems(
           : a.item.overallProgress - b.item.overallProgress;
       if (progDiff !== 0) return progDiff;
 
-      const dateDiff = a.item.goal.deadline.localeCompare(b.item.goal.deadline);
+      const dateDiff = effectiveGoalDeadline(a.item).localeCompare(
+        effectiveGoalDeadline(b.item),
+      );
       if (dateDiff !== 0) return dateDiff;
       return a.item.goal.title.localeCompare(b.item.goal.title);
     })

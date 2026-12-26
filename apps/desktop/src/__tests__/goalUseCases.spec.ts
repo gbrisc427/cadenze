@@ -423,4 +423,58 @@ describe('goalUseCases (TF-I5-01 & TF-I5-02)', () => {
     expect(reopenedHabitGoal?.overallProgress).toBe(50);
     expect(reopenedHabitGoal?.goal.status).toBe('ACTIVE');
   });
+
+  it('crea metas recurrentes WEEKLY sin deadline, autocompleta hitos del ciclo y valida Zod', async () => {
+    const validWeekly = GoalCreateRequestSchema.safeParse({
+      title: 'Revision semanal',
+      recurrence: 'WEEKLY',
+      computationType: 'MILESTONES',
+      milestones: [{ title: 'Planificar semana', completed: false }],
+    });
+    expect(validWeekly.success).toBe(true);
+
+    const created = await createGoal(
+      {
+        title: 'Revision semanal',
+        status: 'ACTIVE',
+        recurrence: 'WEEKLY',
+        computationType: 'MILESTONES',
+        milestones: [
+          { title: 'Planificar', completed: false },
+          { title: 'Revisar', completed: false },
+        ],
+        targetDirection: 'AT_LEAST',
+      },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+
+    expect(created.goal.recurrence).toBe('WEEKLY');
+    expect(created.goal.deadline).toBeUndefined();
+    expect(created.periodProgress?.completed).toBe(false);
+
+    const step1 = await toggleGoalMilestone(
+      { goalId: created.goal.id, milestoneId: created.goal.milestones[0]!.id, completed: true },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    expect(step1.overallProgress).toBe(50);
+    expect(step1.goal.status).toBe('ACTIVE');
+
+    const step2 = await toggleGoalMilestone(
+      { goalId: created.goal.id, milestoneId: created.goal.milestones[1]!.id, completed: true },
+      appStatePort,
+      goalRepo,
+      habitRepo,
+      stateRepo,
+    );
+    expect(step2.overallProgress).toBe(100);
+    expect(step2.goal.status).toBe('COMPLETED');
+    expect(step2.periodProgress?.completed).toBe(true);
+    expect(step2.periodProgress?.currentStreak).toBe(1);
+  });
 });

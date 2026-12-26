@@ -90,16 +90,42 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
                 {{ statusLabel() }}
               </span>
             }
+            @if (isRecurring()) {
+              <span
+                data-testid="goal-recurrence-badge"
+                class="shrink-0 rounded-md bg-[var(--surface-aux)] px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[var(--accent-color)]"
+              >
+                {{ recurrenceBadgeLabel() }}
+              </span>
+            }
             <span
               class="glass-control group/date relative inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold"
               [style.color]="isOverdue() ? 'var(--accent-color)' : 'var(--text-muted)'"
             >
               <app-line-icon name="calendar" [size]="10" />
-              {{ countdownLabel() }}
+              @if (isRecurring()) {
+                <span>↻ {{ countdownLabel() }}</span>
+              } @else {
+                <span>{{ countdownLabel() }}</span>
+              }
               <span class="glass-tooltip pointer-events-none absolute bottom-full left-1/2 z-40 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-primary)] opacity-0 transition-opacity duration-150 group-hover/date:opacity-100">
-                {{ item().goal.startDate }} → {{ item().goal.deadline }}
+                {{ dateRangeTooltip() }}
               </span>
             </span>
+            @if (periodStreak() > 0) {
+              <span
+                data-testid="goal-streak-badge"
+                class="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-[var(--surface-aux)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--text-primary)]"
+              >
+                <app-line-icon
+                  name="flame"
+                  [size]="10"
+                  [animated]="item().periodProgress?.completed ?? false"
+                  [style.color]="(item().periodProgress?.completed ?? false) ? 'var(--accent-color)' : 'var(--text-muted)'"
+                />
+                {{ periodStreak() }}{{ periodStreakUnit() }}
+              </span>
+            }
             @if (viewMode() === 'board') {
               <button
                 type="button"
@@ -380,8 +406,38 @@ export class GoalCardComponent {
     }
   });
 
+  readonly isRecurring = computed(
+    () => (this.item().goal.recurrence ?? 'NONE') !== 'NONE',
+  );
+
+  readonly recurrenceBadgeLabel = computed(() => {
+    const t = this.i18n.t().goals;
+    return this.item().goal.recurrence === 'MONTHLY' ? t.periodMonthBadge : t.periodWeekBadge;
+  });
+
+  readonly periodStreak = computed(() => this.item().periodProgress?.currentStreak ?? 0);
+
+  readonly periodStreakUnit = computed(() => {
+    const t = this.i18n.t().habits;
+    return this.item().goal.recurrence === 'MONTHLY' ? t.streakUnitMonth : t.streakUnitWeek;
+  });
+
+  readonly effectiveDeadline = computed(
+    () => this.item().goal.deadline ?? this.item().periodProgress?.periodEnd ?? null,
+  );
+
+  readonly dateRangeTooltip = computed(() => {
+    const p = this.item().periodProgress;
+    if (this.isRecurring() && p) {
+      return `${p.periodStart} → ${p.periodEnd}`;
+    }
+    return `${this.item().goal.startDate} → ${this.item().goal.deadline ?? ''}`;
+  });
+
   readonly daysRemaining = computed(() => {
-    const [y, m, d] = this.item().goal.deadline.split('-').map(Number);
+    const due = this.effectiveDeadline();
+    if (!due) return 0;
+    const [y, m, d] = due.split('-').map(Number);
     if (!y || !m || !d) return 0;
     const dueUtc = Date.UTC(y, m - 1, d);
     const now = new Date();
@@ -391,6 +447,7 @@ export class GoalCardComponent {
 
   readonly isOverdue = computed(
     () =>
+      !this.isRecurring() &&
       this.daysRemaining() < 0 &&
       this.item().goal.status !== 'COMPLETED' &&
       this.item().goal.status !== 'ABANDONED',

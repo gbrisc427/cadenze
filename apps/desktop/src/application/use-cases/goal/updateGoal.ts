@@ -33,10 +33,14 @@ export async function updateGoal(
   }
 
   const current = existingGoals[idx]!;
+  const recurrence = request.recurrence ?? current.recurrence ?? 'NONE';
   const computationType = request.computationType ?? current.computationType;
   const startDate = request.startDate ?? current.startDate;
-  const deadline = request.deadline ?? current.deadline;
-  assertGoalDatesValid(startDate, deadline);
+  const deadline =
+    request.deadline === null
+      ? undefined
+      : (request.deadline ?? current.deadline);
+  assertGoalDatesValid(startDate, deadline, recurrence);
 
   const nextLinkedHabitId =
     request.linkedHabitId === null
@@ -78,19 +82,32 @@ export async function updateGoal(
       ? (request.milestones ?? current.milestones).map((m) => ({
           id: m.id ?? randomUUID(),
           title: m.title.trim(),
-          completed: m.completed ?? false,
+          completed: recurrence === 'NONE' ? (m.completed ?? false) : false,
         }))
       : [];
+
+  const validMilestoneIds = new Set(nextMilestones.map((m) => m.id));
+  const nextMilestonePeriodCompletions: Record<string, string[]> = {};
+  if (computationType === 'MILESTONES') {
+    for (const [periodKey, ids] of Object.entries(current.milestonePeriodCompletions ?? {})) {
+      const pruned = ids.filter((id) => validMilestoneIds.has(id));
+      if (pruned.length > 0) {
+        nextMilestonePeriodCompletions[periodKey] = pruned;
+      }
+    }
+  }
 
   const updated: GoalDefinition = {
     id: current.id,
     title: request.title !== undefined ? request.title.trim() : current.title,
     ...(nextDescription ? { description: nextDescription } : {}),
     status: current.status,
+    recurrence,
     computationType,
     startDate,
-    deadline,
+    ...(deadline ? { deadline } : {}),
     milestones: nextMilestones,
+    milestonePeriodCompletions: nextMilestonePeriodCompletions,
     ...(computationType === 'HABIT_ACCUMULATION' && linkedHabit
       ? { linkedHabitId: linkedHabit.id, targetMetricValue: nextTargetMetricValue }
       : {}),
@@ -111,6 +128,6 @@ export async function updateGoal(
 
   return {
     ...hydrated!,
-    goal: finalGoal,
+    goal: { ...hydrated!.goal, status: finalGoal.status },
   };
 }

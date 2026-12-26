@@ -237,6 +237,14 @@ export interface TranslationDictionary {
     descriptionPlaceholder: string;
     startDateLabel: string;
     deadlineLabel: string;
+    recurrenceLabel: string;
+    recurrenceNone: string;
+    recurrenceWeekly: string;
+    recurrenceMonthly: string;
+    autoResetWeeklyHint: string;
+    autoResetMonthlyHint: string;
+    periodWeekBadge: string;
+    periodMonthBadge: string;
     computationLabel: string;
     milestonesLabel: string;
     addMilestone: string;
@@ -701,6 +709,14 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       descriptionPlaceholder: 'Contexto breve de la meta...',
       startDateLabel: 'Fecha de inicio',
       deadlineLabel: 'Fecha límite',
+      recurrenceLabel: 'Frecuencia',
+      recurrenceNone: 'Puntual',
+      recurrenceWeekly: 'Semanal',
+      recurrenceMonthly: 'Mensual',
+      autoResetWeeklyHint: 'Sin fecha fin · reinicio cada lunes',
+      autoResetMonthlyHint: 'Sin fecha fin · reinicio el día 1',
+      periodWeekBadge: 'SEM',
+      periodMonthBadge: 'MES',
       computationLabel: 'Mecanismo de cómputo',
       milestonesLabel: 'Hitos',
       addMilestone: '+ Hito',
@@ -1163,6 +1179,14 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       descriptionPlaceholder: 'Short goal context...',
       startDateLabel: 'Start date',
       deadlineLabel: 'Deadline',
+      recurrenceLabel: 'Recurrence',
+      recurrenceNone: 'One-time',
+      recurrenceWeekly: 'Weekly',
+      recurrenceMonthly: 'Monthly',
+      autoResetWeeklyHint: 'No end date · resets every Monday',
+      autoResetMonthlyHint: 'No end date · resets on the 1st',
+      periodWeekBadge: 'WK',
+      periodMonthBadge: 'MO',
       computationLabel: 'Progress engine',
       milestonesLabel: 'Milestones',
       addMilestone: '+ Milestone',

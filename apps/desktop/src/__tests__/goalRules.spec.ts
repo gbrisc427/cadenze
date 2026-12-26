@@ -42,10 +42,12 @@ const makeGoal = (overrides: Partial<GoalDefinition>): GoalDefinition => ({
   id: '44444444-4444-4444-8444-444444444444',
   title: 'Meta de prueba',
   status: 'ACTIVE',
+  recurrence: 'NONE',
   computationType: 'MILESTONES',
   startDate: '2026-12-01',
   deadline: '2026-12-31',
   milestones: [],
+  milestonePeriodCompletions: {},
   targetDirection: 'AT_LEAST',
   createdAt: '2026-12-01T10:00:00.000Z',
   ...overrides,
@@ -203,5 +205,106 @@ describe('goalRules (TF-I5-01 & TF-I5-02)', () => {
     expect(resolveGoalAutoStatus(makeGoal({ status: 'COMPLETED' }), 100)).toBe('COMPLETED');
     expect(resolveGoalAutoStatus(makeGoal({ status: 'DRAFT' }), 100)).toBe('DRAFT');
     expect(resolveGoalAutoStatus(makeGoal({ status: 'ABANDONED' }), 100)).toBe('ABANDONED');
+  });
+
+  it('permite metas recurrentes WEEKLY y MONTHLY sin deadline y evalua progreso y racha por ciclo', () => {
+    expect(() => assertGoalDatesValid('2026-12-01', undefined, 'NONE')).toThrow('INVALID_GOAL_DATES');
+    expect(() => assertGoalDatesValid('2026-12-01', undefined, 'WEEKLY')).not.toThrow();
+    expect(() => assertGoalDatesValid('2026-12-01', undefined, 'MONTHLY')).not.toThrow();
+
+    // WEEKLY HABIT_ACCUMULATION: semana 1 (Dec 14-20) completa (20/20), semana 2 (Dec 21-27) parcial (10/20)
+    const weeklyHabitGoal = makeGoal({
+      recurrence: 'WEEKLY',
+      deadline: undefined,
+      computationType: 'HABIT_ACCUMULATION',
+      linkedHabitId: baseHabit.id,
+      targetMetricValue: 20,
+      startDate: '2026-12-14',
+    });
+
+    const week2Eval = computeGoalProgress(
+      weeklyHabitGoal,
+      {
+        habit: baseHabit,
+        habitEntries: [
+          { date: '2026-12-15', completed: true, value: 20 },
+          { date: '2026-12-22', completed: false, value: 10 },
+        ],
+      },
+      '2026-12-23',
+    );
+    expect(week2Eval.currentMetricValue).toBe(10);
+    expect(week2Eval.overallProgress).toBe(50);
+    expect(week2Eval.periodProgress).toEqual({
+      periodKey: '2026-12-21',
+      periodStart: '2026-12-21',
+      periodEnd: '2026-12-27',
+      completed: false,
+      currentStreak: 1, // grace period keeps week 1 streak alive
+      completedPeriods: 1,
+    });
+
+    // WEEKLY MILESTONES: reinicio automatico al cambiar de semana + reactivacion COMPLETED -> ACTIVE
+    const m1 = '00000000-0000-4000-8000-000000000001';
+    const m2 = '00000000-0000-4000-8000-000000000002';
+    const weeklyMilestoneGoal = makeGoal({
+      recurrence: 'WEEKLY',
+      deadline: undefined,
+      status: 'COMPLETED',
+      startDate: '2026-12-14',
+      computationType: 'MILESTONES',
+      milestones: [
+        { id: m1, title: 'M1', completed: false },
+        { id: m2, title: 'M2', completed: false },
+      ],
+      milestonePeriodCompletions: {
+        '2026-12-14': [m1, m2],
+      },
+    });
+
+    const inWeek1 = computeGoalProgress(weeklyMilestoneGoal, {}, '2026-12-18');
+    expect(inWeek1.overallProgress).toBe(100);
+    expect(inWeek1.goal.milestones.every((m) => m.completed)).toBe(true);
+    expect(resolveGoalAutoStatus(weeklyMilestoneGoal, inWeek1.overallProgress)).toBe('COMPLETED');
+
+    const inWeek2 = computeGoalProgress(weeklyMilestoneGoal, {}, '2026-12-21');
+    expect(inWeek2.overallProgress).toBe(0);
+    expect(inWeek2.goal.milestones.every((m) => !m.completed)).toBe(true);
+    expect(inWeek2.periodProgress?.currentStreak).toBe(1);
+    expect(resolveGoalAutoStatus(weeklyMilestoneGoal, inWeek2.overallProgress)).toBe('ACTIVE');
+
+    // MONTHLY STATE_TRACKING: solo cuenta el mes actual
+    const monthlyStateGoal = makeGoal({
+      recurrence: 'MONTHLY',
+      deadline: undefined,
+      startDate: '2026-11-01',
+      computationType: 'STATE_TRACKING',
+      linkedStateId: baseState.id,
+      targetMetricValue: 8,
+      targetDirection: 'AT_LEAST',
+    });
+
+    const decEval = computeGoalProgress(
+      monthlyStateGoal,
+      {
+        state: baseState,
+        stateEntries: [
+          { date: '2026-11-15', value: 9 },
+          { date: '2026-12-05', value: 4 },
+          { date: '2026-12-06', value: null },
+        ],
+      },
+      '2026-12-10',
+    );
+    expect(decEval.currentMetricValue).toBe(4);
+    expect(decEval.overallProgress).toBe(50);
+    expect(decEval.periodProgress).toEqual({
+      periodKey: '2026-12',
+      periodStart: '2026-12-01',
+      periodEnd: '2026-12-31',
+      completed: false,
+      currentStreak: 1,
+      completedPeriods: 1,
+    });
   });
 });

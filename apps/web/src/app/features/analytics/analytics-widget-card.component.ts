@@ -770,7 +770,9 @@ export class AnalyticsWidgetCardComponent {
       const g = this.selectedGoal();
       if (!g) return { valueText: '—', label: t.kpiGoalProgress, percent: null, isStreak: false };
       if (metric === 'goal_days_left') {
-        const [y, m, d] = g.goal.deadline.split('-').map(Number);
+        const due = g.goal.deadline ?? g.periodProgress?.periodEnd;
+        if (!due) return { valueText: '—', label: t.kpiGoalDaysLeft, percent: null, isStreak: false };
+        const [y, m, d] = due.split('-').map(Number);
         const now = new Date();
         const diff = Math.round((Date.UTC(y!, m! - 1, d!) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
         return { valueText: `${diff}d`, label: t.kpiGoalDaysLeft, percent: null, isStreak: false };

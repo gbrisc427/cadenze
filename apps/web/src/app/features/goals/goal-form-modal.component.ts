@@ -4,6 +4,7 @@ import type {
   GoalCreateRequest,
   GoalDefinition,
   GoalMilestoneInput,
+  GoalRecurrence,
   GoalTargetDirection,
   GoalUpdateRequest,
   HabitDefinition,
@@ -49,6 +50,18 @@ interface EditableMilestone {
           (valueChange)="onDescriptionInput($event)"
         />
 
+        <div>
+          <label class="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
+            {{ i18n.t().goals.recurrenceLabel }}
+          </label>
+          <app-segmented-tabs
+            [tabs]="recurrenceTabs()"
+            [activeId]="recurrence()"
+            size="sm"
+            (selectTab)="onRecurrenceChange($event)"
+          />
+        </div>
+
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
@@ -64,20 +77,28 @@ interface EditableMilestone {
             />
           </div>
 
-          <div>
-            <label class="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
-              {{ i18n.t().goals.deadlineLabel }} *
-            </label>
-            <app-date-picker
-              class="w-full"
-              [value]="deadline()"
-              [min]="startDate() || null"
-              [fullWidth]="true"
-              align="right"
-              testId="goal-deadline-picker"
-              (valueChange)="deadline.set($event)"
-            />
-          </div>
+          @if (recurrence() === 'NONE') {
+            <div>
+              <label class="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
+                {{ i18n.t().goals.deadlineLabel }} *
+              </label>
+              <app-date-picker
+                class="w-full"
+                [value]="deadline()"
+                [min]="startDate() || null"
+                [fullWidth]="true"
+                align="right"
+                testId="goal-deadline-picker"
+                (valueChange)="deadline.set($event)"
+              />
+            </div>
+          } @else {
+            <div class="flex flex-col justify-end">
+              <div class="glass-well flex h-[38px] items-center rounded-xl px-2.5 text-[10px] leading-tight text-[var(--text-muted)]">
+                {{ recurrenceHint() }}
+              </div>
+            </div>
+          }
         </div>
 
         <div>
@@ -254,6 +275,18 @@ interface EditableMilestone {
               (valueChange)="onDescriptionInput($event)"
             />
 
+            <div>
+              <label class="mb-1 block text-xs text-[var(--text-muted)]">
+                {{ i18n.t().goals.recurrenceLabel }}
+              </label>
+              <app-segmented-tabs
+                [tabs]="recurrenceTabs()"
+                [activeId]="recurrence()"
+                size="sm"
+                (selectTab)="onRecurrenceChange($event)"
+              />
+            </div>
+
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="mb-1 block text-xs text-[var(--text-muted)]">
@@ -269,20 +302,28 @@ interface EditableMilestone {
                 />
               </div>
 
-              <div>
-                <label class="mb-1 block text-xs text-[var(--text-muted)]">
-                  {{ i18n.t().goals.deadlineLabel }} *
-                </label>
-                <app-date-picker
-                  class="w-full"
-                  [value]="deadline()"
-                  [min]="startDate() || null"
-                  [fullWidth]="true"
-                  align="right"
-                  testId="goal-deadline-picker"
-                  (valueChange)="deadline.set($event)"
-                />
-              </div>
+              @if (recurrence() === 'NONE') {
+                <div>
+                  <label class="mb-1 block text-xs text-[var(--text-muted)]">
+                    {{ i18n.t().goals.deadlineLabel }} *
+                  </label>
+                  <app-date-picker
+                    class="w-full"
+                    [value]="deadline()"
+                    [min]="startDate() || null"
+                    [fullWidth]="true"
+                    align="right"
+                    testId="goal-deadline-picker"
+                    (valueChange)="deadline.set($event)"
+                  />
+                </div>
+              } @else {
+                <div class="flex flex-col justify-end">
+                  <div class="glass-well flex h-[38px] items-center rounded-xl px-3 text-[11px] leading-tight text-[var(--text-muted)]">
+                    {{ recurrenceHint() }}
+                  </div>
+                </div>
+              }
             </div>
 
             <div>
@@ -464,6 +505,7 @@ export class GoalFormModalComponent implements OnInit {
   readonly description = signal('');
   readonly startDate = signal('');
   readonly deadline = signal('');
+  readonly recurrence = signal<GoalRecurrence>('NONE');
   readonly computationType = signal<GoalComputationType>('MILESTONES');
   readonly milestones = signal<EditableMilestone[]>([{ title: '', completed: false }]);
   readonly linkedHabitId = signal('');
@@ -483,6 +525,20 @@ export class GoalFormModalComponent implements OnInit {
 
   readonly displayError = computed(() => this.localError() ?? this.externalError());
 
+  readonly recurrenceTabs = computed((): SegmentedTabItem[] => {
+    const t = this.i18n.t().goals;
+    return [
+      { id: 'NONE', label: t.recurrenceNone },
+      { id: 'WEEKLY', label: t.recurrenceWeekly },
+      { id: 'MONTHLY', label: t.recurrenceMonthly },
+    ];
+  });
+
+  readonly recurrenceHint = computed(() => {
+    const t = this.i18n.t().goals;
+    return this.recurrence() === 'MONTHLY' ? t.autoResetMonthlyHint : t.autoResetWeeklyHint;
+  });
+
   readonly computationTabs = computed((): SegmentedTabItem[] => {
     const t = this.i18n.t().goals;
     return [
@@ -491,6 +547,12 @@ export class GoalFormModalComponent implements OnInit {
       { id: 'STATE_TRACKING', label: t.typeState },
     ];
   });
+
+  onRecurrenceChange(id: string): void {
+    if (id === 'NONE' || id === 'WEEKLY' || id === 'MONTHLY') {
+      this.recurrence.set(id);
+    }
+  }
 
   onComputationTypeChange(id: string): void {
     if (id === 'MILESTONES' || id === 'HABIT_ACCUMULATION' || id === 'STATE_TRACKING') {
@@ -503,8 +565,9 @@ export class GoalFormModalComponent implements OnInit {
     if (existing) {
       this.title.set(existing.title);
       this.description.set(existing.description ?? '');
+      this.recurrence.set(existing.recurrence ?? 'NONE');
       this.startDate.set(existing.startDate);
-      this.deadline.set(existing.deadline);
+      this.deadline.set(existing.deadline ?? this.defaultDeadline(this.todayDate()));
       this.computationType.set(existing.computationType);
       this.milestones.set(
         existing.milestones.length > 0
@@ -566,15 +629,18 @@ export class GoalFormModalComponent implements OnInit {
       return;
     }
 
+    const rec = this.recurrence();
     const start = this.startDate().trim() || this.todayDate();
     const due = this.deadline().trim();
-    if (!due) {
-      this.localError.set(t.requiredDeadlineError);
-      return;
-    }
-    if (due < start) {
-      this.localError.set(t.invalidDatesError);
-      return;
+    if (rec === 'NONE') {
+      if (!due) {
+        this.localError.set(t.requiredDeadlineError);
+        return;
+      }
+      if (due < start) {
+        this.localError.set(t.invalidDatesError);
+        return;
+      }
     }
 
     const type = this.computationType();
@@ -626,9 +692,10 @@ export class GoalFormModalComponent implements OnInit {
           id: existing.id,
           title: cleanTitle,
           description: desc || null,
+          recurrence: rec,
           computationType: type,
           startDate: start,
-          deadline: due,
+          deadline: rec === 'NONE' ? due : null,
           milestones: type === 'MILESTONES' ? parsedMilestones : [],
           linkedHabitId: type === 'HABIT_ACCUMULATION' ? habitId : null,
           linkedStateId: type === 'STATE_TRACKING' ? stateId : null,
@@ -645,9 +712,10 @@ export class GoalFormModalComponent implements OnInit {
         title: cleanTitle,
         ...(desc ? { description: desc } : {}),
         status: 'ACTIVE',
+        recurrence: rec,
         computationType: type,
         startDate: start,
-        deadline: due,
+        ...(rec === 'NONE' ? { deadline: due } : {}),
         milestones: parsedMilestones,
         ...(type === 'HABIT_ACCUMULATION' && habitId
           ? { linkedHabitId: habitId, targetMetricValue: targetValue }
