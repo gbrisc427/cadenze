@@ -1,21 +1,33 @@
-import { Component, OnInit, inject, input, output, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import type {
+  AnalyticsGroupMember,
   AnalyticsTimeRange,
   AnalyticsWidgetChartType,
   AnalyticsWidgetConfig,
   AnalyticsWidgetEntityType,
+  GoalWithProgress,
   HabitAnalyticsSummary,
   StateAnalyticsSeries,
+  TodoChecklistItem,
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
 import { HoldButtonComponent } from '../../shared/ui/hold-button.component';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
+import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
+import {
+  formatAllowedSizesHint,
+  getAllowedSizesForChart,
+  getDefaultSizeForChart,
+  getWidgetSpec,
+} from './analytics-widget-specs';
+
+type GroupTab = 'habit' | 'state' | 'goal';
 
 @Component({
   selector: 'app-analytics-widget-modal',
   standalone: true,
-  imports: [FloatingInputComponent, HoldButtonComponent, LineIconComponent],
+  imports: [FloatingInputComponent, HoldButtonComponent, LineIconComponent, SegmentedTabsComponent],
   template: `
     <div
       class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
@@ -51,7 +63,7 @@ import { LineIconComponent } from '../../shared/ui/line-icon.component';
             (valueChange)="description.set($event)"
           />
 
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid gap-3" [class.grid-cols-2]="usesTimeRange()" [class.grid-cols-1]="!usesTimeRange()">
             <label class="block space-y-1">
               <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
                 {{ i18n.t().analytics.widgetChartLabel }}
@@ -61,34 +73,45 @@ import { LineIconComponent } from '../../shared/ui/line-icon.component';
                 (change)="onChartTypeChange($any($event.target).value)"
                 class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
               >
+                <option value="todo">{{ i18n.t().analytics.chartTodo }}</option>
                 <option value="rings">{{ i18n.t().analytics.chartRings }}</option>
-                <option value="bar">{{ i18n.t().analytics.chartBar }}</option>
-                <option value="area">{{ i18n.t().analytics.chartArea }}</option>
-                <option value="heatmap">{{ i18n.t().analytics.chartHeatmap }}</option>
-                <option value="stacked-bar">{{ i18n.t().analytics.chartStacked }}</option>
                 <option value="kpi">{{ i18n.t().analytics.chartKpi }}</option>
+                <option value="bar">{{ i18n.t().analytics.chartBar }}</option>
+                <option value="heatmap">{{ i18n.t().analytics.chartHeatmap }}</option>
+                <option value="area">{{ i18n.t().analytics.chartArea }}</option>
+                <option value="stacked-bar">{{ i18n.t().analytics.chartStacked }}</option>
+                <option value="goal-card">{{ i18n.t().analytics.chartGoalCard }}</option>
+                <option value="group-summary">{{ i18n.t().analytics.chartGroupSummary }}</option>
+                <option value="group-actions">{{ i18n.t().analytics.chartGroupActions }}</option>
               </select>
             </label>
 
-            <label class="block space-y-1">
-              <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                {{ i18n.t().analytics.widgetRangeLabel }}
-              </span>
-              <select
-                [value]="timeRange()"
-                (change)="timeRange.set($any($event.target).value)"
-                class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-              >
-                <option value="1d">{{ i18n.t().analytics.range1d }}</option>
-                <option value="7d">{{ i18n.t().analytics.range7d }}</option>
-                <option value="30d">{{ i18n.t().analytics.range30d }}</option>
-                <option value="90d">{{ i18n.t().analytics.range90d }}</option>
-                <option value="180d">{{ i18n.t().analytics.range180d }}</option>
-                <option value="365d">{{ i18n.t().analytics.range365d }}</option>
-                <option value="all">{{ i18n.t().analytics.rangeAll }}</option>
-              </select>
-            </label>
+            @if (usesTimeRange()) {
+              <label class="block space-y-1">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {{ i18n.t().analytics.widgetRangeLabel }}
+                </span>
+                <select
+                  [value]="timeRange()"
+                  (change)="timeRange.set($any($event.target).value)"
+                  class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs font-semibold text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+                >
+                  <option value="1d">{{ i18n.t().analytics.range1d }}</option>
+                  <option value="7d">{{ i18n.t().analytics.range7d }}</option>
+                  <option value="30d">{{ i18n.t().analytics.range30d }}</option>
+                  <option value="90d">{{ i18n.t().analytics.range90d }}</option>
+                  <option value="180d">{{ i18n.t().analytics.range180d }}</option>
+                  <option value="365d">{{ i18n.t().analytics.range365d }}</option>
+                  <option value="all">{{ i18n.t().analytics.rangeAll }}</option>
+                </select>
+              </label>
+            }
           </div>
+
+          <p class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-[10px] text-[var(--text-muted)]">
+            {{ i18n.t().analytics.allowedSizesLabel }}:
+            <span class="text-[var(--accent-color)]">{{ allowedSizesText() }}</span>
+          </p>
 
           @if (chartType() === 'heatmap' || chartType() === 'bar' || chartType() === 'kpi') {
             <label class="block space-y-1">
@@ -123,6 +146,83 @@ import { LineIconComponent } from '../../shared/ui/line-icon.component';
                 }
               </select>
             </label>
+          }
+
+          @if (chartType() === 'goal-card') {
+            <label class="block space-y-1">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                {{ i18n.t().goals.title }}
+              </span>
+              <select
+                [value]="entityId()"
+                (change)="entityId.set($any($event.target).value)"
+                class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+              >
+                @for (g of goals(); track g.goal.id) {
+                  <option [value]="g.goal.id">{{ g.goal.title }}</option>
+                }
+              </select>
+            </label>
+          }
+
+          @if (isGroupType()) {
+            <div class="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  {{ i18n.t().analytics.groupMembersLabel }}
+                </span>
+                <span class="font-mono text-[10px] font-semibold text-[var(--accent-color)]">
+                  {{ groupMembers().length }} {{ i18n.t().analytics.groupSelectedCount }}
+                </span>
+              </div>
+
+              <app-segmented-tabs
+                size="sm"
+                [tabs]="groupTabs()"
+                [activeId]="groupTab()"
+                (selectTab)="groupTab.set($any($event))"
+              />
+
+              <div class="max-h-40 space-y-1 overflow-y-auto pr-1">
+                @if (groupTab() === 'habit') {
+                  @for (h of habits(); track h.habit.id) {
+                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-[var(--bg-elevated)]">
+                      <input
+                        type="checkbox"
+                        [checked]="isMemberSelected('habit', h.habit.id)"
+                        (change)="toggleMember('habit', h.habit.id)"
+                        class="accent-[var(--accent-color)]"
+                      />
+                      <span class="truncate text-[var(--text-primary)]">{{ h.habit.name }}</span>
+                    </label>
+                  }
+                } @else if (groupTab() === 'state') {
+                  @for (s of states(); track s.state.id) {
+                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-[var(--bg-elevated)]">
+                      <input
+                        type="checkbox"
+                        [checked]="isMemberSelected('state', s.state.id)"
+                        (change)="toggleMember('state', s.state.id)"
+                        class="accent-[var(--accent-color)]"
+                      />
+                      <span class="truncate text-[var(--text-primary)]">{{ s.state.name }}</span>
+                    </label>
+                  }
+                } @else {
+                  @for (g of goals(); track g.goal.id) {
+                    <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs hover:bg-[var(--bg-elevated)]">
+                      <input
+                        type="checkbox"
+                        [checked]="isMemberSelected('goal', g.goal.id)"
+                        (change)="toggleMember('goal', g.goal.id)"
+                        class="accent-[var(--accent-color)]"
+                      />
+                      <span class="truncate text-[var(--text-primary)]">{{ g.goal.title }}</span>
+                    </label>
+                  }
+                }
+              </div>
+            </div>
           }
 
           <div class="flex items-center justify-between gap-2 border-t-[1.5px] border-[var(--border-subtle)] pt-3.5">
@@ -164,6 +264,7 @@ export class AnalyticsWidgetModalComponent implements OnInit {
   readonly initialWidget = input<AnalyticsWidgetConfig | null>(null);
   readonly habits = input<ReadonlyArray<HabitAnalyticsSummary>>([]);
   readonly states = input<ReadonlyArray<StateAnalyticsSeries>>([]);
+  readonly goals = input<ReadonlyArray<GoalWithProgress>>([]);
 
   readonly saveWidget = output<AnalyticsWidgetConfig>();
   readonly deleteWidget = output<string>();
@@ -175,8 +276,23 @@ export class AnalyticsWidgetModalComponent implements OnInit {
   readonly entityType = signal<AnalyticsWidgetEntityType>('habit');
   readonly entityId = signal<string>('');
   readonly colSpan = signal<number>(2);
-  readonly rowSpan = signal<number>(1);
+  readonly rowSpan = signal<number>(2);
   readonly timeRange = signal<AnalyticsTimeRange>('30d');
+  readonly todoItems = signal<TodoChecklistItem[]>([]);
+  readonly groupMembers = signal<AnalyticsGroupMember[]>([]);
+  readonly groupTab = signal<GroupTab>('habit');
+
+  readonly usesTimeRange = computed(() => getWidgetSpec(this.chartType()).usesTimeRange);
+  readonly isGroupType = computed(
+    () => this.chartType() === 'group-summary' || this.chartType() === 'group-actions',
+  );
+  readonly allowedSizesText = computed(() => formatAllowedSizesHint(this.chartType()));
+
+  readonly groupTabs = computed((): SegmentedTabItem[] => [
+    { id: 'habit', label: this.i18n.t().habits.title },
+    { id: 'state', label: this.i18n.t().states.title },
+    { id: 'goal', label: this.i18n.t().goals.title },
+  ]);
 
   ngOnInit(): void {
     const w = this.initialWidget();
@@ -189,6 +305,8 @@ export class AnalyticsWidgetModalComponent implements OnInit {
       this.colSpan.set(w.colSpan);
       this.rowSpan.set(w.rowSpan);
       this.timeRange.set(w.timeRange);
+      this.todoItems.set([...(w.todoItems ?? [])]);
+      this.groupMembers.set([...(w.groupMembers ?? [])]);
       return;
     }
 
@@ -198,19 +316,48 @@ export class AnalyticsWidgetModalComponent implements OnInit {
 
   onChartTypeChange(next: AnalyticsWidgetChartType): void {
     this.chartType.set(next);
+    const allowed = getAllowedSizesForChart(next);
+    const validCurrent = allowed.some(
+      (s) => s.colSpan === this.colSpan() && s.rowSpan === this.rowSpan(),
+    );
+    if (!this.initialWidget() || !validCurrent) {
+      const def = getDefaultSizeForChart(next);
+      this.colSpan.set(def.colSpan);
+      this.rowSpan.set(def.rowSpan);
+    }
+
     if (next === 'area') {
       this.entityType.set('state');
       this.entityId.set(this.states()[0]?.state.id ?? '');
+    } else if (next === 'goal-card') {
+      this.entityType.set('goal');
+      this.entityId.set(this.goals()[0]?.goal.id ?? '');
     } else if (next === 'stacked-bar') {
       this.entityType.set('goal');
       this.entityId.set('');
-    } else if (next === 'rings') {
+    } else if (next === 'rings' || next === 'todo' || next === 'group-summary' || next === 'group-actions') {
       this.entityType.set('overview');
       this.entityId.set('');
     } else {
       this.entityType.set('habit');
       this.entityId.set(this.habits()[0]?.habit.id ?? '');
     }
+  }
+
+  isMemberSelected(entityType: GroupTab, entityId: string): boolean {
+    return this.groupMembers().some(
+      (m) => m.entityType === entityType && m.entityId === entityId,
+    );
+  }
+
+  toggleMember(entityType: GroupTab, entityId: string): void {
+    this.groupMembers.update((list) => {
+      const exists = list.some((m) => m.entityType === entityType && m.entityId === entityId);
+      if (exists) {
+        return list.filter((m) => !(m.entityType === entityType && m.entityId === entityId));
+      }
+      return [...list, { entityType, entityId }];
+    });
   }
 
   onSubmit(event: Event): void {
@@ -220,16 +367,20 @@ export class AnalyticsWidgetModalComponent implements OnInit {
     const cleanDesc = this.description().trim();
 
     this.saveWidget.emit({
-      id: existing?.id ?? crypto.randomUUID(),
+      id: existing?.id ?? `w-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       title: cleanTitle,
-      ...(cleanDesc ? { description: cleanDesc } : {}),
+      description: cleanDesc || undefined,
       chartType: this.chartType(),
       entityType: this.entityType(),
-      ...(this.entityId() ? { entityId: this.entityId() } : {}),
+      entityId: this.entityId() || undefined,
+      colStart: existing?.colStart,
+      rowStart: existing?.rowStart,
       colSpan: this.colSpan(),
       rowSpan: this.rowSpan(),
       timeRange: this.timeRange(),
-      order: existing?.order ?? 999,
+      order: existing?.order ?? 0,
+      todoItems: this.todoItems(),
+      groupMembers: this.groupMembers(),
     });
   }
 }

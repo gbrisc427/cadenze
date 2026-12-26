@@ -1,4 +1,5 @@
 import type { AnalyticsWidgetConfig } from '@cadenze/shared';
+import { getAllowedSizesForChart } from './analytics-widget-specs';
 
 export const GRID_COLUMNS = 6;
 export const GRID_ROW_HEIGHT = 120;
@@ -33,8 +34,12 @@ export const ALLOWED_WIDGET_SIZES: ReadonlyArray<WidgetSize> = Array.from(
   Array.from({ length: 6 }, (_, r) => ({ colSpan, rowSpan: r + 1 })),
 );
 
-export function isAllowedWidgetSize(colSpan: number, rowSpan: number): boolean {
-  return ALLOWED_WIDGET_SIZES.some((s) => s.colSpan === colSpan && s.rowSpan === rowSpan);
+export function isAllowedWidgetSize(
+  colSpan: number,
+  rowSpan: number,
+  allowedSizes: ReadonlyArray<WidgetSize> = ALLOWED_WIDGET_SIZES,
+): boolean {
+  return allowedSizes.some((s) => s.colSpan === colSpan && s.rowSpan === rowSpan);
 }
 
 /**
@@ -50,11 +55,12 @@ export function snapAllowedWidgetSize(
   currentCol: number,
   currentRow: number,
   maxColSpan: number = GRID_COLUMNS,
+  allowedSizes: ReadonlyArray<WidgetSize> = ALLOWED_WIDGET_SIZES,
 ): WidgetSize {
   const maxCol = Math.max(1, Math.min(GRID_COLUMNS, maxColSpan));
-  const bounded = ALLOWED_WIDGET_SIZES.filter((s) => s.colSpan <= maxCol);
+  const bounded = allowedSizes.filter((s) => s.colSpan <= maxCol);
   if (bounded.length === 0) {
-    return { colSpan: 1, rowSpan: 1 };
+    return allowedSizes[0] ?? { colSpan: 1, rowSpan: 1 };
   }
 
   let candidates: ReadonlyArray<WidgetSize> = bounded;
@@ -118,9 +124,10 @@ export function ensureWidgetPositions(widgets: ReadonlyArray<AnalyticsWidgetConf
   const placed: PlacedAnalyticsWidget[] = [];
 
   for (const w of [...widgets].sort((a, b) => a.order - b.order)) {
-    const normalizedSize = isAllowedWidgetSize(w.colSpan, w.rowSpan)
+    const allowed = getAllowedSizesForChart(w.chartType);
+    const normalizedSize = isAllowedWidgetSize(w.colSpan, w.rowSpan, allowed)
       ? { colSpan: w.colSpan, rowSpan: w.rowSpan }
-      : snapAllowedWidgetSize(w.colSpan, w.rowSpan, 'se', w.colSpan, w.rowSpan, GRID_COLUMNS);
+      : snapAllowedWidgetSize(w.colSpan, w.rowSpan, 'se', w.colSpan, w.rowSpan, GRID_COLUMNS, allowed);
 
     const maxColStart = Math.max(1, GRID_COLUMNS - normalizedSize.colSpan + 1);
     const hasValidPos =

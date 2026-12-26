@@ -6,12 +6,13 @@ import {
   placeAndResolveCollisions,
   snapAllowedWidgetSize,
 } from './analytics-grid.helper';
+import { canResizeAxis, getAllowedSizesForChart } from './analytics-widget-specs';
 
 function makeWidget(partial: Partial<AnalyticsWidgetConfig> & { id: string }): AnalyticsWidgetConfig {
   return {
     id: partial.id,
     title: partial.id,
-    chartType: 'kpi',
+    chartType: partial.chartType ?? 'kpi',
     entityType: 'overview',
     colSpan: partial.colSpan ?? 2,
     rowSpan: partial.rowSpan ?? 1,
@@ -19,6 +20,8 @@ function makeWidget(partial: Partial<AnalyticsWidgetConfig> & { id: string }): A
     rowStart: partial.rowStart,
     timeRange: '30d',
     order: partial.order ?? 0,
+    todoItems: partial.todoItems ?? [],
+    groupMembers: partial.groupMembers ?? [],
   };
 }
 
@@ -65,5 +68,21 @@ describe('analytics-grid.helper', () => {
     });
     expect(resolved.find((w) => w.id === 'a')).toMatchObject({ colStart: 5, rowStart: 1 });
     expect(resolved.find((w) => w.id === 'b')).toMatchObject({ colStart: 5, rowStart: 2 });
+  });
+
+  it('enforces per-widget allowed sizes and resize axes (todo 2x2..2x6, goal-card 2x2..3x2)', () => {
+    expect(canResizeAxis('todo', 'e')).toBe(false);
+    expect(canResizeAxis('todo', 's')).toBe(true);
+    expect(canResizeAxis('todo', 'se')).toBe(false);
+    expect(
+      snapAllowedWidgetSize(4, 5, 's', 2, 3, 6, getAllowedSizesForChart('todo')),
+    ).toEqual({ colSpan: 2, rowSpan: 5 });
+
+    expect(canResizeAxis('goal-card', 'e')).toBe(true);
+    expect(canResizeAxis('goal-card', 's')).toBe(false);
+    expect(canResizeAxis('goal-card', 'se')).toBe(false);
+    expect(
+      snapAllowedWidgetSize(6, 4, 'e', 2, 2, 6, getAllowedSizesForChart('goal-card')),
+    ).toEqual({ colSpan: 3, rowSpan: 2 });
   });
 });

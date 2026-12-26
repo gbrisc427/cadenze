@@ -110,11 +110,12 @@ describe('AnalyticsComponent', () => {
     await component.onResizeWidget({ id: 'default-rings', colSpan: 2, rowSpan: 1, axis: 'e' });
     fixture.detectChanges();
 
-    // Dragging E axis from 2x1 to 4 keeps rowSpan locked at 1
+    // Expand default-rings vertically to 2x2 (allowed by rings spec), then drag E axis to 4 keeping rowSpan locked at 2
+    await component.onResizeWidget({ id: 'default-rings', colSpan: 2, rowSpan: 2, axis: 's' });
     await component.onResizeWidget({ id: 'default-rings', colSpan: 4, rowSpan: 3, axis: 'e' });
     const updated = component.placedWidgets().find((w) => w.id === 'default-rings');
     expect(updated?.colSpan).toBe(4);
-    expect(updated?.rowSpan).toBe(1);
+    expect(updated?.rowSpan).toBe(2);
 
     // Top-right size badges exist for every widget
     const badges = el.querySelectorAll('[data-testid="widget-size-badge"]');

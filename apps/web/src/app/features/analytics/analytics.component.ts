@@ -15,9 +15,17 @@ import {
   type AnalyticsOverviewResult,
   type AnalyticsTimeRange,
   type AnalyticsWidgetConfig,
+  type GoalStatus,
+  type GoalWithProgress,
+  type HabitDayItem,
   type RelationshipGraphResult,
+  type StateDayItem,
+  type TodoChecklistItem,
 } from '@cadenze/shared';
 import { ANALYTICS_GATEWAY } from '../../core/gateways/analytics.gateway';
+import { GOAL_GATEWAY } from '../../core/gateways/goal.gateway';
+import { HABIT_GATEWAY } from '../../core/gateways/habit.gateway';
+import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { VaultStoreService } from '../../core/services/vault-store.service';
@@ -35,6 +43,7 @@ import {
   type PlacedAnalyticsWidget,
   type ResizeAxis,
 } from './analytics-grid.helper';
+import { getAllowedSizesForChart } from './analytics-widget-specs';
 import { AnalyticsWidgetCardComponent } from './analytics-widget-card.component';
 import { AnalyticsWidgetModalComponent } from './analytics-widget-modal.component';
 import { RelationshipGraphComponent } from './relationship-graph.component';
@@ -223,6 +232,9 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
             <app-analytics-widget-card
               [widget]="widget"
               [overview]="overview()"
+              [habitDays]="habitDays()"
+              [stateDays]="stateDays()"
+              [goals]="goals()"
               [globalFilter]="dashboardConfig().globalFilter"
               [colStart]="widget.colStart"
               [rowStart]="widget.rowStart"
@@ -233,6 +245,12 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
               [activeAxis]="interaction()?.id === widget.id ? (interaction()?.axis ?? null) : null"
               (edit)="openEditWidget($event)"
               (rangeChange)="onWidgetRangeChange($event)"
+              (todoItemsChange)="onTodoItemsChange($event)"
+              (toggleHabitBoolean)="onToggleHabitBoolean($event)"
+              (changeHabitValue)="onChangeHabitValue($event)"
+              (logStateValue)="onLogStateValue($event)"
+              (toggleGoalMilestone)="onToggleGoalMilestone($event)"
+              (transitionGoal)="onTransitionGoal($event)"
               (startMove)="onStartMove($event)"
               (startResize)="onStartResize($event)"
             />
@@ -246,6 +264,7 @@ function cloneDefaultDashboard(): AnalyticsDashboardConfig {
         [initialWidget]="editingWidget()"
         [habits]="overview()?.habits ?? []"
         [states]="overview()?.states ?? []"
+        [goals]="goals()"
         (saveWidget)="onSaveWidget($event)"
         (deleteWidget)="onDeleteWidget($event)"
         (cancel)="closeWidgetModal()"
@@ -257,6 +276,9 @@ export class AnalyticsComponent implements OnInit {
   @ViewChild('bentoGrid') private bentoGridRef?: ElementRef<HTMLElement>;
 
   private readonly analyticsGateway = inject(ANALYTICS_GATEWAY);
+  private readonly habitGateway = inject(HABIT_GATEWAY, { optional: true });
+  private readonly stateGateway = inject(STATE_GATEWAY, { optional: true });
+  private readonly goalGateway = inject(GOAL_GATEWAY, { optional: true });
   private readonly userConfigStore = inject(UserConfigStoreService);
   private readonly vaultStore = inject(VaultStoreService);
   readonly i18n = inject(I18nService);
@@ -264,6 +286,9 @@ export class AnalyticsComponent implements OnInit {
   readonly gridRowHeight = GRID_ROW_HEIGHT;
   readonly activeTab = signal<AnalyticsTab>('overview');
   readonly overview = signal<AnalyticsOverviewResult | null>(null);
+  readonly habitDays = signal<HabitDayItem[]>([]);
+  readonly stateDays = signal<StateDayItem[]>([]);
+  readonly goals = signal<GoalWithProgress[]>([]);
   readonly graph = signal<RelationshipGraphResult>({ nodes: [], edges: [] });
   readonly loading = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -338,12 +363,20 @@ export class AnalyticsComponent implements OnInit {
     this.loading.set(true);
     try {
       this.errorMessage.set(null);
-      const [overview, graph] = await Promise.all([
+      const d = new Date();
+      const todayKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const [overview, graph, habitRes, stateRes, goalRes] = await Promise.all([
         this.analyticsGateway.getOverview(),
         this.analyticsGateway.getGraph(),
+        this.habitGateway ? this.habitGateway.getDayLogs({ date: todayKey }) : Promise.resolve(null),
+        this.stateGateway ? this.stateGateway.getDayLogs({ date: todayKey }) : Promise.resolve(null),
+        this.goalGateway ? this.goalGateway.list() : Promise.resolve(null),
       ]);
       this.overview.set(overview);
       this.graph.set(graph);
+      if (habitRes) this.habitDays.set(habitRes.items);
+      if (stateRes) this.stateDays.set(stateRes.items);
+      if (goalRes) this.goals.set(goalRes);
     } catch (err) {
       this.errorMessage.set(err instanceof Error ? err.message : String(err));
     } finally {
@@ -405,6 +438,65 @@ export class AnalyticsComponent implements OnInit {
     await this.persistDashboard({ ...current, widgets });
   }
 
+  async onTodoItemsChange(event: { id: string; items: TodoChecklistItem[] }): Promise<void> {
+    const current = this.dashboardConfig();
+    const widgets = current.widgets.map((w) =>
+      w.id === event.id ? { ...w, todoItems: event.items } : w,
+    );
+    await this.persistDashboard({ ...current, widgets });
+  }
+
+  async onToggleHabitBoolean(event: { habitId: string; completed: boolean }): Promise<void> {
+    if (!this.habitGateway) return;
+    await this.habitGateway.logDay({
+      habitId: event.habitId,
+      date: this.getTodayKey(),
+      completed: event.completed,
+    });
+    await this.loadAll();
+  }
+
+  async onChangeHabitValue(event: { habitId: string; value: number }): Promise<void> {
+    if (!this.habitGateway) return;
+    await this.habitGateway.logDay({
+      habitId: event.habitId,
+      date: this.getTodayKey(),
+      value: event.value,
+    });
+    await this.loadAll();
+  }
+
+  async onLogStateValue(event: { stateId: string; value: number | null }): Promise<void> {
+    if (!this.stateGateway) return;
+    await this.stateGateway.logDay({
+      stateId: event.stateId,
+      date: this.getTodayKey(),
+      value: event.value,
+    });
+    await this.loadAll();
+  }
+
+  async onToggleGoalMilestone(event: {
+    goalId: string;
+    milestoneId: string;
+    completed: boolean;
+  }): Promise<void> {
+    if (!this.goalGateway) return;
+    await this.goalGateway.toggleMilestone(event);
+    await this.loadAll();
+  }
+
+  async onTransitionGoal(event: { id: string; nextStatus: GoalStatus }): Promise<void> {
+    if (!this.goalGateway) return;
+    await this.goalGateway.transitionStatus(event);
+    await this.loadAll();
+  }
+
+  private getTodayKey(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
   async onResizeWidget(event: { id: string; colSpan: number; rowSpan: number; axis?: ResizeAxis }): Promise<void> {
     const base = this.placedWidgets();
     const target = base.find((w) => w.id === event.id);
@@ -418,6 +510,7 @@ export class AnalyticsComponent implements OnInit {
       target.colSpan,
       target.rowSpan,
       maxColSpan,
+      getAllowedSizesForChart(target.chartType),
     );
 
     const resolved = placeAndResolveCollisions(base, target.id, {
@@ -528,6 +621,8 @@ export class AnalyticsComponent implements OnInit {
     const targetCol = axis === 's' ? inter.origin.colSpan : Math.max(1, Math.min(maxColSpan, inter.origin.colSpan + dCols));
     const targetRow = axis === 'e' ? inter.origin.rowSpan : Math.max(1, Math.min(6, inter.origin.rowSpan + dRows));
 
+    const targetWidget = this.placedWidgets().find((w) => w.id === inter.id);
+    const allowed = targetWidget ? getAllowedSizesForChart(targetWidget.chartType) : undefined;
     const snapped = snapAllowedWidgetSize(
       targetCol,
       targetRow,
@@ -535,6 +630,7 @@ export class AnalyticsComponent implements OnInit {
       inter.origin.colSpan,
       inter.origin.rowSpan,
       maxColSpan,
+      allowed,
     );
 
     if (snapped.colSpan === inter.current.colSpan && snapped.rowSpan === inter.current.rowSpan) {

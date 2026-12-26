@@ -32,7 +32,22 @@ export const AnalyticsWidgetChartTypeSchema = z.enum([
   'heatmap',
   'stacked-bar',
   'kpi',
+  'todo',
+  'goal-card',
+  'group-summary',
+  'group-actions',
 ]);
+
+export const TodoChecklistItemSchema = z.object({
+  id: z.string().min(1),
+  text: z.string().trim().min(1).max(160),
+  createdAt: z.string().datetime(),
+});
+
+export const AnalyticsGroupMemberSchema = z.object({
+  entityType: z.enum(['habit', 'state', 'goal']),
+  entityId: z.string().uuid(),
+});
 
 export const AnalyticsWidgetEntityTypeSchema = z.enum([
   'overview',
@@ -54,6 +69,8 @@ export const AnalyticsWidgetConfigSchema = z.object({
   rowStart: z.number().int().min(1).max(50).optional(),
   timeRange: AnalyticsTimeRangeSchema.default('30d'),
   order: z.number().int().nonnegative().default(0),
+  todoItems: z.array(TodoChecklistItemSchema).optional(),
+  groupMembers: z.array(AnalyticsGroupMemberSchema).optional(),
 });
 
 export const AnalyticsDashboardConfigSchema = z.object({
@@ -152,6 +169,8 @@ export type AnalyticsGlobalFilter = z.infer<typeof AnalyticsGlobalFilterSchema>;
 export type AnalyticsWidgetChartType = z.infer<typeof AnalyticsWidgetChartTypeSchema>;
 export type AnalyticsWidgetEntityType = z.infer<typeof AnalyticsWidgetEntityTypeSchema>;
 export type AnalyticsWidgetConfig = z.infer<typeof AnalyticsWidgetConfigSchema>;
+export type TodoChecklistItem = z.infer<typeof TodoChecklistItemSchema>;
+export type AnalyticsGroupMember = z.infer<typeof AnalyticsGroupMemberSchema>;
 export type AnalyticsDashboardConfig = z.infer<typeof AnalyticsDashboardConfigSchema>;
 export type HeatmapCell = z.infer<typeof HeatmapCellSchema>;
 export type HabitAnalyticsSummary = z.infer<typeof HabitAnalyticsSummarySchema>;

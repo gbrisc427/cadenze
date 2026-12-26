@@ -288,6 +288,24 @@ export interface TranslationDictionary {
     chartHeatmap: string;
     chartStacked: string;
     chartKpi: string;
+    chartTodo: string;
+    chartGoalCard: string;
+    chartGroupSummary: string;
+    chartGroupActions: string;
+    todoPlaceholder: string;
+    todoEmpty: string;
+    todoUndoHint: string;
+    todoPendingCount: string;
+    groupMembersLabel: string;
+    groupSelectedCount: string;
+    groupEmpty: string;
+    groupSelectGoal: string;
+    allowedSizesLabel: string;
+    moreItems: string;
+    goalNextMilestone: string;
+    stateOmitShort: string;
+    groupTypeReadOnly: string;
+    groupTypeInteractive: string;
     currentStreak: string;
     maxStreak: string;
     consistency30d: string;
@@ -686,6 +704,24 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       chartHeatmap: 'Heatmap',
       chartStacked: 'Barra apilada',
       chartKpi: 'KPI',
+      chartTodo: 'Lista de tareas (TO-DO)',
+      chartGoalCard: 'Meta destacada',
+      chartGroupSummary: 'Conjunto (Lectura)',
+      chartGroupActions: 'Conjunto (Interactivo)',
+      todoPlaceholder: 'Nueva tarea... (Intro)',
+      todoEmpty: 'Sin tareas pendientes.',
+      todoUndoHint: 'Pulsa para desmarcar (2 s)',
+      todoPendingCount: 'pendientes',
+      groupMembersLabel: 'Miembros del conjunto',
+      groupSelectedCount: 'seleccionados',
+      groupEmpty: 'Edita este widget para elegir elementos.',
+      groupSelectGoal: 'Selecciona una meta',
+      allowedSizesLabel: 'Tamaños permitidos',
+      moreItems: 'más',
+      goalNextMilestone: 'Siguiente hito',
+      stateOmitShort: 'Omitir',
+      groupTypeReadOnly: 'Solo lectura',
+      groupTypeInteractive: 'Interactivo',
       currentStreak: 'Racha actual',
       maxStreak: 'Racha máxima',
       consistency30d: 'Consistencia (30d)',
@@ -1082,6 +1118,24 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       chartHeatmap: 'Heatmap',
       chartStacked: 'Stacked bar',
       chartKpi: 'KPI',
+      chartTodo: 'To-Do List',
+      chartGoalCard: 'Featured goal',
+      chartGroupSummary: 'Group (Read-only)',
+      chartGroupActions: 'Group (Interactive)',
+      todoPlaceholder: 'New task... (Enter)',
+      todoEmpty: 'No pending tasks.',
+      todoUndoHint: 'Click to undo (2 s)',
+      todoPendingCount: 'pending',
+      groupMembersLabel: 'Group members',
+      groupSelectedCount: 'selected',
+      groupEmpty: 'Edit this widget to pick items.',
+      groupSelectGoal: 'Select a goal',
+      allowedSizesLabel: 'Allowed sizes',
+      moreItems: 'more',
+      goalNextMilestone: 'Next milestone',
+      stateOmitShort: 'Omit',
+      groupTypeReadOnly: 'Read-only',
+      groupTypeInteractive: 'Interactive',
       currentStreak: 'Current streak',
       maxStreak: 'Best streak',
       consistency30d: 'Consistency (30d)',
