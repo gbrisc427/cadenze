@@ -1,9 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import type { GoalCreateRequest, GoalDefinition, GoalWithProgress } from '@cadenze/shared';
 import type {
   AppStatePort,
   GoalRepositoryPort,
   HabitRepositoryPort,
+  IdGeneratorPort,
   StateRepositoryPort,
 } from '../../ports';
 import {
@@ -12,6 +12,7 @@ import {
   getGoalPeriodBounds,
   resolveGoalAutoStatus,
 } from '../../../domain/goal/goalRules';
+import { resolveNextUuid } from '../../shared/idFallback';
 import { getTodayDateKey, hydrateGoals, requireActiveVaultPath } from './helpers';
 
 export async function createGoal(
@@ -21,6 +22,7 @@ export async function createGoal(
   habitRepo: HabitRepositoryPort,
   stateRepo: StateRepositoryPort,
   now: Date = new Date(),
+  idGenerator?: IdGeneratorPort,
 ): Promise<GoalWithProgress> {
   const vaultRoot = await requireActiveVaultPath(appStatePort);
   const todayKey = getTodayDateKey(now);
@@ -54,7 +56,7 @@ export async function createGoal(
   const mappedMilestones =
     request.computationType === 'MILESTONES'
       ? request.milestones.map((m) => ({
-          id: m.id ?? randomUUID(),
+          id: m.id ?? resolveNextUuid(idGenerator),
           title: m.title.trim(),
           completed: recurrence === 'NONE' ? (m.completed ?? false) : false,
         }))
@@ -72,7 +74,7 @@ export async function createGoal(
   }
 
   const newGoal: GoalDefinition = {
-    id: randomUUID(),
+    id: resolveNextUuid(idGenerator),
     title: request.title.trim(),
     ...(request.description ? { description: request.description.trim() } : {}),
     status: request.status,
@@ -89,7 +91,6 @@ export async function createGoal(
       ? {
           linkedStateId: linkedState.id,
           targetMetricValue: request.targetMetricValue,
-          targetDirection: request.targetDirection ?? 'AT_LEAST',
         }
       : {}),
     targetDirection: request.targetDirection ?? 'AT_LEAST',

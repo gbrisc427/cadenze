@@ -1,11 +1,16 @@
 import { z } from 'zod';
+import {
+  DateKeySchema,
+  DateScopedRequestSchema,
+  MonthKeySchema,
+  ReferenceableTypeSchema,
+  TimeMarkerSchema,
+} from './common.schema';
+
+export { DateKeySchema, MonthKeySchema, ReferenceableTypeSchema, TimeMarkerSchema };
 
 /** Limite estricto de 2 MiB en bytes UTF-8 por entrada diaria (RNF-04). */
 export const MAX_JOURNAL_BYTES = 2 * 1024 * 1024;
-
-export const DateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
-export const MonthKeySchema = z.string().regex(/^\d{4}-\d{2}$/);
-export const TimeMarkerSchema = z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/);
 
 export const JournalSectionMetaSchema = z.object({
   id: z.string().uuid(),
@@ -44,9 +49,7 @@ export const JournalMonthlyIndexSchema = z.object({
   days: z.record(DateKeySchema, JournalDayIndexEntrySchema),
 });
 
-export const JournalDateRequestSchema = z.object({
-  date: DateKeySchema,
-});
+export const JournalDateRequestSchema = DateScopedRequestSchema;
 
 export const JournalSaveRequestSchema = z.object({
   date: DateKeySchema,
@@ -87,9 +90,7 @@ export const JournalSearchHitSchema = z.object({
 
 export const JournalExportRangeSchema = z.enum(['week', 'month', 'year', 'all']);
 
-export const JournalExportMdRequestSchema = z.object({
-  date: DateKeySchema,
-});
+export const JournalExportMdRequestSchema = DateScopedRequestSchema;
 
 export const JournalExportZipRequestSchema = z.object({
   range: JournalExportRangeSchema,
@@ -101,8 +102,6 @@ export const JournalExportResultSchema = z.object({
   outputPath: z.string().nullable(),
   exportedFiles: z.number().int().nonnegative(),
 });
-
-export const ReferenceableTypeSchema = z.enum(['habit', 'state', 'goal']);
 
 export const ReferenceableEntitySchema = z.object({
   id: z.string().uuid(),

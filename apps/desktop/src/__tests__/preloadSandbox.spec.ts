@@ -21,7 +21,7 @@ describe('preload sandbox compatibility', () => {
     expect(source).not.toMatch(/require\s*\(\s*['"](?!electron['"])/);
   });
 
-  it('declares only channels defined in @cadenze/shared IPC_CHANNELS', async () => {
+  it('declares an exact bijection of keys and values with @cadenze/shared IPC_CHANNELS', async () => {
     const source = await readFile(preloadPath, 'utf8');
     const channelsBlockMatch = source.match(/const CHANNELS = \{([\s\S]*?)\} as const/);
     expect(channelsBlockMatch).not.toBeNull();
@@ -30,7 +30,10 @@ describe('preload sandbox compatibility', () => {
     const entryRegex = /^\s*([A-Z0-9_]+):\s*'([^']+)'/gm;
     const entries = [...block.matchAll(entryRegex)];
 
-    expect(entries.length).toBeGreaterThan(0);
+    const preloadKeys = entries.map(([, key]) => key!).sort();
+    const sharedKeys = Object.keys(IPC_CHANNELS).sort();
+    expect(preloadKeys).toEqual(sharedKeys);
+
     for (const [, key, value] of entries) {
       expect(IPC_CHANNELS[key as keyof typeof IPC_CHANNELS]).toBe(value);
     }

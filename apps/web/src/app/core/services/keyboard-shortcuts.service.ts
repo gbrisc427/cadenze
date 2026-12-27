@@ -1,19 +1,23 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { LayoutShellService } from './layout-shell.service';
+import { SHORTCUT_REGISTRY } from './shortcut-registry';
 import { VaultStoreService } from './vault-store.service';
 
 @Injectable({ providedIn: 'root' })
 export class KeyboardShortcutsService {
   private readonly router = inject(Router);
   private readonly vaultStore = inject(VaultStoreService);
+  private readonly shell = inject(LayoutShellService);
 
-  readonly commandPaletteOpen = signal(false);
-  readonly shortcutsModalOpen = signal(false);
-  readonly leftSidebarOpen = signal(true);
-  readonly rightInspectorOpen = signal(true);
-  readonly toggleLeftSidebarTick = signal(0);
-  readonly toggleRightInspectorTick = signal(0);
-  readonly newJournalSectionTick = signal(0);
+  // Facade properties kept in sync with LayoutShellService for backward compatibility.
+  readonly commandPaletteOpen = this.shell.commandPaletteOpen;
+  readonly shortcutsModalOpen = this.shell.shortcutsModalOpen;
+  readonly leftSidebarOpen = this.shell.leftSidebarOpen;
+  readonly rightInspectorOpen = this.shell.rightInspectorOpen;
+  readonly toggleLeftSidebarTick = this.shell.toggleLeftSidebarTick;
+  readonly toggleRightInspectorTick = this.shell.toggleRightInspectorTick;
+  readonly newJournalSectionTick = this.shell.newJournalSectionTick;
 
   readonly modKeyLabel =
     typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent)
@@ -21,47 +25,39 @@ export class KeyboardShortcutsService {
       : 'Ctrl';
 
   openCommandPalette(): void {
-    this.shortcutsModalOpen.set(false);
-    this.commandPaletteOpen.set(true);
+    this.shell.openCommandPalette();
   }
 
   closeCommandPalette(): void {
-    this.commandPaletteOpen.set(false);
+    this.shell.closeCommandPalette();
   }
 
   toggleCommandPalette(): void {
-    if (this.commandPaletteOpen()) {
-      this.closeCommandPalette();
-    } else {
-      this.openCommandPalette();
-    }
+    this.shell.toggleCommandPalette();
   }
 
   toggleShortcutsModal(): void {
-    this.commandPaletteOpen.set(false);
-    this.shortcutsModalOpen.update((v) => !v);
+    this.shell.toggleShortcutsModal();
   }
 
   toggleLeftSidebar(): void {
-    this.leftSidebarOpen.update((v) => !v);
-    this.toggleLeftSidebarTick.update((n) => n + 1);
+    this.shell.toggleLeftSidebar();
   }
 
   toggleRightInspector(): void {
-    this.rightInspectorOpen.update((v) => !v);
-    this.toggleRightInspectorTick.update((n) => n + 1);
+    this.shell.toggleRightInspector();
   }
 
   handleKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
-      if (this.commandPaletteOpen()) {
+      if (this.shell.commandPaletteOpen()) {
         event.preventDefault();
-        this.commandPaletteOpen.set(false);
+        this.shell.closeCommandPalette();
         return;
       }
-      if (this.shortcutsModalOpen()) {
+      if (this.shell.shortcutsModalOpen()) {
         event.preventDefault();
-        this.shortcutsModalOpen.set(false);
+        this.shell.closeShortcutsModal();
         return;
       }
     }
@@ -72,87 +68,43 @@ export class KeyboardShortcutsService {
     }
 
     const key = event.key.toLowerCase();
+    const match = SHORTCUT_REGISTRY.find((def) => {
+      if (def.key !== key) return false;
+      if (def.shift !== undefined && def.shift !== event.shiftKey) return false;
+      return true;
+    });
 
-    if (key === 'k') {
-      event.preventDefault();
-      this.toggleCommandPalette();
+    if (!match) {
       return;
     }
 
-    if (key === '/') {
-      event.preventDefault();
-      this.toggleShortcutsModal();
+    if (match.requiresVault && !this.vaultStore.hasVault()) {
       return;
     }
 
-    if (!this.vaultStore.hasVault()) {
+    event.preventDefault();
+    if (match.route) {
+      this.shell.closeCommandPalette();
+      void this.router.navigate([match.route]);
       return;
     }
 
-    if (key === '1') {
-      event.preventDefault();
-      this.commandPaletteOpen.set(false);
-      void this.router.navigate(['/dashboard']);
-      return;
-    }
-
-    if (key === '2') {
-      event.preventDefault();
-      this.commandPaletteOpen.set(false);
-      void this.router.navigate(['/habits']);
-      return;
-    }
-
-    if (key === '3') {
-      event.preventDefault();
-      this.commandPaletteOpen.set(false);
-      void this.router.navigate(['/states']);
-      return;
-    }
-
-    if (key === '4') {
-      event.preventDefault();
-      this.commandPaletteOpen.set(false);
-      void this.router.navigate(['/goals']);
-      return;
-    }
-
-    if (key === '5') {
-      event.preventDefault();
-      this.commandPaletteOpen.set(false);
-      void this.router.navigate(['/analytics']);
-      return;
-    }
-
-    if (key === '6') {
-      event.preventDefault();
-      this.commandPaletteOpen.set(false);
-      void this.router.navigate(['/manual']);
-      return;
-    }
-
-    if (key === ',') {
-      event.preventDefault();
-      this.commandPaletteOpen.set(false);
-      void this.router.navigate(['/settings']);
-      return;
-    }
-
-    if (key === 'b' && !event.shiftKey) {
-      event.preventDefault();
-      this.toggleLeftSidebar();
-      return;
-    }
-
-    if (key === 'i' && !event.shiftKey) {
-      event.preventDefault();
-      this.toggleRightInspector();
-      return;
-    }
-
-    if (key === 'n' && event.shiftKey) {
-      event.preventDefault();
-      this.newJournalSectionTick.update((n) => n + 1);
+    switch (match.action) {
+      case 'commandPalette':
+        this.shell.toggleCommandPalette();
+        break;
+      case 'shortcutsModal':
+        this.shell.toggleShortcutsModal();
+        break;
+      case 'toggleLeft':
+        this.shell.toggleLeftSidebar();
+        break;
+      case 'toggleRight':
+        this.shell.toggleRightInspector();
+        break;
+      case 'newSection':
+        this.shell.triggerNewJournalSection();
+        break;
     }
   }
 }

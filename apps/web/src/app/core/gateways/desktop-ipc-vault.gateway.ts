@@ -1,73 +1,36 @@
 import { Injectable } from '@angular/core';
-import {
-  createDefaultUserConfig,
-  type VaultCreateRequest,
-  type VaultPathRequest,
-  type VaultSessionResult,
-  type VaultStatus,
+import type {
+  VaultCreateRequest,
+  VaultPathRequest,
+  VaultSessionResult,
+  VaultStatus,
 } from '@cadenze/shared';
+import { requireIpcNamespace } from './ipc-bridge.helper';
 import type { VaultGateway } from './vault.gateway';
 
 @Injectable()
 export class DesktopIpcVaultGateway implements VaultGateway {
-  private browserFallbackPath: string | null = null;
-
-  async getStatus(): Promise<VaultStatus> {
-    if (window.cadenzeApi?.vault) {
-      return window.cadenzeApi.vault.getStatus();
-    }
-
-    return {
-      hasVault: this.browserFallbackPath !== null,
-      vaultPath: this.browserFallbackPath,
-      isValid: this.browserFallbackPath !== null,
-    };
+  private get vault() {
+    return requireIpcNamespace('vault', 'Bóveda');
   }
 
-  async selectFolder(): Promise<string | null> {
-    if (window.cadenzeApi?.vault) {
-      return window.cadenzeApi.vault.selectFolder();
-    }
-    return '/browser-preview/cadenze-vault';
+  getStatus(): Promise<VaultStatus> {
+    return this.vault.getStatus();
   }
 
-  async create(payload: VaultCreateRequest): Promise<VaultSessionResult> {
-    if (window.cadenzeApi?.vault) {
-      return window.cadenzeApi.vault.create(payload);
-    }
-
-    this.browserFallbackPath = payload.vaultPath;
-    return {
-      status: { hasVault: true, vaultPath: payload.vaultPath, isValid: true },
-      config: createDefaultUserConfig({
-        username: payload.username,
-        language: payload.language,
-        onboardingCompleted: true,
-      }),
-    };
+  selectFolder(): Promise<string | null> {
+    return this.vault.selectFolder();
   }
 
-  async open(payload: VaultPathRequest): Promise<VaultSessionResult> {
-    if (window.cadenzeApi?.vault) {
-      return window.cadenzeApi.vault.open(payload);
-    }
-
-    this.browserFallbackPath = payload.vaultPath;
-    return {
-      status: { hasVault: true, vaultPath: payload.vaultPath, isValid: true },
-      config: createDefaultUserConfig({ onboardingCompleted: true }),
-    };
+  create(payload: VaultCreateRequest): Promise<VaultSessionResult> {
+    return this.vault.create(payload);
   }
 
-  async relocate(payload: VaultPathRequest): Promise<VaultSessionResult> {
-    if (window.cadenzeApi?.vault) {
-      return window.cadenzeApi.vault.relocate(payload);
-    }
+  open(payload: VaultPathRequest): Promise<VaultSessionResult> {
+    return this.vault.open(payload);
+  }
 
-    this.browserFallbackPath = payload.vaultPath;
-    return {
-      status: { hasVault: true, vaultPath: payload.vaultPath, isValid: true },
-      config: createDefaultUserConfig({ onboardingCompleted: true }),
-    };
+  relocate(payload: VaultPathRequest): Promise<VaultSessionResult> {
+    return this.vault.relocate(payload);
   }
 }

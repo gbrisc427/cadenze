@@ -6,6 +6,7 @@ import { archiveHabit } from '../application/use-cases/habit/archiveHabit';
 import { createHabit } from '../application/use-cases/habit/createHabit';
 import { deleteHabit } from '../application/use-cases/habit/deleteHabit';
 import { getHabitDayLogs } from '../application/use-cases/habit/getHabitDayLogs';
+import { getHabitMonthlyStats } from '../application/use-cases/habit/getHabitMonthlyStats';
 import { listHabits } from '../application/use-cases/habit/listHabits';
 import { logHabitDay } from '../application/use-cases/habit/logHabitDay';
 import { updateHabit } from '../application/use-cases/habit/updateHabit';
@@ -234,5 +235,14 @@ describe('Habit use cases & monthly buckets (TF-I3-01..TF-I3-04)', () => {
       streakUnit: 'w',
     });
     expect(thuItem?.monthlyStats.currentStreak).toBe(1);
+
+    const monthlyStats = await getHabitMonthlyStats(
+      { habitId: weeklyRun.id, month: '2026-12' },
+      appStatePort,
+      habitRepo,
+      weekNow,
+    );
+    expect(monthlyStats.currentStreak).toBe(thuItem?.monthlyStats.currentStreak);
+    expect(monthlyStats.maxStreak).toBe(thuItem?.monthlyStats.maxStreak);
   });
 });

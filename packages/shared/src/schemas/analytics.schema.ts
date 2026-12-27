@@ -1,7 +1,12 @@
 import { z } from 'zod';
+import {
+  DateKeySchema,
+  MonthKeySchema,
+  NullableMetricPointSchema,
+  ReferenceableTypeSchema,
+} from './common.schema';
 import { GoalStatusSchema } from './goal.schema';
 import { HabitDefinitionSchema } from './habit.schema';
-import { DateKeySchema, MonthKeySchema } from './journal.schema';
 import { StateDefinitionSchema, StateMonthlyStatsSchema } from './state.schema';
 
 export const AnalyticsTimeRangeSchema = z.enum([
@@ -15,13 +20,7 @@ export const AnalyticsTimeRangeSchema = z.enum([
 ]);
 
 export const AnalyticsGlobalFilterSchema = z.enum([
-  '1d',
-  '7d',
-  '30d',
-  '90d',
-  '180d',
-  '365d',
-  'all',
+  ...AnalyticsTimeRangeSchema.options,
   'custom',
 ]);
 
@@ -62,15 +61,13 @@ export const TodoChecklistItemSchema = z.object({
 });
 
 export const AnalyticsGroupMemberSchema = z.object({
-  entityType: z.enum(['habit', 'state', 'goal']),
+  entityType: ReferenceableTypeSchema,
   entityId: z.string().uuid(),
 });
 
 export const AnalyticsWidgetEntityTypeSchema = z.enum([
   'overview',
-  'habit',
-  'state',
-  'goal',
+  ...ReferenceableTypeSchema.options,
 ]);
 
 export const AnalyticsWidgetConfigSchema = z.object({
@@ -114,10 +111,7 @@ export const HabitAnalyticsSummarySchema = z.object({
   allEntries: z.array(HeatmapCellSchema).default([]),
 });
 
-export const StateAnalyticsPointSchema = z.object({
-  date: DateKeySchema,
-  value: z.number().nullable(),
-});
+export const StateAnalyticsPointSchema = NullableMetricPointSchema;
 
 export const LinkedGoalSummarySchema = z.object({
   id: z.string().uuid(),

@@ -4,12 +4,15 @@ import {
   type HabitMonthlyStatsRequest,
 } from '@cadenze/shared';
 import {
+  computeHabitPeriodStreaks,
   computeMonthlyHabitStats,
   emptyHabitMonthlyStats,
+  type HabitDateEntryInput,
 } from '../../../domain/habit/habitRules';
 import { getTodayDateKey } from '../../../domain/journal/journalDatePolicy';
 import type { AppStatePort, HabitRepositoryPort } from '../../ports';
-import { requireActiveVault } from '../journal/helpers';
+import { indexHabitBucketsByDate, loadAllHabitBuckets } from '../../shared/bucketLoader';
+import { requireActiveVaultPath } from '../../shared/vaultSession';
 
 export async function getHabitMonthlyStats(
   rawRequest: HabitMonthlyStatsRequest,
@@ -18,10 +21,10 @@ export async function getHabitMonthlyStats(
   now: Date = new Date(),
 ): Promise<HabitMonthlyStats> {
   const request = HabitMonthlyStatsRequestSchema.parse(rawRequest);
-  const vaultRoot = await requireActiveVault(appStatePort);
-  const [habits, bucket] = await Promise.all([
+  const vaultRoot = await requireActiveVaultPath(appStatePort);
+  const [habits, validBuckets] = await Promise.all([
     habitRepo.readHabits(vaultRoot),
-    habitRepo.readMonthlyBucket(vaultRoot, request.month),
+    loadAllHabitBuckets(vaultRoot, habitRepo),
   ]);
 
   const habit = habits.find((item) => item.id === request.habitId);
@@ -29,10 +32,21 @@ export async function getHabitMonthlyStats(
     throw new Error(`HABIT_NOT_FOUND: ${request.habitId}`);
   }
 
-  const entries = bucket?.habits[habit.id]?.entries ?? [];
-  if (entries.length === 0) {
-    return emptyHabitMonthlyStats();
-  }
+  const currentBucket = validBuckets.find((b) => b.month === request.month) ?? null;
+  const entries = currentBucket?.habits[habit.id]?.entries ?? [];
+  const entriesByHabitId = indexHabitBucketsByDate(validBuckets);
+  const habitEntries = entriesByHabitId.get(habit.id) ?? new Map<string, HabitDateEntryInput>();
 
-  return computeMonthlyHabitStats(habit, entries, request.month, getTodayDateKey(now));
+  const today = getTodayDateKey(now);
+  const baseStats =
+    entries.length > 0
+      ? computeMonthlyHabitStats(habit, entries, request.month, today)
+      : emptyHabitMonthlyStats();
+  const { currentStreak, maxStreak } = computeHabitPeriodStreaks(habit, habitEntries, today);
+
+  return {
+    ...baseStats,
+    currentStreak,
+    maxStreak,
+  };
 }

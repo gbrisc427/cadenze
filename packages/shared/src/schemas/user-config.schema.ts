@@ -86,7 +86,7 @@ export function createDefaultUserConfig(
   now: Date = new Date(),
 ): UserConfig {
   return UserConfigSchema.parse({
-    username: overrides.username?.trim() || 'Gabriel',
+    username: overrides.username?.trim() || 'User',
     language: overrides.language ?? 'es',
     theme: 'dark',
     surfaceStyle: overrides.surfaceStyle ?? 'glass',

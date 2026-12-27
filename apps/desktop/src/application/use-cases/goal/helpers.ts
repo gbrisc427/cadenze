@@ -1,22 +1,24 @@
-import type {
-  GoalDefinition,
-  GoalStatus,
-  GoalWithProgress,
-  HabitDefinition,
-  HabitMonthlyBucket,
-  StateDefinition,
-  StateMonthlyBucket,
+import {
+  formatLocalDateKey,
+  pad2,
+  type GoalDefinition,
+  type GoalStatus,
+  type GoalWithProgress,
+  type HabitDefinition,
+  type HabitMonthlyBucket,
+  type StateDefinition,
+  type StateMonthlyBucket,
 } from '@cadenze/shared';
-import type {
-  AppStatePort,
-  HabitRepositoryPort,
-  StateRepositoryPort,
-} from '../../ports';
 import {
   computeGoalProgress,
   type GoalComputationHabitEntry,
   type GoalComputationStateEntry,
 } from '../../../domain/goal/goalRules';
+import type { HabitRepositoryPort, StateRepositoryPort } from '../../ports';
+import { loadAllHabitBuckets, loadAllStateBuckets } from '../../shared/bucketLoader';
+import { requireActiveVaultPath } from '../../shared/vaultSession';
+
+export { requireActiveVaultPath };
 
 export const GOAL_STATUS_ORDER: Record<GoalStatus, number> = {
   ACTIVE: 0,
@@ -26,22 +28,7 @@ export const GOAL_STATUS_ORDER: Record<GoalStatus, number> = {
 };
 
 export function getTodayDateKey(now: Date = new Date()): string {
-  const y = String(now.getFullYear());
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-export async function requireActiveVaultPath(appStatePort: AppStatePort): Promise<string> {
-  const state = await appStatePort.readState();
-  if (!state.activeVaultPath) {
-    throw new Error('NO_ACTIVE_VAULT');
-  }
-  return state.activeVaultPath;
-}
-
-function pad2(day: number): string {
-  return String(day).padStart(2, '0');
+  return formatLocalDateKey(now);
 }
 
 function effectiveGoalDeadline(item: GoalWithProgress): string {
@@ -99,35 +86,8 @@ function extractStateEntries(
   return entries;
 }
 
-export async function readAllHabitBuckets(
-  vaultRoot: string,
-  habitRepo: HabitRepositoryPort,
-): Promise<HabitMonthlyBucket[]> {
-  const months = await habitRepo.listBucketMonths(vaultRoot);
-  const buckets: HabitMonthlyBucket[] = [];
-  for (const month of months) {
-    const bucket = await habitRepo.readMonthlyBucket(vaultRoot, month);
-    if (bucket) {
-      buckets.push(bucket);
-    }
-  }
-  return buckets;
-}
-
-export async function readAllStateBuckets(
-  vaultRoot: string,
-  stateRepo: StateRepositoryPort,
-): Promise<StateMonthlyBucket[]> {
-  const months = await stateRepo.listBucketMonths(vaultRoot);
-  const buckets: StateMonthlyBucket[] = [];
-  for (const month of months) {
-    const bucket = await stateRepo.readMonthlyBucket(vaultRoot, month);
-    if (bucket) {
-      buckets.push(bucket);
-    }
-  }
-  return buckets;
-}
+export const readAllHabitBuckets = loadAllHabitBuckets;
+export const readAllStateBuckets = loadAllStateBuckets;
 
 export interface HydrateGoalsData {
   habits: ReadonlyArray<HabitDefinition>;
@@ -170,8 +130,8 @@ export async function hydrateGoals(
   const [habits, states, habitBuckets, stateBuckets] = await Promise.all([
     needsHabits ? habitRepo.readHabits(vaultRoot) : Promise.resolve([]),
     needsStates ? stateRepo.readStates(vaultRoot) : Promise.resolve([]),
-    needsHabits ? readAllHabitBuckets(vaultRoot, habitRepo) : Promise.resolve([]),
-    needsStates ? readAllStateBuckets(vaultRoot, stateRepo) : Promise.resolve([]),
+    needsHabits ? loadAllHabitBuckets(vaultRoot, habitRepo) : Promise.resolve([]),
+    needsStates ? loadAllStateBuckets(vaultRoot, stateRepo) : Promise.resolve([]),
   ]);
 
   const data: HydrateGoalsData = { habits, states, habitBuckets, stateBuckets };

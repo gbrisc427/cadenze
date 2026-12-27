@@ -7,7 +7,7 @@ import type {
 } from '../../ports';
 import {
   assertGoalTransitionAllowed,
-  shouldAutoCompleteGoal,
+  resolveGoalAutoStatus,
 } from '../../../domain/goal/goalRules';
 import { hydrateGoals, requireActiveVaultPath } from './helpers';
 
@@ -33,9 +33,7 @@ export async function transitionGoalStatus(
     ...current,
     status: request.nextStatus,
   };
-  const nextStatus = shouldAutoCompleteGoal(candidate, currentHydrated!.overallProgress)
-    ? 'COMPLETED'
-    : request.nextStatus;
+  const nextStatus = resolveGoalAutoStatus(candidate, currentHydrated!.overallProgress);
 
   const updated = {
     ...current,
@@ -48,6 +46,9 @@ export async function transitionGoalStatus(
 
   return {
     ...currentHydrated!,
-    goal: updated,
+    goal: {
+      ...currentHydrated!.goal,
+      status: nextStatus,
+    },
   };
 }

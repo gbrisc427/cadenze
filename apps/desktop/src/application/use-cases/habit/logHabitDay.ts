@@ -11,8 +11,8 @@ import {
   upsertHabitBucketEntry,
 } from '../../../domain/habit/habitRules';
 import { getTodayDateKey } from '../../../domain/journal/journalDatePolicy';
-import type { AppStatePort, HabitRepositoryPort } from '../../ports';
-import { requireActiveVault } from '../journal/helpers';
+import type { AppStatePort, GoalStatusSyncPort, HabitRepositoryPort } from '../../ports';
+import { requireActiveVaultPath } from '../../shared/vaultSession';
 import { getHabitDayLogs } from './getHabitDayLogs';
 
 export async function logHabitDay(
@@ -20,12 +20,13 @@ export async function logHabitDay(
   appStatePort: AppStatePort,
   habitRepo: HabitRepositoryPort,
   now: Date = new Date(),
+  goalStatusSync?: GoalStatusSyncPort,
 ): Promise<HabitDayLogsResult> {
   const request = HabitLogDayRequestSchema.parse(rawRequest);
   const today = getTodayDateKey(now);
   assertHabitDateNotFuture(request.date, today);
 
-  const vaultRoot = await requireActiveVault(appStatePort);
+  const vaultRoot = await requireActiveVaultPath(appStatePort);
   const habits = await habitRepo.readHabits(vaultRoot);
   const habit = habits.find((item) => item.id === request.habitId);
   if (!habit) {
@@ -62,6 +63,9 @@ export async function logHabitDay(
       }
     }
 
+    if (goalStatusSync) {
+      await goalStatusSync.syncForVault(vaultRoot);
+    }
     return getHabitDayLogs({ date: request.date }, appStatePort, habitRepo, now);
   }
 
@@ -81,5 +85,8 @@ export async function logHabitDay(
   );
 
   await habitRepo.writeMonthlyBucket(vaultRoot, nextBucket);
+  if (goalStatusSync) {
+    await goalStatusSync.syncForVault(vaultRoot);
+  }
   return getHabitDayLogs({ date: request.date }, appStatePort, habitRepo, now);
 }

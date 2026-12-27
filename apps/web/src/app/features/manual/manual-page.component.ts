@@ -119,7 +119,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
             </div>
 
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-              @for (card of content().system.overviewCards; track card.title) {
+              @for (card of content().system.overviewCards; track $index) {
                 <article class="bento-card space-y-1.5 p-4">
                   <h3 class="text-sm font-bold text-[var(--text-primary)]">{{ card.title }}</h3>
                   <p class="text-xs leading-relaxed text-[var(--text-muted)]">{{ card.body }}</p>
@@ -128,7 +128,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
             </div>
 
             <div class="glass-card flex flex-wrap items-center gap-2 rounded-2xl p-4">
-              @for (step of content().system.overviewFlow; track step; let last = $last) {
+              @for (step of content().system.overviewFlow; track $index; let last = $last) {
                 <span class="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-1.5 font-mono text-[11px] font-semibold text-[var(--text-primary)]">
                   {{ step }}
                 </span>
@@ -143,7 +143,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
                 {{ content().system.overviewXai.title }}
               </p>
               <ul class="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--text-primary)]/90">
-                @for (point of content().system.overviewXai.points; track point) {
+                @for (point of content().system.overviewXai.points; track $index) {
                   <li class="flex gap-2">
                     <span class="text-[var(--accent-color)]">•</span>
                     <span>{{ point }}</span>
@@ -191,7 +191,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
             </div>
 
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-              @for (rule of content().system.rules; track rule.title) {
+              @for (rule of content().system.rules; track $index) {
                 <article class="bento-card space-y-1.5 p-4">
                   <div class="flex items-center gap-2">
                     <span class="h-2 w-2 rounded-full bg-[var(--accent-color)]"></span>
@@ -226,7 +226,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
             </p>
 
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-              @for (item of content().pages.dashboard.bullets; track item.title) {
+              @for (item of content().pages.dashboard.bullets; track $index) {
                 <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
                   <h3 class="text-xs font-bold text-[var(--text-primary)]">{{ item.title }}</h3>
                   <p class="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{{ item.body }}</p>
@@ -287,7 +287,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
                 {{ content().pages.dashboard.xai.title }}
               </p>
               <ul class="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--text-primary)]/90">
-                @for (point of content().pages.dashboard.xai.points; track point) {
+                @for (point of content().pages.dashboard.xai.points; track $index) {
                   <li class="flex gap-2">
                     <span class="text-[var(--accent-color)]">•</span>
                     <span>{{ point }}</span>
@@ -314,7 +314,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
             </p>
 
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-              @for (item of content().pages.habits.bullets; track item.title) {
+              @for (item of content().pages.habits.bullets; track $index) {
                 <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
                   <h3 class="text-xs font-bold text-[var(--text-primary)]">{{ item.title }}</h3>
                   <p class="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{{ item.body }}</p>
@@ -378,7 +378,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
                 {{ content().pages.habits.xai.title }}
               </p>
               <ul class="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--text-primary)]/90">
-                @for (point of content().pages.habits.xai.points; track point) {
+                @for (point of content().pages.habits.xai.points; track $index) {
                   <li class="flex gap-2">
                     <span class="text-[var(--accent-color)]">•</span>
                     <span>{{ point }}</span>
@@ -405,7 +405,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
             </p>
 
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-              @for (item of content().pages.states.bullets; track item.title) {
+              @for (item of content().pages.states.bullets; track $index) {
                 <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
                   <h3 class="text-xs font-bold text-[var(--text-primary)]">{{ item.title }}</h3>
                   <p class="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{{ item.body }}</p>
@@ -473,7 +473,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
                 {{ content().pages.states.xai.title }}
               </p>
               <ul class="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--text-primary)]/90">
-                @for (point of content().pages.states.xai.points; track point) {
+                @for (point of content().pages.states.xai.points; track $index) {
                   <li class="flex gap-2">
                     <span class="text-[var(--accent-color)]">•</span>
                     <span>{{ point }}</span>
@@ -500,7 +500,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
             </p>
 
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-              @for (item of content().pages.goals.bullets; track item.title) {
+              @for (item of content().pages.goals.bullets; track $index) {
                 <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
                   <h3 class="text-xs font-bold text-[var(--text-primary)]">{{ item.title }}</h3>
                   <p class="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{{ item.body }}</p>
@@ -569,7 +569,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
                 {{ content().pages.goals.xai.title }}
               </p>
               <ul class="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--text-primary)]/90">
-                @for (point of content().pages.goals.xai.points; track point) {
+                @for (point of content().pages.goals.xai.points; track $index) {
                   <li class="flex gap-2">
                     <span class="text-[var(--accent-color)]">•</span>
                     <span>{{ point }}</span>
@@ -596,7 +596,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
             </p>
 
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-              @for (item of content().pages.analytics.bullets; track item.title) {
+              @for (item of content().pages.analytics.bullets; track $index) {
                 <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
                   <h3 class="text-xs font-bold text-[var(--text-primary)]">{{ item.title }}</h3>
                   <p class="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{{ item.body }}</p>
@@ -636,7 +636,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
               </div>
 
               <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                @for (mode of content().pages.analytics.resizeModes; track mode.title) {
+                @for (mode of content().pages.analytics.resizeModes; track $index) {
                   <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3">
                     <p class="font-mono text-[11px] font-semibold text-[var(--accent-color)]">{{ mode.title }}</p>
                     <p class="mt-0.5 text-[11px] text-[var(--text-muted)]">{{ mode.body }}</p>
@@ -649,7 +649,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
                   {{ content().pages.analytics.graphLegendTitle }}
                 </p>
                 <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                  @for (node of content().pages.analytics.graphLegend; track node.title) {
+                  @for (node of content().pages.analytics.graphLegend; track $index) {
                     <div class="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-2.5">
                       <p class="text-xs font-semibold text-[var(--text-primary)]">{{ node.title }}</p>
                       <p class="mt-0.5 text-[11px] text-[var(--text-muted)]">{{ node.body }}</p>
@@ -664,7 +664,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
                 {{ content().pages.analytics.xai.title }}
               </p>
               <ul class="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--text-primary)]/90">
-                @for (point of content().pages.analytics.xai.points; track point) {
+                @for (point of content().pages.analytics.xai.points; track $index) {
                   <li class="flex gap-2">
                     <span class="text-[var(--accent-color)]">•</span>
                     <span>{{ point }}</span>
@@ -691,7 +691,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
             </p>
 
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-              @for (item of content().pages.settings.bullets; track item.title) {
+              @for (item of content().pages.settings.bullets; track $index) {
                 <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] p-4">
                   <h3 class="text-xs font-bold text-[var(--text-primary)]">{{ item.title }}</h3>
                   <p class="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{{ item.body }}</p>
@@ -737,7 +737,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
                 {{ content().pages.settings.xai.title }}
               </p>
               <ul class="mt-2 space-y-1.5 text-xs leading-relaxed text-[var(--text-primary)]/90">
-                @for (point of content().pages.settings.xai.points; track point) {
+                @for (point of content().pages.settings.xai.points; track $index) {
                   <li class="flex gap-2">
                     <span class="text-[var(--accent-color)]">•</span>
                     <span>{{ point }}</span>
@@ -774,7 +774,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
             </p>
 
             <div class="grid grid-cols-1 gap-3 md:grid-cols-3">
-              @for (item of content().commands.paletteBullets; track item.title) {
+              @for (item of content().commands.paletteBullets; track $index) {
                 <div class="bento-card p-4">
                   <h3 class="text-xs font-bold text-[var(--text-primary)]">{{ item.title }}</h3>
                   <p class="mt-1 text-xs leading-relaxed text-[var(--text-muted)]">{{ item.body }}</p>
@@ -800,20 +800,20 @@ function shiftDateKey(base: Date, offsetDays: number): string {
             </div>
 
             <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-              @for (group of shortcutGroups(); track group.title) {
+              @for (group of shortcutGroups(); track $index) {
                 <div class="bento-card space-y-2.5 p-4">
                   <h3 class="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--accent-color)]">
                     {{ group.title }}
                   </h3>
                   <ul class="space-y-2">
-                    @for (row of group.rows; track row.label) {
+                    @for (row of group.rows; track $index) {
                       <li class="flex items-start justify-between gap-2 border-b border-[var(--border-divider)] pb-2 last:border-b-0 last:pb-0">
                         <div class="min-w-0">
                           <p class="text-xs font-semibold text-[var(--text-primary)]">{{ row.label }}</p>
                           <p class="text-[11px] text-[var(--text-muted)]">{{ row.desc }}</p>
                         </div>
                         <div class="flex shrink-0 gap-1">
-                          @for (k of row.keys; track k) {
+                          @for (k of row.keys; track $index) {
                             <span class="kbd-key">{{ k }}</span>
                           }
                         </div>
@@ -835,7 +835,7 @@ function shiftDateKey(base: Date, offsetDays: number): string {
                 {{ content().commands.controlsTitle }}
               </h3>
               <div class="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                @for (ctrl of content().commands.controls; track ctrl.title) {
+                @for (ctrl of content().commands.controls; track $index) {
                   <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-card)] px-4 py-3">
                     <p class="font-mono text-xs font-semibold text-[var(--accent-color)]">{{ ctrl.title }}</p>
                     <p class="mt-0.5 text-xs text-[var(--text-muted)]">{{ ctrl.body }}</p>

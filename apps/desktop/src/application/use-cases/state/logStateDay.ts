@@ -9,8 +9,8 @@ import {
   assertStateDateNotFuture,
   upsertStateBucketEntry,
 } from '../../../domain/state/stateRules';
-import type { AppStatePort, StateRepositoryPort } from '../../ports';
-import { requireActiveVault } from '../journal/helpers';
+import type { AppStatePort, GoalStatusSyncPort, StateRepositoryPort } from '../../ports';
+import { requireActiveVaultPath } from '../../shared/vaultSession';
 import { getStateDayLogs } from './getStateDayLogs';
 
 export async function logStateDay(
@@ -18,11 +18,12 @@ export async function logStateDay(
   appStatePort: AppStatePort,
   stateRepo: StateRepositoryPort,
   now: Date = new Date(),
+  goalStatusSync?: GoalStatusSyncPort,
 ): Promise<StateDayLogsResult> {
   const request = StateLogDayRequestSchema.parse(rawRequest);
   assertStateDateNotFuture(request.date, getTodayDateKey(now));
 
-  const vaultRoot = await requireActiveVault(appStatePort);
+  const vaultRoot = await requireActiveVaultPath(appStatePort);
   const states = await stateRepo.readStates(vaultRoot);
   const state = states.find((item) => item.id === request.stateId);
   if (!state) {
@@ -38,6 +39,9 @@ export async function logStateDay(
 
   const nextBucket = upsertStateBucketEntry(currentBucket, state, day, request.value);
   await stateRepo.writeMonthlyBucket(vaultRoot, nextBucket);
+  if (goalStatusSync) {
+    await goalStatusSync.syncForVault(vaultRoot);
+  }
 
   return getStateDayLogs({ date: request.date }, appStatePort, stateRepo);
 }

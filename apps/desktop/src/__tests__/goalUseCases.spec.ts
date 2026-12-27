@@ -1,12 +1,13 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GoalCreateRequestSchema, type AppState } from '@cadenze/shared';
 import type { AppStatePort } from '../application/ports';
 import { createGoal } from '../application/use-cases/goal/createGoal';
 import { deleteGoal } from '../application/use-cases/goal/deleteGoal';
 import { listGoals } from '../application/use-cases/goal/listGoals';
+import { createGoalStatusSyncer } from '../application/use-cases/goal/syncGoalStatuses';
 import { toggleGoalMilestone } from '../application/use-cases/goal/toggleGoalMilestone';
 import { transitionGoalStatus } from '../application/use-cases/goal/transitionGoalStatus';
 import { updateGoal } from '../application/use-cases/goal/updateGoal';
@@ -274,8 +275,16 @@ describe('goalUseCases (TF-I5-01 & TF-I5-02)', () => {
       now,
     );
 
-    await logHabitDay({ habitId: habit.id, date: '2026-12-10', value: 20 }, appStatePort, habitRepo, now);
+    const goalStatusSync = createGoalStatusSyncer(goalRepo, habitRepo, stateRepo);
+    await logHabitDay(
+      { habitId: habit.id, date: '2026-12-10', value: 20 },
+      appStatePort,
+      habitRepo,
+      now,
+      goalStatusSync,
+    );
 
+    const writeGoalsSpy = vi.spyOn(goalRepo, 'writeGoals');
     const listedAfterHabit = await listGoals(
       { status: 'COMPLETED' },
       appStatePort,
@@ -283,6 +292,8 @@ describe('goalUseCases (TF-I5-01 & TF-I5-02)', () => {
       habitRepo,
       stateRepo,
     );
+    expect(writeGoalsSpy).not.toHaveBeenCalled();
+    writeGoalsSpy.mockRestore();
     expect(listedAfterHabit.map((g) => g.goal.id)).toContain(milestoneGoal.goal.id);
     expect(listedAfterHabit.map((g) => g.goal.id)).toContain(habitGoal.goal.id);
 
@@ -416,8 +427,14 @@ describe('goalUseCases (TF-I5-01 & TF-I5-02)', () => {
     expect(withNewMilestone.overallProgress).toBeLessThan(100);
     expect(withNewMilestone.goal.status).toBe('ACTIVE');
 
-    // Reducir el progreso de un habito vinculado por debajo de 100% reabre la meta en listGoals
-    await logHabitDay({ habitId: habit.id, date: '2026-12-10', value: 10 }, appStatePort, habitRepo, now);
+    // Reducir el progreso de un habito vinculado por debajo de 100% reabre la meta automaticamente al mutar
+    await logHabitDay(
+      { habitId: habit.id, date: '2026-12-10', value: 10 },
+      appStatePort,
+      habitRepo,
+      now,
+      goalStatusSync,
+    );
     const listedAfterHabitDrop = await listGoals({}, appStatePort, goalRepo, habitRepo, stateRepo);
     const reopenedHabitGoal = listedAfterHabitDrop.find((g) => g.goal.id === habitGoal.goal.id);
     expect(reopenedHabitGoal?.overallProgress).toBe(50);

@@ -6,7 +6,7 @@ import {
   StackedBarComponent,
   type StackedBarSegment,
 } from '../../shared/ui/stacked-bar.component';
-import { complianceTextColor } from '../habits/habits-heatmap.helper';
+import { complianceTextColor } from '../../shared/utils/telemetry-colors';
 
 @Component({
   selector: 'app-goal-collective-summary',

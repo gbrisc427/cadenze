@@ -9,7 +9,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
 import { RollingNumberComponent } from '../../shared/ui/rolling-number.component';
 import { WakeSliderComponent } from '../../shared/ui/wake-slider.component';
-import { StateEvolutionChartComponent } from '../analytics/state-evolution-chart.component';
+import { StateEvolutionChartComponent } from '../../shared/ui/state-evolution-chart.component';
 import {
   computeStatePeriodStats,
   filterStatePointsForPeriod,
@@ -289,12 +289,6 @@ export class StateCardComponent {
   formatValue(value: number | null): string {
     if (value === null) return '—';
     const factor = 10 ** this.decimalPlaces();
-    return String(Math.round(value * factor) / factor);
-  }
-
-  formatAverage(value: number | null): string {
-    if (value === null) return '—';
-    const factor = 10 ** Math.max(1, this.decimalPlaces());
     return String(Math.round(value * factor) / factor);
   }
 

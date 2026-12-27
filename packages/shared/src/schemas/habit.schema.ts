@@ -1,10 +1,18 @@
 import { z } from 'zod';
-import { DateKeySchema, MonthKeySchema } from './journal.schema';
+import {
+  DateKeySchema,
+  DateScopedRequestSchema,
+  EntityIdRequestSchema,
+  GlobalRangeFilterSchema,
+  IncludeArchivedRequestSchema,
+  MonthKeySchema,
+  TimeRangeBasicSchema,
+} from './common.schema';
 
 export const HabitModalitySchema = z.enum(['BOOLEAN', 'DISCRETE']);
 export const HabitRecurrenceSchema = z.enum(['DAILY', 'WEEKLY', 'MONTHLY']);
-export const HabitHeatmapRangeSchema = z.enum(['WEEK', 'MONTH', 'YEAR']);
-export const HabitGlobalHeatmapFilterSchema = z.enum(['WEEK', 'MONTH', 'YEAR', 'CUSTOM']);
+export const HabitHeatmapRangeSchema = TimeRangeBasicSchema;
+export const HabitGlobalHeatmapFilterSchema = GlobalRangeFilterSchema;
 export const HabitSortModeSchema = z.enum(['COVERAGE_DESC', 'COVERAGE_ASC', 'CUSTOM']);
 export const HabitStreakUnitSchema = z.enum(['d', 'w', 'm']);
 
@@ -55,9 +63,7 @@ export const HabitMonthlyBucketSchema = z.object({
   habits: z.record(z.string().uuid(), HabitBucketRecordSchema),
 });
 
-export const HabitListRequestSchema = z.object({
-  includeArchived: z.boolean().optional(),
-});
+export const HabitListRequestSchema = IncludeArchivedRequestSchema;
 
 export const HabitCreateRequestSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -78,9 +84,7 @@ export const HabitUpdateRequestSchema = z.object({
   archived: z.boolean().optional(),
 });
 
-export const HabitIdRequestSchema = z.object({
-  id: z.string().uuid(),
-});
+export const HabitIdRequestSchema = EntityIdRequestSchema;
 
 export const HabitLogDayRequestSchema = z.object({
   habitId: z.string().uuid(),
@@ -96,9 +100,7 @@ export const HabitDayItemSchema = z.object({
   periodProgress: HabitPeriodProgressSchema.optional(),
 });
 
-export const HabitDayLogsRequestSchema = z.object({
-  date: DateKeySchema,
-});
+export const HabitDayLogsRequestSchema = DateScopedRequestSchema;
 
 export const HabitDayLogsResultSchema = z.object({
   date: DateKeySchema,

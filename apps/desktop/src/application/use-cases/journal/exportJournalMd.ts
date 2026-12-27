@@ -5,26 +5,28 @@ import {
 } from '@cadenze/shared';
 import type {
   AppStatePort,
-  FileExportDialogPort,
+  FileExportPort,
   JournalStoragePort,
+  NativeDialogPort,
 } from '../../ports';
-import { requireActiveVault } from './helpers';
+import { requireActiveVaultPath } from '../../shared/vaultSession';
 
 export async function exportJournalMd(
   rawRequest: JournalExportMdRequest,
   appStatePort: AppStatePort,
   journalStorage: JournalStoragePort,
-  exportDialog: FileExportDialogPort,
+  dialogPort: NativeDialogPort,
+  fileExportPort: FileExportPort,
 ): Promise<JournalExportResult> {
   const request = JournalExportMdRequestSchema.parse(rawRequest);
-  const vaultRoot = await requireActiveVault(appStatePort);
+  const vaultRoot = await requireActiveVaultPath(appStatePort);
   const rawMarkdown = await journalStorage.readRawDay(vaultRoot, request.date);
 
   if (rawMarkdown === null) {
     throw new Error(`JOURNAL_DAY_NOT_FOUND: ${request.date}`);
   }
 
-  const outputPath = await exportDialog.saveFileDialog({
+  const outputPath = await dialogPort.saveFileDialog({
     defaultPath: `${request.date}.md`,
     filters: [{ name: 'Markdown', extensions: ['md'] }],
   });
@@ -33,6 +35,6 @@ export async function exportJournalMd(
     return { canceled: true, outputPath: null, exportedFiles: 0 };
   }
 
-  await exportDialog.writeExportFile(outputPath, rawMarkdown);
+  await fileExportPort.writeExportFile(outputPath, rawMarkdown);
   return { canceled: false, outputPath, exportedFiles: 1 };
 }

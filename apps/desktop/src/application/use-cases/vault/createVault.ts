@@ -8,13 +8,32 @@ import {
 import type {
   AppStatePort,
   ConfigPort,
-  OnboardingSeedPort,
+  GoalRepositoryPort,
+  GoalStatusSyncPort,
+  HabitCatalogPort,
+  IdGeneratorPort,
+  JournalStoragePort,
+  StateCatalogPort,
   VaultPort,
 } from '../../ports';
+import { seedOnboarding } from './seedOnboarding';
+
+export interface VaultSessionDeps {
+  appStatePort: AppStatePort;
+  vaultPort: VaultPort;
+  configPort: ConfigPort;
+  journalStorage: JournalStoragePort;
+  habitCatalog: HabitCatalogPort;
+  stateCatalog: StateCatalogPort;
+  goalRepo: GoalRepositoryPort;
+  idGenerator: IdGeneratorPort;
+  goalStatusSync?: GoalStatusSyncPort;
+}
 
 /**
- * Inicializa o abre una boveda asegurando su estructura y ejecutando el Onboarding
- * de forma idempotente solo si `onboardingCompleted` es false.
+ * Inicializa o abre una bóveda asegurando su estructura, ejecutando el Onboarding
+ * de forma idempotente solo si `onboardingCompleted` es false, y sincronizando
+ * los estados automáticos de metas al abrir.
  */
 export async function initializeVaultSession(
   input: {
@@ -22,12 +41,7 @@ export async function initializeVaultSession(
     username?: string;
     language?: 'es' | 'en';
   },
-  deps: {
-    appStatePort: AppStatePort;
-    vaultPort: VaultPort;
-    configPort: ConfigPort;
-    onboardingSeedPort: OnboardingSeedPort;
-  },
+  deps: VaultSessionDeps,
   now: Date = new Date(),
 ): Promise<VaultSessionResult> {
   await deps.vaultPort.ensureVaultStructure(input.vaultPath);
@@ -45,13 +59,26 @@ export async function initializeVaultSession(
     );
 
   if (!config.onboardingCompleted) {
-    await deps.onboardingSeedPort.seedInitialData(input.vaultPath, config, now);
+    await seedOnboarding(
+      input.vaultPath,
+      config,
+      {
+        journalStorage: deps.journalStorage,
+        habitCatalog: deps.habitCatalog,
+        stateCatalog: deps.stateCatalog,
+        goalRepo: deps.goalRepo,
+        idGenerator: deps.idGenerator,
+      },
+      now,
+    );
     config = {
       ...config,
       onboardingCompleted: true,
       updatedAt: now.toISOString(),
     };
     await deps.configPort.writeConfig(input.vaultPath, config);
+  } else if (deps.goalStatusSync) {
+    await deps.goalStatusSync.syncForVault(input.vaultPath);
   }
 
   await deps.appStatePort.writeState({ activeVaultPath: input.vaultPath });
@@ -67,16 +94,11 @@ export async function initializeVaultSession(
 }
 
 /**
- * Crea una boveda CADENZE en la carpeta seleccionada y siembra el Onboarding inicial.
+ * Crea una bóveda CADENZE en la carpeta seleccionada y siembra el Onboarding inicial.
  */
 export async function createVault(
   rawRequest: VaultCreateRequest,
-  deps: {
-    appStatePort: AppStatePort;
-    vaultPort: VaultPort;
-    configPort: ConfigPort;
-    onboardingSeedPort: OnboardingSeedPort;
-  },
+  deps: VaultSessionDeps,
   now: Date = new Date(),
 ): Promise<VaultSessionResult> {
   const request = VaultCreateRequestSchema.parse(rawRequest);

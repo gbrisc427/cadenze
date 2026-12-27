@@ -1,5 +1,18 @@
 import { z } from 'zod';
-import { DateKeySchema } from './journal.schema';
+import { DateKeySchema, EntityIdRequestSchema } from './common.schema';
+
+function refineGoalDeadline(
+  val: { recurrence: 'NONE' | 'WEEKLY' | 'MONTHLY'; deadline?: string },
+  ctx: z.RefinementCtx,
+): void {
+  if (val.recurrence === 'NONE' && !val.deadline) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['deadline'],
+      message: 'Deadline is required for non-recurring goals',
+    });
+  }
+}
 
 export const GoalStatusSchema = z.enum(['DRAFT', 'ACTIVE', 'COMPLETED', 'ABANDONED']);
 export const GoalRecurrenceSchema = z.enum(['NONE', 'WEEKLY', 'MONTHLY']);
@@ -55,15 +68,7 @@ export const GoalDefinitionSchema = z
     targetDirection: GoalTargetDirectionSchema.default('AT_LEAST'),
     createdAt: z.string().datetime(),
   })
-  .superRefine((val, ctx) => {
-    if (val.recurrence === 'NONE' && !val.deadline) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['deadline'],
-        message: 'Deadline is required for non-recurring goals',
-      });
-    }
-  });
+  .superRefine(refineGoalDeadline);
 
 export const GoalWithProgressSchema = z.object({
   goal: GoalDefinitionSchema,
@@ -98,15 +103,7 @@ export const GoalCreateRequestSchema = z
     targetMetricValue: z.number().finite().optional(),
     targetDirection: GoalTargetDirectionSchema.default('AT_LEAST'),
   })
-  .superRefine((val, ctx) => {
-    if (val.recurrence === 'NONE' && !val.deadline) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['deadline'],
-        message: 'Deadline is required for non-recurring goals',
-      });
-    }
-  });
+  .superRefine(refineGoalDeadline);
 
 export const GoalUpdateRequestSchema = z.object({
   id: z.string().uuid(),
@@ -134,9 +131,7 @@ export const GoalToggleMilestoneRequestSchema = z.object({
   completed: z.boolean().optional(),
 });
 
-export const GoalIdRequestSchema = z.object({
-  id: z.string().uuid(),
-});
+export const GoalIdRequestSchema = EntityIdRequestSchema;
 
 export type GoalStatus = z.infer<typeof GoalStatusSchema>;
 export type GoalRecurrence = z.infer<typeof GoalRecurrenceSchema>;

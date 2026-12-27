@@ -1,18 +1,23 @@
-import type {
-  GoalDefinition,
-  GoalWithProgress,
-  GraphEdge,
-  GraphNode,
-  HabitAnalyticsSummary,
-  HabitDefinition,
-  HeatmapCell,
-  JournalMonthlyIndex,
-  LinkedGoalSummary,
-  RelationshipGraphResult,
-  StateAnalyticsPoint,
-  StateAnalyticsSeries,
-  StateDefinition,
-  StateMonthlyBucket,
+import {
+  addDaysUtc,
+  computeHabitIntensityLevel,
+  getDaysInMonthFromKey,
+  pad2,
+  type GoalDefinition,
+  type GoalsAnalyticsSummary,
+  type GoalWithProgress,
+  type GraphEdge,
+  type GraphNode,
+  type HabitAnalyticsSummary,
+  type HabitDefinition,
+  type HeatmapCell,
+  type JournalMonthlyIndex,
+  type LinkedGoalSummary,
+  type RelationshipGraphResult,
+  type StateAnalyticsPoint,
+  type StateAnalyticsSeries,
+  type StateDefinition,
+  type StateMonthlyBucket,
 } from '@cadenze/shared';
 import {
   computeHabitPeriodConsistency,
@@ -20,28 +25,15 @@ import {
 } from '../habit/habitRules';
 import { computeMonthlyStateStats } from '../state/stateRules';
 
+export { addDaysUtc };
+
 export interface HabitDateEntry {
   completed: boolean;
   value: number;
 }
 
-function pad2(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
 export function getDaysInMonthUtc(month: string): number {
-  const [y, m] = month.split('-').map(Number);
-  return new Date(Date.UTC(y ?? 2026, m ?? 1, 0)).getUTCDate();
-}
-
-/**
- * Suma dias en calendario UTC evitando desfases por horario de verano.
- */
-export function addDaysUtc(dateKey: string, delta: number): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1));
-  dt.setUTCDate(dt.getUTCDate() + delta);
-  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
+  return getDaysInMonthFromKey(month);
 }
 
 export function enumerateDateRangeUtc(startDate: string, endDate: string): string[] {
@@ -64,10 +56,30 @@ function computeHeatmapLevel(habit: HabitDefinition, entry: HabitDateEntry | und
   }
 
   const ratio = entry.value / Math.max(1, habit.targetThreshold);
-  if (ratio >= 1.5) return 4;
-  if (ratio >= 1 || entry.completed) return 3;
-  if (ratio >= 0.5) return 2;
-  return 1;
+  return computeHabitIntensityLevel(ratio);
+}
+
+/**
+ * Resume métricas agregadas de metas (totales por estado y progreso medio activo).
+ */
+export function computeGoalsAnalyticsSummary(
+  hydratedGoals: ReadonlyArray<GoalWithProgress>,
+): GoalsAnalyticsSummary {
+  const activeGoals = hydratedGoals.filter((item) => item.goal.status === 'ACTIVE');
+  return {
+    total: hydratedGoals.length,
+    draft: hydratedGoals.filter((item) => item.goal.status === 'DRAFT').length,
+    active: activeGoals.length,
+    completed: hydratedGoals.filter((item) => item.goal.status === 'COMPLETED').length,
+    abandoned: hydratedGoals.filter((item) => item.goal.status === 'ABANDONED').length,
+    averageActiveProgress:
+      activeGoals.length === 0
+        ? 0
+        : Math.round(
+            (activeGoals.reduce((acc, g) => acc + g.overallProgress, 0) / activeGoals.length) *
+              10,
+          ) / 10,
+  };
 }
 
 function buildHeatmapRange(

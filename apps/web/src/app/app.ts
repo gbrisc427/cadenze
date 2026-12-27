@@ -58,12 +58,7 @@ export class App implements OnInit {
   readonly hasLeftSidebarRoute = computed(() => this.isDashboardRoute() || this.isManualRoute());
   readonly hasRightPanelRoute = computed(() => this.isDashboardRoute() || this.isAnalyticsRoute());
 
-  readonly vaultName = computed(() => {
-    const raw = this.vaultStore.vaultPath();
-    if (!raw) return '';
-    const parts = raw.split(/[\\/]/).filter(Boolean);
-    return parts[parts.length - 1] ?? raw;
-  });
+  readonly vaultName = this.vaultStore.vaultName;
 
   constructor() {
     this.router.events

@@ -4,18 +4,23 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createDefaultUserConfig } from '@cadenze/shared';
-import type { FileExportDialogPort } from '../application/ports';
+import type { FileExportPort, NativeDialogPort } from '../application/ports';
 import { addJournalSection } from '../application/use-cases/journal/addJournalSection';
 import { deleteJournalDay } from '../application/use-cases/journal/deleteJournalDay';
 import { exportJournalMd } from '../application/use-cases/journal/exportJournalMd';
 import { exportJournalZip } from '../application/use-cases/journal/exportJournalZip';
 import { getJournalDay } from '../application/use-cases/journal/getJournalDay';
 import { listJournalDates } from '../application/use-cases/journal/listJournalDates';
+import { listReferenceables } from '../application/use-cases/journal/listReferenceables';
 import { saveJournalDay } from '../application/use-cases/journal/saveJournalDay';
 import { searchJournal } from '../application/use-cases/journal/searchJournal';
+import { JsZipArchiverAdapter } from '../infrastructure/adapters/jsZipArchiverAdapter';
 import { AppStateFsAdapter } from '../infrastructure/fs-adapters/appStateFsAdapter';
 import { ConfigFsAdapter } from '../infrastructure/fs-adapters/configFsAdapter';
+import { GoalFsAdapter } from '../infrastructure/fs-adapters/goalFsAdapter';
+import { HabitFsAdapter } from '../infrastructure/fs-adapters/habitFsAdapter';
 import { JournalFsAdapter } from '../infrastructure/fs-adapters/journalFsAdapter';
+import { StateFsAdapter } from '../infrastructure/fs-adapters/stateFsAdapter';
 import { atomicWriteFile } from '../infrastructure/fs-adapters/atomicWrite';
 
 describe('Journal use cases & FS adapter (TF-I2-01..TF-I2-06)', () => {
@@ -165,33 +170,40 @@ describe('Journal use cases & FS adapter (TF-I2-01..TF-I2-06)', () => {
       new Date('2026-12-21T12:00:00'),
     );
 
-    const exported = new Map<string, string | Buffer>();
-    const fakeDialog: FileExportDialogPort = {
+    const exported = new Map<string, string | Uint8Array>();
+    const fakeDialog: NativeDialogPort = {
+      selectVaultDirectory: async () => null,
       saveFileDialog: async (opts) => `/fake/${opts.defaultPath}`,
+    };
+    const fakeFileExport: FileExportPort = {
       writeExportFile: async (outputPath, data) => {
         exported.set(outputPath, data);
       },
     };
+    const zipArchiver = new JsZipArchiverAdapter();
 
     const mdRes = await exportJournalMd(
       { date: '2026-12-20' },
       appStatePort,
       journalStorage,
       fakeDialog,
+      fakeFileExport,
     );
     expect(mdRes.canceled).toBe(false);
     expect(mdRes.exportedFiles).toBe(1);
-    expect(exported.get('/fake/2026-12-20.md')).toString();
+    expect(exported.get('/fake/2026-12-20.md')).toBeDefined();
 
     const zipRes = await exportJournalZip(
       { range: 'week', referenceDate: '2026-12-21' },
       appStatePort,
       journalStorage,
       fakeDialog,
+      fakeFileExport,
+      zipArchiver,
     );
     expect(zipRes.exportedFiles).toBe(2);
-    const zipBuffer = exported.get('/fake/cadenze-journals-week-2026-12-21.zip') as Buffer;
-    const loadedZip = await JSZip.loadAsync(zipBuffer);
+    const zipBytes = exported.get('/fake/cadenze-journals-week-2026-12-21.zip') as Uint8Array;
+    const loadedZip = await JSZip.loadAsync(zipBytes);
     expect(Object.keys(loadedZip.files)).toContain('journals/2026/12/2026-12-15.md');
     expect(Object.keys(loadedZip.files)).toContain('journals/2026/12/2026-12-20.md');
     expect(Object.keys(loadedZip.files)).not.toContain('journals/2026/11/2026-11-10.md');
@@ -235,5 +247,33 @@ describe('Journal use cases & FS adapter (TF-I2-01..TF-I2-06)', () => {
     await expect(
       deleteJournalDay('../etc/passwd', appStatePort, journalStorage),
     ).rejects.toThrow();
+  });
+
+  it('listReferenceables filters archived habits/states and abandoned goals using aggregate ports', async () => {
+    const { vaultRoot, appStatePort } = await setupVault();
+    const habitRepo = new HabitFsAdapter();
+    const stateRepo = new StateFsAdapter();
+    const goalRepo = new GoalFsAdapter();
+    const ts = new Date('2026-12-21T12:00:00Z').toISOString();
+
+    await habitRepo.writeHabits(vaultRoot, [
+      { id: '00000000-0000-4000-8000-000000000001', name: 'Activo', modality: 'BOOLEAN', recurrence: 'DAILY', targetThreshold: 1, heatmapRange: 'WEEK', archived: false, createdAt: ts },
+      { id: '00000000-0000-4000-8000-000000000002', name: 'Archivado', modality: 'BOOLEAN', recurrence: 'DAILY', targetThreshold: 1, heatmapRange: 'WEEK', archived: true, createdAt: ts },
+    ]);
+    await stateRepo.writeStates(vaultRoot, [
+      { id: '00000000-0000-4000-8000-000000000003', name: 'Energía', minScale: 0, maxScale: 10, decimalPlaces: 0, chartRange: 'MONTH', archived: false, createdAt: ts },
+      { id: '00000000-0000-4000-8000-000000000004', name: 'Viejo', minScale: 0, maxScale: 10, decimalPlaces: 0, chartRange: 'MONTH', archived: true, createdAt: ts },
+    ]);
+    await goalRepo.writeGoals(vaultRoot, [
+      { id: '00000000-0000-4000-8000-000000000005', title: 'Meta viva', status: 'ACTIVE', recurrence: 'NONE', computationType: 'MILESTONES', startDate: '2026-12-01', deadline: '2026-12-31', milestones: [], milestonePeriodCompletions: {}, targetDirection: 'AT_LEAST', createdAt: ts },
+      { id: '00000000-0000-4000-8000-000000000006', title: 'Meta abandonada', status: 'ABANDONED', recurrence: 'NONE', computationType: 'MILESTONES', startDate: '2026-12-01', deadline: '2026-12-31', milestones: [], milestonePeriodCompletions: {}, targetDirection: 'AT_LEAST', createdAt: ts },
+    ]);
+
+    const refs = await listReferenceables(appStatePort, habitRepo, stateRepo, goalRepo);
+    expect(refs).toEqual([
+      { id: '00000000-0000-4000-8000-000000000001', type: 'habit', name: 'Activo' },
+      { id: '00000000-0000-4000-8000-000000000003', type: 'state', name: 'Energía' },
+      { id: '00000000-0000-4000-8000-000000000005', type: 'goal', name: 'Meta viva' },
+    ]);
   });
 });

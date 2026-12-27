@@ -1,13 +1,17 @@
-import type {
-  HabitAnalyticsSummary,
-  HabitDayItem,
-  HabitDefinition,
-  HabitGlobalHeatmapFilter,
-  HabitHeatmapRange,
-  HabitRecurrence,
-  HabitSortMode,
-  HeatmapCell,
+import {
+  computeHabitIntensityLevel,
+  type HabitAnalyticsSummary,
+  type HabitDayItem,
+  type HabitDefinition,
+  type HabitGlobalHeatmapFilter,
+  type HabitHeatmapRange,
+  type HabitRecurrence,
+  type HabitSortMode,
+  type HeatmapCell,
 } from '@cadenze/shared';
+import { complianceTextColor } from '../../shared/utils/telemetry-colors';
+
+export { complianceTextColor };
 
 const MONTHS_ES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -169,26 +173,7 @@ export function individualLevelColor(level: number): string {
   }
 }
 
-/**
- * Maps a 0..100 compliance percentage to a text color following the exact same
- * 5-step coverage scale as the collective heatmap (translucent/muted at 0%,
- * never harsh white, up to `var(--accent-color)` at 76-100%).
- */
-export function complianceTextColor(percent: number): string {
-  const level = computeCollectiveLevel(percent);
-  switch (level) {
-    case 0:
-      return 'rgba(238, 227, 225, 0.34)';
-    case 1:
-      return 'color-mix(in srgb, var(--accent-color) 42%, rgba(238, 227, 225, 0.32))';
-    case 2:
-      return 'color-mix(in srgb, var(--accent-color) 62%, rgba(238, 227, 225, 0.25))';
-    case 3:
-      return 'color-mix(in srgb, var(--accent-color) 82%, rgba(238, 227, 225, 0.12))';
-    case 4:
-      return 'var(--accent-color)';
-  }
-}
+// `complianceTextColor` is re-exported from ../../shared/utils/telemetry-colors.ts
 
 /**
  * Computes collective compliance for the summary panel:
@@ -616,10 +601,8 @@ function computeRatioLevel(value: number, target: number, completed: boolean): n
   if (!completed && value <= 0) return 0;
   if (completed && target <= 1) return 4;
   const ratio = value / Math.max(1, target);
-  if (ratio >= 1.25) return 4;
-  if (ratio >= 1 || completed) return 3;
-  if (ratio >= 0.5) return 2;
-  return 1;
+  const level = computeHabitIntensityLevel(ratio);
+  return level < 3 && completed ? 3 : level;
 }
 
 function aggregateRangeForHabit(

@@ -1,10 +1,14 @@
-import { MAX_JOURNAL_BYTES } from '@cadenze/shared';
+import {
+  JOURNAL_HEADING_REGEX,
+  JOURNAL_SECTION_HEADER_REGEX,
+  MAX_JOURNAL_BYTES,
+  createJournalWikilinkRegex,
+} from '@cadenze/shared';
 
-const SECTION_HEADER_REGEX = /^([01]\d|2[0-3]):([0-5]\d)\s+(\S.*)$/;
+const SECTION_HEADER_REGEX = JOURNAL_SECTION_HEADER_REGEX;
 const INLINE_TAG_REGEX = /(?:^|[\s(])#([a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ_-]+)/g;
-const WIKILINK_REGEX =
-  /\[\[(habit|state|goal):([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})(?:\|[^\]]*)?\]\]/g;
-const HEADING_LINE_REGEX = /^#{1,6}\s+(.+)$/;
+const WIKILINK_REGEX = createJournalWikilinkRegex();
+const HEADING_LINE_REGEX = JOURNAL_HEADING_REGEX;
 
 const UTF8_ENCODER = new TextEncoder();
 

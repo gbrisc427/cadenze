@@ -3,25 +3,14 @@ import {
   type VaultPathRequest,
   type VaultSessionResult,
 } from '@cadenze/shared';
-import type {
-  AppStatePort,
-  ConfigPort,
-  OnboardingSeedPort,
-  VaultPort,
-} from '../../ports';
-import { initializeVaultSession } from './createVault';
+import { initializeVaultSession, type VaultSessionDeps } from './createVault';
 
 /**
- * Abre una boveda existente verificando que la carpeta exista en disco.
+ * Abre una bóveda existente verificando que la carpeta exista en disco.
  */
 export async function openVault(
   rawRequest: VaultPathRequest,
-  deps: {
-    appStatePort: AppStatePort;
-    vaultPort: VaultPort;
-    configPort: ConfigPort;
-    onboardingSeedPort: OnboardingSeedPort;
-  },
+  deps: VaultSessionDeps,
   now: Date = new Date(),
 ): Promise<VaultSessionResult> {
   const { vaultPath } = VaultPathRequestSchema.parse(rawRequest);

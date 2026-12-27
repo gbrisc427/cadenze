@@ -1,21 +1,22 @@
-import { randomUUID } from 'node:crypto';
 import {
   HabitCreateRequestSchema,
   HabitDefinitionSchema,
   type HabitCreateRequest,
   type HabitDefinition,
 } from '@cadenze/shared';
-import type { AppStatePort, HabitRepositoryPort } from '../../ports';
-import { requireActiveVault } from '../journal/helpers';
+import type { AppStatePort, HabitRepositoryPort, IdGeneratorPort } from '../../ports';
+import { resolveNextUuid } from '../../shared/idFallback';
+import { requireActiveVaultPath } from '../../shared/vaultSession';
 
 export async function createHabit(
   rawRequest: HabitCreateRequest,
   appStatePort: AppStatePort,
   habitRepo: HabitRepositoryPort,
   now: Date = new Date(),
+  idGenerator?: IdGeneratorPort,
 ): Promise<HabitDefinition> {
   const request = HabitCreateRequestSchema.parse(rawRequest);
-  const vaultRoot = await requireActiveVault(appStatePort);
+  const vaultRoot = await requireActiveVaultPath(appStatePort);
   const existing = await habitRepo.readHabits(vaultRoot);
 
   const defaultHeatmapRange =
@@ -26,7 +27,7 @@ export async function createHabit(
         : 'WEEK';
 
   const habit = HabitDefinitionSchema.parse({
-    id: randomUUID(),
+    id: resolveNextUuid(idGenerator),
     name: request.name,
     modality: request.modality,
     recurrence: request.recurrence,

@@ -3,7 +3,6 @@ import {
   type HabitDayItem,
   type HabitDayLogsRequest,
   type HabitDayLogsResult,
-  type HabitMonthlyBucket,
 } from '@cadenze/shared';
 import {
   computeHabitPeriodProgress,
@@ -14,11 +13,8 @@ import {
 } from '../../../domain/habit/habitRules';
 import { getTodayDateKey } from '../../../domain/journal/journalDatePolicy';
 import type { AppStatePort, HabitRepositoryPort } from '../../ports';
-import { requireActiveVault } from '../journal/helpers';
-
-function pad2(value: number): string {
-  return String(value).padStart(2, '0');
-}
+import { indexHabitBucketsByDate, loadAllHabitBuckets } from '../../shared/bucketLoader';
+import { requireActiveVaultPath } from '../../shared/vaultSession';
 
 export async function getHabitDayLogs(
   rawRequest: HabitDayLogsRequest,
@@ -27,38 +23,18 @@ export async function getHabitDayLogs(
   now: Date = new Date(),
 ): Promise<HabitDayLogsResult> {
   const { date } = HabitDayLogsRequestSchema.parse(rawRequest);
-  const vaultRoot = await requireActiveVault(appStatePort);
+  const vaultRoot = await requireActiveVaultPath(appStatePort);
   const month = date.slice(0, 7);
   const day = Number(date.slice(8, 10));
   const today = getTodayDateKey(now);
 
-  const [habits, bucketMonths] = await Promise.all([
+  const [habits, validBuckets] = await Promise.all([
     habitRepo.readHabits(vaultRoot),
-    habitRepo.listBucketMonths(vaultRoot),
+    loadAllHabitBuckets(vaultRoot, habitRepo),
   ]);
 
-  const loadedBuckets = await Promise.all(
-    bucketMonths.map((m) => habitRepo.readMonthlyBucket(vaultRoot, m)),
-  );
-  const validBuckets = loadedBuckets.filter((b): b is HabitMonthlyBucket => b !== null);
   const currentMonthBucket = validBuckets.find((b) => b.month === month) ?? null;
-
-  const entriesByHabitId = new Map<string, Map<string, HabitDateEntryInput>>();
-  for (const bucket of validBuckets) {
-    for (const [habitId, record] of Object.entries(bucket.habits)) {
-      let map = entriesByHabitId.get(habitId);
-      if (!map) {
-        map = new Map<string, HabitDateEntryInput>();
-        entriesByHabitId.set(habitId, map);
-      }
-      for (const entry of record.entries) {
-        map.set(`${bucket.month}-${pad2(entry.day)}`, {
-          completed: entry.completed,
-          value: entry.value,
-        });
-      }
-    }
-  }
+  const entriesByHabitId = indexHabitBucketsByDate(validBuckets);
 
   const activeHabits = habits.filter((habit) => !habit.archived);
   const items: HabitDayItem[] = activeHabits.map((habit) => {

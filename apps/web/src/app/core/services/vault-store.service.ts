@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import type { Language, VaultStatus } from '@cadenze/shared';
+import type { Language, VaultSessionResult, VaultStatus } from '@cadenze/shared';
 import { VAULT_GATEWAY } from '../gateways/vault.gateway';
 import { UserConfigStoreService } from './user-config-store.service';
 
@@ -23,6 +23,14 @@ export class VaultStoreService {
   readonly error = this.errorSignal.asReadonly();
   readonly hasVault = computed(() => this.statusSignal().hasVault && this.statusSignal().isValid);
   readonly vaultPath = computed(() => this.statusSignal().vaultPath);
+  readonly vaultName = computed(() => {
+    const raw = this.statusSignal().vaultPath;
+    if (!raw) {
+      return '';
+    }
+    const parts = raw.split(/[\\/]/).filter(Boolean);
+    return parts[parts.length - 1] ?? raw;
+  });
   readonly missingPreviousPath = computed(() => this.statusSignal().missingPreviousPath ?? null);
 
   async ensureInitialized(): Promise<boolean> {
@@ -53,51 +61,43 @@ export class VaultStoreService {
     return this.gateway.selectFolder();
   }
 
-  async createVault(vaultPath: string, username?: string, language?: Language): Promise<void> {
+  private async runVaultMutation(
+    operation: () => Promise<VaultSessionResult>,
+    fallbackMessage: string,
+  ): Promise<void> {
     this.loadingSignal.set(true);
     this.errorSignal.set(null);
     try {
-      const result = await this.gateway.create({ vaultPath, username, language });
+      const result = await operation();
       this.statusSignal.set(result.status);
       this.userConfigStore.applyConfig(result.config);
       this.initializedSignal.set(true);
     } catch (err) {
-      this.errorSignal.set(err instanceof Error ? err.message : 'Vault creation failed');
+      this.errorSignal.set(err instanceof Error ? err.message : fallbackMessage);
       throw err;
     } finally {
       this.loadingSignal.set(false);
     }
+  }
+
+  async createVault(vaultPath: string, username?: string, language?: Language): Promise<void> {
+    return this.runVaultMutation(
+      () => this.gateway.create({ vaultPath, username, language }),
+      'Vault creation failed',
+    );
   }
 
   async openVault(vaultPath: string): Promise<void> {
-    this.loadingSignal.set(true);
-    this.errorSignal.set(null);
-    try {
-      const result = await this.gateway.open({ vaultPath });
-      this.statusSignal.set(result.status);
-      this.userConfigStore.applyConfig(result.config);
-      this.initializedSignal.set(true);
-    } catch (err) {
-      this.errorSignal.set(err instanceof Error ? err.message : 'Vault open failed');
-      throw err;
-    } finally {
-      this.loadingSignal.set(false);
-    }
+    return this.runVaultMutation(
+      () => this.gateway.open({ vaultPath }),
+      'Vault open failed',
+    );
   }
 
   async relocateVault(vaultPath: string): Promise<void> {
-    this.loadingSignal.set(true);
-    this.errorSignal.set(null);
-    try {
-      const result = await this.gateway.relocate({ vaultPath });
-      this.statusSignal.set(result.status);
-      this.userConfigStore.applyConfig(result.config);
-      this.initializedSignal.set(true);
-    } catch (err) {
-      this.errorSignal.set(err instanceof Error ? err.message : 'Vault relocation failed');
-      throw err;
-    } finally {
-      this.loadingSignal.set(false);
-    }
+    return this.runVaultMutation(
+      () => this.gateway.relocate({ vaultPath }),
+      'Vault relocation failed',
+    );
   }
 }

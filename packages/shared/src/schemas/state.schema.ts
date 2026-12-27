@@ -1,8 +1,17 @@
 import { z } from 'zod';
-import { DateKeySchema, MonthKeySchema } from './journal.schema';
+import {
+  DateKeySchema,
+  DateScopedRequestSchema,
+  EntityIdRequestSchema,
+  GlobalRangeFilterSchema,
+  IncludeArchivedRequestSchema,
+  MonthKeySchema,
+  NullableMetricPointSchema,
+  TimeRangeBasicSchema,
+} from './common.schema';
 
-export const StateChartRangeSchema = z.enum(['WEEK', 'MONTH', 'YEAR']);
-export const StateGlobalChartFilterSchema = z.enum(['WEEK', 'MONTH', 'YEAR', 'CUSTOM']);
+export const StateChartRangeSchema = TimeRangeBasicSchema;
+export const StateGlobalChartFilterSchema = GlobalRangeFilterSchema;
 export const StateSortModeSchema = z.enum([
   'COVERAGE_DESC',
   'COVERAGE_ASC',
@@ -49,17 +58,20 @@ export const StateMonthlyBucketSchema = z.object({
   states: z.record(z.string().uuid(), StateBucketRecordSchema),
 });
 
-export const StateListRequestSchema = z.object({
-  includeArchived: z.boolean().optional(),
-});
+export const StateListRequestSchema = IncludeArchivedRequestSchema;
 
-export const StateCreateRequestSchema = z.object({
-  name: z.string().trim().min(1).max(100),
-  minScale: z.number(),
-  maxScale: z.number(),
-  decimalPlaces: z.number().int().min(0).max(4).default(0),
-  unit: z.string().trim().max(24).optional(),
-});
+export const StateCreateRequestSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    minScale: z.number(),
+    maxScale: z.number(),
+    decimalPlaces: z.number().int().min(0).max(4).default(0),
+    unit: z.string().trim().max(24).optional(),
+  })
+  .refine((val) => val.minScale < val.maxScale, {
+    path: ['maxScale'],
+    message: 'maxScale must be greater than minScale',
+  });
 
 export const StateUpdateRequestSchema = z.object({
   id: z.string().uuid(),
@@ -72,9 +84,7 @@ export const StateUpdateRequestSchema = z.object({
   archived: z.boolean().optional(),
 });
 
-export const StateIdRequestSchema = z.object({
-  id: z.string().uuid(),
-});
+export const StateIdRequestSchema = EntityIdRequestSchema;
 
 export const StateLogDayRequestSchema = z.object({
   stateId: z.string().uuid(),
@@ -88,9 +98,7 @@ export const StateDayItemSchema = z.object({
   monthlyStats: StateMonthlyStatsSchema,
 });
 
-export const StateDayLogsRequestSchema = z.object({
-  date: DateKeySchema,
-});
+export const StateDayLogsRequestSchema = DateScopedRequestSchema;
 
 export const StateDayLogsResultSchema = z.object({
   date: DateKeySchema,
@@ -98,10 +106,7 @@ export const StateDayLogsResultSchema = z.object({
   items: z.array(StateDayItemSchema),
 });
 
-export const StateHistoryPointSchema = z.object({
-  date: DateKeySchema,
-  value: z.number().nullable(),
-});
+export const StateHistoryPointSchema = NullableMetricPointSchema;
 
 export const StateHistoryRequestSchema = z.object({
   stateId: z.string().uuid(),

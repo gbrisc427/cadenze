@@ -134,7 +134,7 @@ export class WelcomeComponent implements OnInit {
   readonly i18n = inject(I18nService);
 
   readonly pingState = signal<AppPingResponse | null>(null);
-  readonly username = signal('Gabriel');
+  readonly username = signal('');
 
   async ngOnInit(): Promise<void> {
     await this.vaultStore.ensureInitialized();

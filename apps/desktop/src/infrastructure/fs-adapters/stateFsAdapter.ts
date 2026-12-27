@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { z } from 'zod';
 import {
   StateDefinitionSchema,
   StateMonthlyBucketSchema,
@@ -7,74 +6,44 @@ import {
   type StateMonthlyBucket,
 } from '@cadenze/shared';
 import type { StateRepositoryPort } from '../../application/ports';
-import { resolveSafeVaultPath } from '../../domain/shared/vaultPathGuard';
-import { atomicWriteFile } from './atomicWrite';
+import { VAULT_PATHS } from '../../domain/shared/vaultLayout';
+import { readValidatedVaultJson, writeValidatedVaultJson } from './jsonFileStore';
+import { MonthlyBucketStore } from './monthlyBucketStore';
 
-const STATES_FILE = '.cadenze/states.json';
-const STATE_LOGS_DIR = '.cadenze/state-logs';
-const MONTH_FILE_REGEX = /^(\d{4}-\d{2})\.json$/;
+const StateCatalogSchema = z.array(StateDefinitionSchema);
 
 export class StateFsAdapter implements StateRepositoryPort {
-  async readStates(vaultRoot: string): Promise<StateDefinition[]> {
-    const filePath = resolveSafeVaultPath(vaultRoot, STATES_FILE);
-    if (!existsSync(filePath)) {
-      return [];
-    }
+  private readonly buckets = new MonthlyBucketStore<StateMonthlyBucket>({
+    directory: VAULT_PATHS.STATE_LOGS_DIR,
+    schema: StateMonthlyBucketSchema,
+    getRecordsMap: (bucket) => bucket.states,
+    setRecordsMap: (bucket, nextMap) => ({
+      month: bucket.month,
+      states: nextMap as StateMonthlyBucket['states'],
+    }),
+  });
 
-    const raw = await readFile(filePath, 'utf8');
-    return StateDefinitionSchema.array().parse(JSON.parse(raw));
+  async readStates(vaultRoot: string): Promise<StateDefinition[]> {
+    return readValidatedVaultJson(vaultRoot, VAULT_PATHS.STATES, StateCatalogSchema, []);
   }
 
   async writeStates(vaultRoot: string, states: StateDefinition[]): Promise<void> {
-    const validated = StateDefinitionSchema.array().parse(states);
-    await atomicWriteFile(vaultRoot, STATES_FILE, `${JSON.stringify(validated, null, 2)}\n`);
+    await writeValidatedVaultJson(vaultRoot, VAULT_PATHS.STATES, StateCatalogSchema, states);
   }
 
   async readMonthlyBucket(vaultRoot: string, month: string): Promise<StateMonthlyBucket | null> {
-    const filePath = resolveSafeVaultPath(vaultRoot, `${STATE_LOGS_DIR}/${month}.json`);
-    if (!existsSync(filePath)) {
-      return null;
-    }
-
-    const raw = await readFile(filePath, 'utf8');
-    return StateMonthlyBucketSchema.parse(JSON.parse(raw));
+    return this.buckets.readBucket(vaultRoot, month);
   }
 
   async writeMonthlyBucket(vaultRoot: string, bucket: StateMonthlyBucket): Promise<void> {
-    const validated = StateMonthlyBucketSchema.parse(bucket);
-    await atomicWriteFile(
-      vaultRoot,
-      `${STATE_LOGS_DIR}/${validated.month}.json`,
-      `${JSON.stringify(validated, null, 2)}\n`,
-    );
+    await this.buckets.writeBucket(vaultRoot, bucket);
   }
 
   async listBucketMonths(vaultRoot: string): Promise<string[]> {
-    const dirPath = resolveSafeVaultPath(vaultRoot, STATE_LOGS_DIR);
-    if (!existsSync(dirPath)) {
-      return [];
-    }
-
-    const entries = await readdir(dirPath, { withFileTypes: true });
-    const months: string[] = [];
-    for (const entry of entries) {
-      if (!entry.isFile()) continue;
-      const match = entry.name.match(MONTH_FILE_REGEX);
-      if (match?.[1]) {
-        months.push(match[1]);
-      }
-    }
-    return months.sort((a, b) => a.localeCompare(b));
+    return this.buckets.listMonths(vaultRoot);
   }
 
   async purgeStateFromAllBuckets(vaultRoot: string, stateId: string): Promise<void> {
-    const months = await this.listBucketMonths(vaultRoot);
-    for (const month of months) {
-      const bucket = await this.readMonthlyBucket(vaultRoot, month);
-      if (!bucket || !(stateId in bucket.states)) continue;
-
-      delete bucket.states[stateId];
-      await this.writeMonthlyBucket(vaultRoot, bucket);
-    }
+    await this.buckets.purgeEntityKey(vaultRoot, stateId);
   }
 }

@@ -1,53 +1,80 @@
-import { existsSync } from 'node:fs';
 import { readdir, readFile, rmdir, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import {
-  GoalDefinitionSchema,
-  HabitDefinitionSchema,
+  DateKeySchema,
   JournalMonthlyIndexSchema,
-  StateDefinitionSchema,
   type JournalMonthlyIndex,
-  type ReferenceableEntity,
 } from '@cadenze/shared';
 import type { JournalStoragePort } from '../../application/ports';
-import { buildJournalRelativePath } from '../../application/use-cases/journal/helpers';
-import { resolveSafeVaultPath } from '../../domain/shared/vaultPathGuard';
+import { buildJournalRelativePath, VAULT_PATHS } from '../../domain/shared/vaultLayout';
 import { atomicWriteFile } from './atomicWrite';
+import { MonthlyBucketStore } from './monthlyBucketStore';
+import { resolveSafeVaultPath } from './vaultPathGuard';
 
-const DATE_FILE_REGEX = /^(\d{4}-\d{2}-\d{2})\.md$/;
+const JOURNAL_FILE_REGEX = /^(\d{4}-\d{2}-\d{2})\.md$/;
+
+function isEnoent(error: unknown): boolean {
+  return (error as NodeJS.ErrnoException)?.code === 'ENOENT';
+}
 
 export class JournalFsAdapter implements JournalStoragePort {
+  private readonly indices = new MonthlyBucketStore<JournalMonthlyIndex>({
+    directory: VAULT_PATHS.JOURNAL_INDEX_DIR,
+    schema: JournalMonthlyIndexSchema,
+    getRecordsMap: (index) => index.days,
+    setRecordsMap: (index, nextMap) => ({
+      month: index.month,
+      days: nextMap as JournalMonthlyIndex['days'],
+    }),
+  });
+
+  private validatedDayPath(date: string): string {
+    const validDate = DateKeySchema.parse(date);
+    return buildJournalRelativePath(validDate);
+  }
+
   async readRawDay(vaultRoot: string, date: string): Promise<string | null> {
-    const filePath = resolveSafeVaultPath(vaultRoot, buildJournalRelativePath(date));
-    if (!existsSync(filePath)) {
-      return null;
+    const filePath = resolveSafeVaultPath(vaultRoot, this.validatedDayPath(date));
+    try {
+      return await readFile(filePath, 'utf8');
+    } catch (error) {
+      if (isEnoent(error)) {
+        return null;
+      }
+      throw error;
     }
-    return readFile(filePath, 'utf8');
   }
 
   async writeRawDay(vaultRoot: string, date: string, rawMarkdown: string): Promise<void> {
-    await atomicWriteFile(vaultRoot, buildJournalRelativePath(date), rawMarkdown);
+    await atomicWriteFile(vaultRoot, this.validatedDayPath(date), rawMarkdown);
   }
 
   async deleteRawDay(vaultRoot: string, date: string): Promise<boolean> {
-    const filePath = resolveSafeVaultPath(vaultRoot, buildJournalRelativePath(date));
-    if (!existsSync(filePath)) {
-      return false;
+    const filePath = resolveSafeVaultPath(vaultRoot, this.validatedDayPath(date));
+    try {
+      await unlink(filePath);
+    } catch (error) {
+      if (isEnoent(error)) {
+        return false;
+      }
+      throw error;
     }
 
-    await unlink(filePath);
+    const journalsRoot = resolveSafeVaultPath(vaultRoot, VAULT_PATHS.JOURNALS_DIR);
+    const journalsPrefix = journalsRoot.endsWith(path.sep)
+      ? journalsRoot
+      : `${journalsRoot}${path.sep}`;
 
-    // Clean up empty MM and YYYY folders without risking deletion failures
     const monthDir = path.dirname(filePath);
     const yearDir = path.dirname(monthDir);
     for (const dir of [monthDir, yearDir]) {
+      if (!dir.startsWith(journalsPrefix)) {
+        continue;
+      }
       try {
-        const remaining = await readdir(dir);
-        if (remaining.length === 0) {
-          await rmdir(dir);
-        }
+        await rmdir(dir);
       } catch {
-        break;
+        // Directory not empty or already removed
       }
     }
 
@@ -55,32 +82,31 @@ export class JournalFsAdapter implements JournalStoragePort {
   }
 
   async listJournalDates(vaultRoot: string): Promise<string[]> {
-    const journalsRoot = resolveSafeVaultPath(vaultRoot, 'journals');
-    if (!existsSync(journalsRoot)) {
-      return [];
+    const journalsDir = resolveSafeVaultPath(vaultRoot, VAULT_PATHS.JOURNALS_DIR);
+    let yearEntries;
+    try {
+      yearEntries = await readdir(journalsDir, { withFileTypes: true });
+    } catch (error) {
+      if (isEnoent(error)) {
+        return [];
+      }
+      throw error;
     }
 
     const dates: string[] = [];
-    const years = await readdir(journalsRoot, { withFileTypes: true });
-    for (const yearEntry of years) {
+    for (const yearEntry of yearEntries) {
       if (!yearEntry.isDirectory() || !/^\d{4}$/.test(yearEntry.name)) continue;
+      const yearDir = path.join(journalsDir, yearEntry.name);
+      const monthEntries = await readdir(yearDir, { withFileTypes: true });
 
-      const yearRel = `journals/${yearEntry.name}`;
-      const months = await readdir(resolveSafeVaultPath(vaultRoot, yearRel), {
-        withFileTypes: true,
-      });
-
-      for (const monthEntry of months) {
+      for (const monthEntry of monthEntries) {
         if (!monthEntry.isDirectory() || !/^\d{2}$/.test(monthEntry.name)) continue;
+        const monthDir = path.join(yearDir, monthEntry.name);
+        const files = await readdir(monthDir, { withFileTypes: true });
 
-        const monthRel = `${yearRel}/${monthEntry.name}`;
-        const files = await readdir(resolveSafeVaultPath(vaultRoot, monthRel), {
-          withFileTypes: true,
-        });
-
-        for (const fileEntry of files) {
-          if (!fileEntry.isFile()) continue;
-          const match = fileEntry.name.match(DATE_FILE_REGEX);
+        for (const file of files) {
+          if (!file.isFile()) continue;
+          const match = JOURNAL_FILE_REGEX.exec(file.name);
           if (match?.[1]) {
             dates.push(match[1]);
           }
@@ -92,87 +118,14 @@ export class JournalFsAdapter implements JournalStoragePort {
   }
 
   async readMonthlyIndex(vaultRoot: string, month: string): Promise<JournalMonthlyIndex | null> {
-    const indexPath = resolveSafeVaultPath(vaultRoot, `.cadenze/journal-index/${month}.json`);
-    if (!existsSync(indexPath)) {
-      return null;
-    }
-
-    const raw = await readFile(indexPath, 'utf8');
-    return JournalMonthlyIndexSchema.parse(JSON.parse(raw));
+    return this.indices.readBucket(vaultRoot, month);
   }
 
   async writeMonthlyIndex(vaultRoot: string, index: JournalMonthlyIndex): Promise<void> {
-    const validated = JournalMonthlyIndexSchema.parse(index);
-    await atomicWriteFile(
-      vaultRoot,
-      `.cadenze/journal-index/${validated.month}.json`,
-      `${JSON.stringify(validated, null, 2)}\n`,
-    );
+    await this.indices.writeBucket(vaultRoot, index);
   }
 
   async listMonthlyIndexMonths(vaultRoot: string): Promise<string[]> {
-    const dirPath = resolveSafeVaultPath(vaultRoot, '.cadenze/journal-index');
-    if (!existsSync(dirPath)) {
-      return [];
-    }
-
-    const entries = await readdir(dirPath, { withFileTypes: true });
-    const months: string[] = [];
-    for (const entry of entries) {
-      if (!entry.isFile()) continue;
-      const match = entry.name.match(/^(\d{4}-\d{2})\.json$/);
-      if (match?.[1]) {
-        months.push(match[1]);
-      }
-    }
-    return months.sort((a, b) => a.localeCompare(b));
-  }
-
-  async readReferenceableCatalogs(vaultRoot: string): Promise<ReferenceableEntity[]> {
-    const entities: ReferenceableEntity[] = [];
-
-    const habitsPath = resolveSafeVaultPath(vaultRoot, '.cadenze/habits.json');
-    if (existsSync(habitsPath)) {
-      const parsed = HabitDefinitionSchema.array().safeParse(
-        JSON.parse(await readFile(habitsPath, 'utf8')),
-      );
-      if (parsed.success) {
-        for (const habit of parsed.data) {
-          if (!habit.archived) {
-            entities.push({ id: habit.id, type: 'habit', name: habit.name });
-          }
-        }
-      }
-    }
-
-    const statesPath = resolveSafeVaultPath(vaultRoot, '.cadenze/states.json');
-    if (existsSync(statesPath)) {
-      const parsed = StateDefinitionSchema.array().safeParse(
-        JSON.parse(await readFile(statesPath, 'utf8')),
-      );
-      if (parsed.success) {
-        for (const state of parsed.data) {
-          if (!state.archived) {
-            entities.push({ id: state.id, type: 'state', name: state.name });
-          }
-        }
-      }
-    }
-
-    const goalsPath = resolveSafeVaultPath(vaultRoot, '.cadenze/goals.json');
-    if (existsSync(goalsPath)) {
-      const parsed = GoalDefinitionSchema.array().safeParse(
-        JSON.parse(await readFile(goalsPath, 'utf8')),
-      );
-      if (parsed.success) {
-        for (const goal of parsed.data) {
-          if (goal.status !== 'ABANDONED') {
-            entities.push({ id: goal.id, type: 'goal', name: goal.title });
-          }
-        }
-      }
-    }
-
-    return entities;
+    return this.indices.listMonths(vaultRoot);
   }
 }

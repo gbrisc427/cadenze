@@ -3,7 +3,7 @@ import type { GoalStatus, GoalWithProgress } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LineIconComponent, type LineIconName } from '../../shared/ui/line-icon.component';
 import { RollingNumberComponent } from '../../shared/ui/rolling-number.component';
-import { complianceTextColor } from '../habits/habits-heatmap.helper';
+import { complianceTextColor } from '../../shared/utils/telemetry-colors';
 
 const RING_RADIUS = 17;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;

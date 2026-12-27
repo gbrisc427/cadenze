@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type {
   JournalDayResult,
+  JournalDayIndexEntry,
   JournalMonthlyIndex,
   JournalSectionMeta,
 } from '@cadenze/shared';
@@ -8,32 +8,25 @@ import {
   parseContinuousJournal,
   type ParsedJournalSection,
 } from '../../../domain/journal/continuousJournalParser';
-import type { AppStatePort, JournalStoragePort } from '../../ports';
+import { buildJournalRelativePath } from '../../../domain/shared/vaultLayout';
+import type { IdGeneratorPort, JournalStoragePort } from '../../ports';
+import { resolveNextUuid } from '../../shared/idFallback';
+import { requireActiveVaultPath } from '../../shared/vaultSession';
 
-export async function requireActiveVault(appStatePort: AppStatePort): Promise<string> {
-  const appState = await appStatePort.readState();
-  if (!appState.activeVaultPath) {
-    throw new Error('NO_ACTIVE_VAULT');
-  }
-  return appState.activeVaultPath;
-}
-
-export function buildJournalRelativePath(date: string): string {
-  const year = date.slice(0, 4);
-  const month = date.slice(5, 7);
-  return `journals/${year}/${month}/${date}.md`;
-}
+export { buildJournalRelativePath };
+export const requireActiveVault = requireActiveVaultPath;
 
 function toSectionMetas(
   parsedSections: ReadonlyArray<ParsedJournalSection>,
   previousSections: ReadonlyArray<JournalSectionMeta>,
+  idGenerator?: IdGeneratorPort,
 ): JournalSectionMeta[] {
   return parsedSections.map((section, idx) => {
     const previousSameTime =
       previousSections[idx]?.time === section.time ? previousSections[idx] : undefined;
 
     return {
-      id: previousSameTime?.id ?? randomUUID(),
+      id: previousSameTime?.id ?? resolveNextUuid(idGenerator),
       index: idx,
       time: section.time,
       title: section.title,
@@ -46,12 +39,25 @@ function toSectionMetas(
   });
 }
 
+export function buildIndexEntryFromSections(
+  parsedSections: ReadonlyArray<ParsedJournalSection>,
+  updatedAt: string,
+  idGenerator?: IdGeneratorPort,
+  previousSections: ReadonlyArray<JournalSectionMeta> = [],
+): JournalDayIndexEntry {
+  return {
+    updatedAt,
+    sections: toSectionMetas(parsedSections, previousSections, idGenerator),
+  };
+}
+
 export async function syncDayToDiskAndIndex(
   vaultRoot: string,
   date: string,
   rawMarkdown: string,
   journalStorage: JournalStoragePort,
   now: Date = new Date(),
+  idGenerator?: IdGeneratorPort,
 ): Promise<JournalDayResult> {
   const parsed = parseContinuousJournal(rawMarkdown);
   const month = date.slice(0, 7);
@@ -65,7 +71,7 @@ export async function syncDayToDiskAndIndex(
   )) ?? { month, days: {} };
 
   const previousSections = existingIndex.days[date]?.sections ?? [];
-  const sectionMetas = toSectionMetas(parsed.sections, previousSections);
+  const sectionMetas = toSectionMetas(parsed.sections, previousSections, idGenerator);
 
   if (sectionMetas.length === 0) {
     delete existingIndex.days[date];

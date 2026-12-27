@@ -36,7 +36,7 @@ import {
 } from './analytics-widget-specs';
 import { GroupWidgetComponent } from './group-widget.component';
 import { HabitHeatmapComponent } from './habit-heatmap.component';
-import { StateEvolutionChartComponent } from './state-evolution-chart.component';
+import { StateEvolutionChartComponent } from '../../shared/ui/state-evolution-chart.component';
 import { TodoChecklistWidgetComponent } from './todo-checklist-widget.component';
 
 interface KpiView {

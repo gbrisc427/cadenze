@@ -1,49 +1,49 @@
-import JSZip from 'jszip';
 import {
   JournalExportZipRequestSchema,
+  formatLocalDateKey,
   type JournalExportResult,
   type JournalExportZipRequest,
 } from '@cadenze/shared';
 import { filterDatesByExportRange } from '../../../domain/journal/journalExportRange';
+import { buildJournalRelativePath } from '../../../domain/shared/vaultLayout';
 import type {
   AppStatePort,
-  FileExportDialogPort,
+  FileExportPort,
   JournalStoragePort,
+  NativeDialogPort,
+  ZipArchiveEntry,
+  ZipArchiverPort,
 } from '../../ports';
-import { buildJournalRelativePath, requireActiveVault } from './helpers';
-
-function formatTodayKey(date: Date): string {
-  const year = String(date.getFullYear());
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
+import { requireActiveVaultPath } from '../../shared/vaultSession';
 
 export async function exportJournalZip(
   rawRequest: JournalExportZipRequest,
   appStatePort: AppStatePort,
   journalStorage: JournalStoragePort,
-  exportDialog: FileExportDialogPort,
+  dialogPort: NativeDialogPort,
+  fileExportPort: FileExportPort,
+  zipArchiver: ZipArchiverPort,
   now: Date = new Date(),
 ): Promise<JournalExportResult> {
   const request = JournalExportZipRequestSchema.parse(rawRequest);
-  const vaultRoot = await requireActiveVault(appStatePort);
-  const referenceDate = request.referenceDate ?? formatTodayKey(now);
+  const vaultRoot = await requireActiveVaultPath(appStatePort);
+  const referenceDate = request.referenceDate ?? formatLocalDateKey(now);
 
   const allDates = await journalStorage.listJournalDates(vaultRoot);
   const selectedDates = filterDatesByExportRange(allDates, request.range, referenceDate);
 
-  const zip = new JSZip();
-  let exportedFiles = 0;
+  const rawEntries = await Promise.all(
+    selectedDates.map(async (date): Promise<ZipArchiveEntry | null> => {
+      const rawMarkdown = await journalStorage.readRawDay(vaultRoot, date);
+      if (rawMarkdown === null) {
+        return null;
+      }
+      return { path: buildJournalRelativePath(date), content: rawMarkdown };
+    }),
+  );
+  const entries = rawEntries.filter((entry): entry is ZipArchiveEntry => entry !== null);
 
-  for (const date of selectedDates) {
-    const rawMarkdown = await journalStorage.readRawDay(vaultRoot, date);
-    if (rawMarkdown === null) continue;
-    zip.file(buildJournalRelativePath(date), rawMarkdown);
-    exportedFiles += 1;
-  }
-
-  const outputPath = await exportDialog.saveFileDialog({
+  const outputPath = await dialogPort.saveFileDialog({
     defaultPath: `cadenze-journals-${request.range}-${referenceDate}.zip`,
     filters: [{ name: 'ZIP Archive', extensions: ['zip'] }],
   });
@@ -52,8 +52,8 @@ export async function exportJournalZip(
     return { canceled: true, outputPath: null, exportedFiles: 0 };
   }
 
-  const buffer = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
-  await exportDialog.writeExportFile(outputPath, buffer);
+  const archiveBytes = await zipArchiver.archiveFiles(entries);
+  await fileExportPort.writeExportFile(outputPath, archiveBytes);
 
-  return { canceled: false, outputPath, exportedFiles };
+  return { canceled: false, outputPath, exportedFiles: entries.length };
 }

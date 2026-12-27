@@ -1,9 +1,9 @@
-import { randomUUID } from 'node:crypto';
 import type { GoalDefinition, GoalUpdateRequest, GoalWithProgress } from '@cadenze/shared';
 import type {
   AppStatePort,
   GoalRepositoryPort,
   HabitRepositoryPort,
+  IdGeneratorPort,
   StateRepositoryPort,
 } from '../../ports';
 import {
@@ -11,6 +11,7 @@ import {
   assertGoalDatesValid,
   resolveGoalAutoStatus,
 } from '../../../domain/goal/goalRules';
+import { resolveNextUuid } from '../../shared/idFallback';
 import { hydrateGoals, requireActiveVaultPath } from './helpers';
 
 export async function updateGoal(
@@ -19,6 +20,7 @@ export async function updateGoal(
   goalRepo: GoalRepositoryPort,
   habitRepo: HabitRepositoryPort,
   stateRepo: StateRepositoryPort,
+  idGenerator?: IdGeneratorPort,
 ): Promise<GoalWithProgress> {
   const vaultRoot = await requireActiveVaultPath(appStatePort);
   const [existingGoals, habits, states] = await Promise.all([
@@ -80,7 +82,7 @@ export async function updateGoal(
   const nextMilestones =
     computationType === 'MILESTONES'
       ? (request.milestones ?? current.milestones).map((m) => ({
-          id: m.id ?? randomUUID(),
+          id: m.id ?? resolveNextUuid(idGenerator),
           title: m.title.trim(),
           completed: recurrence === 'NONE' ? (m.completed ?? false) : false,
         }))

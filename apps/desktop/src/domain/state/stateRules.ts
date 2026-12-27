@@ -1,8 +1,11 @@
+import { assertDateNotFuture, computeStateValueStats, roundToDecimalPlaces } from '@cadenze/shared';
 import type {
   StateDefinition,
   StateMonthlyBucket,
   StateMonthlyStats,
 } from '@cadenze/shared';
+
+export { roundToDecimalPlaces };
 
 export function emptyStateMonthlyStats(): StateMonthlyStats {
   return {
@@ -14,99 +17,92 @@ export function emptyStateMonthlyStats(): StateMonthlyStats {
 }
 
 /**
- * Redondea un numero a la cantidad indicada de decimales (0..4) evitando ruido IEEE 754.
+ * Valida que el rango de escala del estado sea estrictamente creciente (`minScale < maxScale`).
  */
-export function roundToDecimalPlaces(value: number, decimalPlaces: number): number {
-  const places = Math.max(0, Math.min(4, Math.trunc(decimalPlaces)));
-  const factor = 10 ** places;
-  return Math.round(value * factor) / factor;
-}
-
 export function assertStateScaleValid(minScale: number, maxScale: number): void {
   if (!Number.isFinite(minScale) || !Number.isFinite(maxScale) || minScale >= maxScale) {
-    throw new Error(`INVALID_STATE_SCALE: [${minScale}, ${maxScale}]`);
-  }
-}
-
-export function assertStateDateNotFuture(date: string, today: string): void {
-  if (date > today) {
-    throw new Error(`FUTURE_LOG_FORBIDDEN: ${date}`);
+    throw new Error(`INVALID_STATE_SCALE: minScale (${minScale}) must be < maxScale (${maxScale})`);
   }
 }
 
 /**
- * Validacion estricta de valor:
- * - `null`: siempre valido (omision voluntaria del registro).
- * - numero (`0` incluido): debe ser finito y caer dentro de `[minScale, maxScale]`.
+ * Impide registrar valores de estado en fechas futuras respecto a `todayKey` (RNF / RF-EST).
  */
-export function assertStateValueInScale(
-  state: StateDefinition,
-  value: number | null,
-): void {
+export function assertStateDateNotFuture(dateKey: string, todayKey: string): void {
+  assertDateNotFuture(dateKey, todayKey, 'FUTURE_LOG_FORBIDDEN');
+}
+
+/**
+ * Valida que el valor numérico respete los límites configurados de escala.
+ * `null` (omisión voluntaria) siempre es válido.
+ */
+export function assertStateValueInScale(state: StateDefinition, value: number | null): void {
   if (value === null) {
     return;
   }
 
   if (!Number.isFinite(value) || value < state.minScale || value > state.maxScale) {
     throw new Error(
-      `INVALID_STATE_VALUE: ${value} outside [${state.minScale}, ${state.maxScale}]`,
+      `INVALID_STATE_VALUE: ${value} not in [${state.minScale}, ${state.maxScale}]`,
     );
   }
 }
 
+/** Alias por compatibilidad interna. */
+export const assertStateValueInRange = assertStateValueInScale;
+
 /**
- * Calcula estadisticas omitiendo estrictamente `null` y conservando `0` como valor real.
- * Ejemplo: `[4, 0, null]` => `{ recordedDays: 2, average: 2, min: 0, max: 4 }`.
+ * Normaliza un valor real según `decimalPlaces`, preservando estrictamente `null` y `0`.
+ */
+export function normalizeStateValue(state: StateDefinition, value: number | null): number | null {
+  if (value === null) {
+    return null;
+  }
+
+  const rounded = roundToDecimalPlaces(value, state.decimalPlaces);
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+/**
+ * Calcula estadísticas mensuales excluyendo estrictamente `null` e incluyendo `0`.
  */
 export function computeMonthlyStateStats(
   entries: ReadonlyArray<{ value: number | null }>,
-  decimalPlaces = 0,
+  decimalPlaces: number = 0,
 ): StateMonthlyStats {
-  const realValues: number[] = [];
-  for (const entry of entries) {
-    if (entry.value !== null) {
-      realValues.push(entry.value);
-    }
-  }
-
-  if (realValues.length === 0) {
-    return emptyStateMonthlyStats();
-  }
-
-  const avgDecimals = Math.max(1, Math.min(4, decimalPlaces));
-  const sum = realValues.reduce((acc, current) => acc + current, 0);
-  return {
-    recordedDays: realValues.length,
-    average: roundToDecimalPlaces(sum / realValues.length, avgDecimals),
-    min: roundToDecimalPlaces(Math.min(...realValues), decimalPlaces),
-    max: roundToDecimalPlaces(Math.max(...realValues), decimalPlaces),
-  };
+  return computeStateValueStats(
+    entries.map((entry) => entry.value),
+    decimalPlaces,
+  );
 }
 
+/**
+ * Actualiza o inserta una entrada diaria dentro de un bucket mensual de estados
+ * y recalcula sus estadísticas mensuales.
+ */
 export function upsertStateBucketEntry(
   bucket: StateMonthlyBucket,
   state: StateDefinition,
   day: number,
-  value: number | null,
+  rawValue: number | null,
 ): StateMonthlyBucket {
-  assertStateValueInScale(state, value);
+  assertStateValueInScale(state, rawValue);
+  const value = normalizeStateValue(state, rawValue);
 
-  const places = state.decimalPlaces ?? 0;
-  const normalizedValue = value === null ? null : roundToDecimalPlaces(value, places);
-
-  const existingRecord = bucket.states[state.id];
-  const filtered = (existingRecord?.entries ?? []).filter((entry) => entry.day !== day);
-  const nextEntries = [...filtered, { day, value: normalizedValue }].sort((a, b) => a.day - b.day);
-  const nextStats = computeMonthlyStateStats(nextEntries, places);
-
-  return {
+  const nextBucket: StateMonthlyBucket = {
     month: bucket.month,
-    states: {
-      ...bucket.states,
-      [state.id]: {
-        entries: nextEntries,
-        monthlyStats: nextStats,
-      },
-    },
+    states: { ...bucket.states },
   };
+
+  const existingEntries = nextBucket.states[state.id]?.entries ?? [];
+  const filtered = existingEntries.filter((entry) => entry.day !== day);
+  filtered.push({ day, value });
+  filtered.sort((a, b) => a.day - b.day);
+
+  nextBucket.states[state.id] = {
+    entries: filtered,
+    monthlyStats: computeMonthlyStateStats(filtered, state.decimalPlaces),
+  };
+
+  return nextBucket;
 }

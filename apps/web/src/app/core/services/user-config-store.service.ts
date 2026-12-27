@@ -29,12 +29,7 @@ export class UserConfigStoreService {
     } else if (config.surfaceStyle === 'glass') {
       this.themeAccent.setSurfaceStyle('glass');
     }
-    if (typeof document !== 'undefined') {
-      document.documentElement.style.setProperty(
-        '--journal-font',
-        config.journalFont === 'mono' ? 'var(--font-mono)' : 'var(--font-sans)',
-      );
-    }
+    this.themeAccent.setJournalFont(config.journalFont);
   }
 
   async load(): Promise<UserConfig> {

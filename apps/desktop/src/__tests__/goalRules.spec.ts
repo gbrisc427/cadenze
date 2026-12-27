@@ -65,7 +65,7 @@ describe('goalRules (TF-I5-01 & TF-I5-02)', () => {
       ],
     });
 
-    const result = computeGoalProgress(goal);
+    const result = computeGoalProgress(goal, {}, '2026-12-20');
     expect(result.overallProgress).toBe(50);
     expect(result.completedMilestones).toBe(2);
     expect(result.totalMilestones).toBe(4);
@@ -80,15 +80,19 @@ describe('goalRules (TF-I5-01 & TF-I5-02)', () => {
       deadline: '2026-12-20',
     });
 
-    const discreteResult = computeGoalProgress(discreteGoal, {
-      habit: baseHabit,
-      habitEntries: [
-        { date: '2026-12-04', completed: true, value: 40 }, // fuera de rango
-        { date: '2026-12-05', completed: true, value: 25 },
-        { date: '2026-12-10', completed: true, value: 35 },
-        { date: '2026-12-21', completed: true, value: 50 }, // fuera de rango
-      ],
-    });
+    const discreteResult = computeGoalProgress(
+      discreteGoal,
+      {
+        habit: baseHabit,
+        habitEntries: [
+          { date: '2026-12-04', completed: true, value: 40 }, // fuera de rango
+          { date: '2026-12-05', completed: true, value: 25 },
+          { date: '2026-12-10', completed: true, value: 35 },
+          { date: '2026-12-21', completed: true, value: 50 }, // fuera de rango
+        ],
+      },
+      '2026-12-20',
+    );
 
     expect(discreteResult.currentMetricValue).toBe(60);
     expect(discreteResult.overallProgress).toBe(60);
@@ -101,14 +105,18 @@ describe('goalRules (TF-I5-01 & TF-I5-02)', () => {
       deadline: '2026-12-10',
     });
 
-    const boolResult = computeGoalProgress(boolGoal, {
-      habit: baseBoolHabit,
-      habitEntries: [
-        { date: '2026-12-01', completed: true, value: 1 },
-        { date: '2026-12-02', completed: false, value: 0 },
-        { date: '2026-12-03', completed: true, value: 1 },
-      ],
-    });
+    const boolResult = computeGoalProgress(
+      boolGoal,
+      {
+        habit: baseBoolHabit,
+        habitEntries: [
+          { date: '2026-12-01', completed: true, value: 1 },
+          { date: '2026-12-02', completed: false, value: 0 },
+          { date: '2026-12-03', completed: true, value: 1 },
+        ],
+      },
+      '2026-12-20',
+    );
 
     expect(boolResult.currentMetricValue).toBe(2);
     expect(boolResult.overallProgress).toBe(50);
@@ -123,14 +131,18 @@ describe('goalRules (TF-I5-01 & TF-I5-02)', () => {
     });
 
     // Valores reales [8, 0, null] => media = 4.0 (no 2.67) => 4 / 8 = 50%
-    const atLeastResult = computeGoalProgress(atLeastGoal, {
-      state: baseState,
-      stateEntries: [
-        { date: '2026-12-02', value: 8 },
-        { date: '2026-12-03', value: 0 },
-        { date: '2026-12-04', value: null },
-      ],
-    });
+    const atLeastResult = computeGoalProgress(
+      atLeastGoal,
+      {
+        state: baseState,
+        stateEntries: [
+          { date: '2026-12-02', value: 8 },
+          { date: '2026-12-03', value: 0 },
+          { date: '2026-12-04', value: null },
+        ],
+      },
+      '2026-12-20',
+    );
 
     expect(atLeastResult.currentMetricValue).toBe(4);
     expect(atLeastResult.overallProgress).toBe(50);
@@ -143,13 +155,17 @@ describe('goalRules (TF-I5-01 & TF-I5-02)', () => {
     });
 
     // Media = 6 en escala 0..10 con objetivo <= 2 => (10-6)/(10-2) = 50%
-    const atMostResult = computeGoalProgress(atMostGoal, {
-      state: baseState,
-      stateEntries: [
-        { date: '2026-12-02', value: 6 },
-        { date: '2026-12-03', value: null },
-      ],
-    });
+    const atMostResult = computeGoalProgress(
+      atMostGoal,
+      {
+        state: baseState,
+        stateEntries: [
+          { date: '2026-12-02', value: 6 },
+          { date: '2026-12-03', value: null },
+        ],
+      },
+      '2026-12-20',
+    );
 
     expect(atMostResult.currentMetricValue).toBe(6);
     expect(atMostResult.overallProgress).toBe(50);

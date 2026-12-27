@@ -1,119 +1,62 @@
 import { Injectable } from '@angular/core';
-import {
-  DEFAULT_SECTION_SEPARATOR,
-  type JournalAddSectionRequest,
-  type JournalDayResult,
-  type JournalDeleteSectionRequest,
-  type JournalExportMdRequest,
-  type JournalExportResult,
-  type JournalExportZipRequest,
-  type JournalSaveRequest,
-  type JournalSearchHit,
-  type JournalSearchRequest,
-  type ReferenceableEntity,
+import type {
+  JournalAddSectionRequest,
+  JournalDayResult,
+  JournalDeleteSectionRequest,
+  JournalExportMdRequest,
+  JournalExportResult,
+  JournalExportZipRequest,
+  JournalSaveRequest,
+  JournalSearchHit,
+  JournalSearchRequest,
+  ReferenceableEntity,
 } from '@cadenze/shared';
+import { requireIpcNamespace } from './ipc-bridge.helper';
 import type { JournalGateway } from './journal.gateway';
 
 @Injectable()
 export class DesktopIpcJournalGateway implements JournalGateway {
-  private readonly fallbackDays = new Map<string, string>();
-
-  async getDay(date: string): Promise<JournalDayResult> {
-    if (window.cadenzeApi?.journal) {
-      return window.cadenzeApi.journal.getDay(date);
-    }
-
-    const rawMarkdown = this.fallbackDays.get(date) ?? '';
-    return {
-      date,
-      rawMarkdown,
-      sections: [],
-      exists: rawMarkdown.length > 0,
-      wasRefactored: false,
-      updatedAt: rawMarkdown ? new Date().toISOString() : null,
-    };
+  private get journal() {
+    return requireIpcNamespace('journal', 'Journal');
   }
 
-  async saveDay(payload: JournalSaveRequest): Promise<JournalDayResult> {
-    if (window.cadenzeApi?.journal) {
-      return window.cadenzeApi.journal.saveDay(payload);
-    }
-
-    this.fallbackDays.set(payload.date, payload.rawMarkdown);
-    return {
-      date: payload.date,
-      rawMarkdown: payload.rawMarkdown,
-      sections: [],
-      exists: payload.rawMarkdown.length > 0,
-      wasRefactored: false,
-      updatedAt: new Date().toISOString(),
-    };
+  getDay(date: string): Promise<JournalDayResult> {
+    return this.journal.getDay(date);
   }
 
-  async addSection(payload: JournalAddSectionRequest): Promise<JournalDayResult> {
-    if (window.cadenzeApi?.journal) {
-      return window.cadenzeApi.journal.addSection(payload);
-    }
-
-    const now = new Date();
-    const hhmm =
-      payload.time ??
-      `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const base = payload.rawMarkdown ?? this.fallbackDays.get(payload.date) ?? '';
-    const next = base.trim()
-      ? `${base.trimEnd()}\n\n${hhmm} ${DEFAULT_SECTION_SEPARATOR}\n`
-      : `${hhmm} ${DEFAULT_SECTION_SEPARATOR}\n`;
-
-    return this.saveDay({ date: payload.date, rawMarkdown: next });
+  saveDay(payload: JournalSaveRequest): Promise<JournalDayResult> {
+    return this.journal.saveDay(payload);
   }
 
-  async deleteSection(payload: JournalDeleteSectionRequest): Promise<JournalDayResult> {
-    if (window.cadenzeApi?.journal) {
-      return window.cadenzeApi.journal.deleteSection(payload);
-    }
-    return this.getDay(payload.date);
+  addSection(payload: JournalAddSectionRequest): Promise<JournalDayResult> {
+    return this.journal.addSection(payload);
   }
 
-  async deleteDay(date: string): Promise<void> {
-    if (window.cadenzeApi?.journal) {
-      await window.cadenzeApi.journal.deleteDay(date);
-      return;
-    }
-    this.fallbackDays.delete(date);
+  deleteSection(payload: JournalDeleteSectionRequest): Promise<JournalDayResult> {
+    return this.journal.deleteSection(payload);
   }
 
-  async listDates(): Promise<string[]> {
-    if (window.cadenzeApi?.journal) {
-      return window.cadenzeApi.journal.listDates();
-    }
-    return [...this.fallbackDays.keys()].sort((a, b) => b.localeCompare(a));
+  deleteDay(date: string): Promise<void> {
+    return this.journal.deleteDay(date);
   }
 
-  async search(payload: JournalSearchRequest): Promise<JournalSearchHit[]> {
-    if (window.cadenzeApi?.journal) {
-      return window.cadenzeApi.journal.search(payload);
-    }
-    return [];
+  listDates(): Promise<string[]> {
+    return this.journal.listDates();
   }
 
-  async exportMd(payload: JournalExportMdRequest): Promise<JournalExportResult> {
-    if (window.cadenzeApi?.journal) {
-      return window.cadenzeApi.journal.exportMd(payload);
-    }
-    return { canceled: true, outputPath: null, exportedFiles: 0 };
+  search(payload: JournalSearchRequest): Promise<JournalSearchHit[]> {
+    return this.journal.search(payload);
   }
 
-  async exportZip(payload: JournalExportZipRequest): Promise<JournalExportResult> {
-    if (window.cadenzeApi?.journal) {
-      return window.cadenzeApi.journal.exportZip(payload);
-    }
-    return { canceled: true, outputPath: null, exportedFiles: 0 };
+  exportMd(payload: JournalExportMdRequest): Promise<JournalExportResult> {
+    return this.journal.exportMd(payload);
   }
 
-  async listReferenceables(): Promise<ReferenceableEntity[]> {
-    if (window.cadenzeApi?.journal) {
-      return window.cadenzeApi.journal.listReferenceables();
-    }
-    return [];
+  exportZip(payload: JournalExportZipRequest): Promise<JournalExportResult> {
+    return this.journal.exportZip(payload);
+  }
+
+  listReferenceables(): Promise<ReferenceableEntity[]> {
+    return this.journal.listReferenceables();
   }
 }

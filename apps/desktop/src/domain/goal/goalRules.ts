@@ -343,7 +343,7 @@ function evaluateGoalWindow(
 export function computeGoalProgress(
   goal: GoalDefinition,
   context: GoalProgressContext = {},
-  referenceDate?: string,
+  referenceDate: string,
 ): GoalWithProgress {
   const recurrence = goal.recurrence ?? 'NONE';
   if (recurrence === 'NONE') {
@@ -366,8 +366,7 @@ export function computeGoalProgress(
     };
   }
 
-  const refDate = referenceDate ?? new Date().toISOString().slice(0, 10);
-  const currentBounds = getGoalPeriodBounds(recurrence, refDate);
+  const currentBounds = getGoalPeriodBounds(recurrence, referenceDate);
   const startBounds = getGoalPeriodBounds(recurrence, goal.startDate);
 
   const effectiveCurrentStart =
@@ -411,10 +410,7 @@ export function computeGoalProgress(
       if (!streakBroken) {
         currentStreak += 1;
       }
-    } else if (i > 0 || currentCompleted) {
-      streakBroken = true;
     } else {
-      // Periodo en curso incompleto y periodo anterior incompleto -> racha 0
       streakBroken = true;
     }
     cursorBounds = prevBounds;

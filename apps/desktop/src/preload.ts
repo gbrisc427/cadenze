@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import type { IPC_CHANNELS } from '@cadenze/shared';
 import type {
   AnalyticsOverviewRequest,
   CadenzeApi,
@@ -81,7 +82,7 @@ const CHANNELS = {
   GOAL_DELETE: 'goal:delete',
   ANALYTICS_GET_OVERVIEW: 'analytics:getOverview',
   ANALYTICS_GET_GRAPH: 'analytics:getGraph',
-} as const satisfies Record<string, IpcChannel>;
+} as const satisfies typeof IPC_CHANNELS;
 
 const api: CadenzeApi = {
   ping: () => ipcRenderer.invoke(CHANNELS.APP_PING),

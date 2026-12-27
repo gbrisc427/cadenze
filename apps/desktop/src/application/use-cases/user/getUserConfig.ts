@@ -1,24 +1,20 @@
 import { createDefaultUserConfig, type UserConfig } from '@cadenze/shared';
 import type { AppStatePort, ConfigPort } from '../../ports';
+import { requireActiveVaultPath } from '../../shared/vaultSession';
 
 /**
- * Lee la configuracion de perfil y preferencias de la boveda activa.
+ * Lee la configuración de perfil y preferencias de la bóveda activa (lectura pura, CQS).
  */
 export async function getUserConfig(
   appStatePort: AppStatePort,
   configPort: ConfigPort,
+  now: Date = new Date(),
 ): Promise<UserConfig> {
-  const appState = await appStatePort.readState();
-  if (!appState.activeVaultPath) {
-    throw new Error('NO_ACTIVE_VAULT');
-  }
-
-  const existing = await configPort.readConfig(appState.activeVaultPath);
+  const vaultRoot = await requireActiveVaultPath(appStatePort);
+  const existing = await configPort.readConfig(vaultRoot);
   if (existing) {
     return existing;
   }
 
-  const fallback = createDefaultUserConfig({ onboardingCompleted: true });
-  await configPort.writeConfig(appState.activeVaultPath, fallback);
-  return fallback;
+  return createDefaultUserConfig({ onboardingCompleted: true }, now);
 }

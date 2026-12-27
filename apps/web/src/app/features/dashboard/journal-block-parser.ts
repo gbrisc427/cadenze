@@ -1,4 +1,6 @@
-const SECTION_HEADER_REGEX = /^([01]\d|2[0-3]):([0-5]\d)\s+\S.*$/;
+import { JOURNAL_SECTION_HEADER_REGEX } from '@cadenze/shared';
+
+const SECTION_HEADER_REGEX = JOURNAL_SECTION_HEADER_REGEX;
 
 export interface JournalBlock {
   raw: string;

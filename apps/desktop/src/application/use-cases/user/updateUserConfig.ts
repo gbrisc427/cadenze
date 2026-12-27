@@ -1,14 +1,15 @@
 import {
   UserConfigSchema,
   UserConfigUpdateSchema,
+  createDefaultUserConfig,
   type UserConfig,
   type UserConfigUpdate,
 } from '@cadenze/shared';
 import type { AppStatePort, ConfigPort } from '../../ports';
-import { getUserConfig } from './getUserConfig';
+import { requireActiveVaultPath } from '../../shared/vaultSession';
 
 /**
- * Valida y aplica cambios parciales de perfil/preferencias en .cadenze/config.json.
+ * Actualiza parcialmente la configuración de la bóveda activa con validación Zod.
  */
 export async function updateUserConfig(
   rawPatch: UserConfigUpdate,
@@ -17,18 +18,17 @@ export async function updateUserConfig(
   now: Date = new Date(),
 ): Promise<UserConfig> {
   const patch = UserConfigUpdateSchema.parse(rawPatch);
-  const appState = await appStatePort.readState();
-  if (!appState.activeVaultPath) {
-    throw new Error('NO_ACTIVE_VAULT');
-  }
+  const vaultRoot = await requireActiveVaultPath(appStatePort);
+  const current =
+    (await configPort.readConfig(vaultRoot)) ??
+    createDefaultUserConfig({ onboardingCompleted: true }, now);
 
-  const current = await getUserConfig(appStatePort, configPort);
-  const nextConfig = UserConfigSchema.parse({
+  const merged = UserConfigSchema.parse({
     ...current,
     ...patch,
     updatedAt: now.toISOString(),
   });
 
-  await configPort.writeConfig(appState.activeVaultPath, nextConfig);
-  return nextConfig;
+  await configPort.writeConfig(vaultRoot, merged);
+  return merged;
 }

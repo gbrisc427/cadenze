@@ -3,25 +3,14 @@ import {
   type VaultPathRequest,
   type VaultSessionResult,
 } from '@cadenze/shared';
-import type {
-  AppStatePort,
-  ConfigPort,
-  OnboardingSeedPort,
-  VaultPort,
-} from '../../ports';
-import { initializeVaultSession } from './createVault';
+import { initializeVaultSession, type VaultSessionDeps } from './createVault';
 
 /**
- * Reubica la boveda activa a una nueva carpeta, actualiza app-state.json y devuelve la configuracion cargada.
+ * Reubica la bóveda activa a una nueva carpeta, actualiza app-state.json y devuelve la configuración cargada.
  */
 export async function relocateVault(
   rawRequest: VaultPathRequest,
-  deps: {
-    appStatePort: AppStatePort;
-    vaultPort: VaultPort;
-    configPort: ConfigPort;
-    onboardingSeedPort: OnboardingSeedPort;
-  },
+  deps: VaultSessionDeps,
   now: Date = new Date(),
 ): Promise<VaultSessionResult> {
   const { vaultPath } = VaultPathRequestSchema.parse(rawRequest);

@@ -1,6 +1,7 @@
 export * from './brand';
 export * from './ipc/channels';
 export * from './ipc/cadenze-api';
+export * from './schemas/common.schema';
 export * from './schemas/app.schema';
 export * from './schemas/user-config.schema';
 export * from './schemas/vault.schema';
@@ -9,3 +10,8 @@ export * from './schemas/habit.schema';
 export * from './schemas/state.schema';
 export * from './schemas/goal.schema';
 export * from './schemas/analytics.schema';
+export * from './domain/date-utils';
+export * from './domain/goal-transitions';
+export * from './domain/state-stats';
+export * from './domain/heatmap-levels';
+export * from './domain/journal-syntax';
