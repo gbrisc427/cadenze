@@ -9,17 +9,19 @@ import {
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts.service';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 import { ThemeAccentService } from '../../core/services/theme-accent.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { VaultStoreService } from '../../core/services/vault-store.service';
 import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
 import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
+import { UserAvatarComponent } from '../../shared/ui/user-avatar.component';
 
 @Component({
   selector: 'app-settings',
   standalone: true,
-  imports: [FloatingInputComponent, SegmentedTabsComponent, LineIconComponent],
+  imports: [FloatingInputComponent, SegmentedTabsComponent, LineIconComponent, UserAvatarComponent],
   host: { class: 'flex h-full min-w-0 flex-1 flex-col overflow-hidden' },
   template: `
     <div class="flex h-full flex-col overflow-hidden bg-transparent">
@@ -55,9 +57,7 @@ import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/s
           <article class="bento-card flex flex-col justify-between gap-5 p-5">
             <div class="space-y-4">
               <div class="flex items-center gap-3">
-                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[var(--border-strong)] bg-[var(--surface-aux)] font-mono text-sm font-bold uppercase text-[var(--text-primary)]">
-                  {{ (usernameDraft || 'C').slice(0, 1) }}
-                </div>
+                <app-user-avatar [username]="usernameDraft || 'C'" size="lg" />
                 <div class="min-w-0">
                   <h3 class="text-sm font-bold text-[var(--text-primary)]">
                     {{ i18n.t().settings.profileTitle }}
@@ -243,6 +243,67 @@ import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/s
                   (selectTab)="selectLanguage($any($event))"
                 />
               </div>
+
+              <div class="space-y-3 border-t border-[var(--border-divider)] pt-4">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <app-line-icon
+                      [name]="soundEffects.enabled() ? 'volume-on' : 'volume-off'"
+                      [size]="15"
+                      class="text-[var(--accent-color)]"
+                    />
+                    <p class="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      {{ i18n.t().settings.soundLabel }}
+                    </p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="settings-sound-preview"
+                      (click)="previewSound()"
+                      class="glass-control cursor-pointer rounded-lg px-2.5 py-1 font-mono text-[10px] font-semibold text-[var(--text-muted)] transition-colors hover:text-[var(--accent-color)]"
+                    >
+                      {{ i18n.t().settings.soundPreviewBtn }}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="settings-sound-toggle"
+                      (click)="toggleSoundEffects()"
+                      [style.background-color]="soundEffects.enabled() ? 'var(--accent-color)' : ''"
+                      [style.color]="soundEffects.enabled() ? 'var(--bg-primary)' : ''"
+                      class="glass-control cursor-pointer rounded-lg px-2.5 py-1 font-mono text-[10px] font-bold transition-colors"
+                    >
+                      {{ soundEffects.enabled() ? i18n.t().settings.soundOn : i18n.t().settings.soundOff }}
+                    </button>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                  <span class="font-mono text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                    {{ i18n.t().settings.soundVolumeLabel }}
+                  </span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    data-testid="settings-sound-volume"
+                    [disabled]="!soundEffects.enabled()"
+                    [value]="soundEffects.volume()"
+                    (input)="onSoundVolumeInput($any($event.target).value)"
+                    (change)="commitSoundVolume($any($event.target).value)"
+                    [style.background]="soundSliderTrack()"
+                    class="cadenze-range flex-1 cursor-pointer disabled:opacity-40"
+                  />
+                  <span class="w-9 text-right font-mono text-[11px] font-bold text-[var(--accent-color)]">
+                    {{ soundEffects.volume() }}%
+                  </span>
+                </div>
+
+                <p class="text-[11px] leading-relaxed text-[var(--text-muted)]">
+                  {{ i18n.t().settings.soundHint }}
+                </p>
+              </div>
             </div>
 
             <div class="glass-well flex items-center justify-between gap-3 rounded-xl px-4 py-3">
@@ -352,6 +413,12 @@ export class SettingsComponent implements OnInit {
   readonly i18n = inject(I18nService);
   readonly shortcuts = inject(KeyboardShortcutsService);
   readonly themeAccent = inject(ThemeAccentService);
+  readonly soundEffects = inject(SoundEffectsService);
+
+  readonly soundSliderTrack = computed(() => {
+    const pct = this.soundEffects.volume();
+    return `linear-gradient(to right, var(--accent-color) 0%, var(--accent-color) ${pct}%, var(--bg-elevated) ${pct}%, var(--bg-elevated) 100%)`;
+  });
   readonly userConfigStore = inject(UserConfigStoreService);
   readonly vaultStore = inject(VaultStoreService);
 
@@ -443,8 +510,35 @@ export class SettingsComponent implements OnInit {
   }
 
   async selectLanguage(language: Language): Promise<void> {
+    this.soundEffects.play('ui.select');
     await this.userConfigStore.update({ language });
     this.flashSavedNotice();
+  }
+
+  async toggleSoundEffects(): Promise<void> {
+    const next = !this.soundEffects.enabled();
+    this.soundEffects.setEnabled(next);
+    if (next) {
+      this.soundEffects.preview();
+    }
+    await this.userConfigStore.update({ soundEffectsEnabled: next });
+    this.flashSavedNotice();
+  }
+
+  onSoundVolumeInput(raw: string | number): void {
+    this.soundEffects.setVolume(Number(raw));
+  }
+
+  async commitSoundVolume(raw: string | number): Promise<void> {
+    const volume = Math.max(0, Math.min(100, Math.round(Number(raw))));
+    this.soundEffects.setVolume(volume);
+    this.soundEffects.preview(volume);
+    await this.userConfigStore.update({ soundVolume: volume });
+    this.flashSavedNotice();
+  }
+
+  previewSound(): void {
+    this.soundEffects.preview();
   }
 
   async selectJournalFont(journalFont: JournalFont): Promise<void> {

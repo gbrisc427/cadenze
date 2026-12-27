@@ -4,10 +4,12 @@ import {
   OnDestroy,
   ViewChild,
   computed,
+  inject,
   input,
   output,
   signal,
 } from '@angular/core';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 
 const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -97,6 +99,7 @@ const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   `,
 })
 export class RollingCounterComponent implements OnDestroy {
+  private readonly sound = inject(SoundEffectsService);
   @ViewChild('valueInput') private valueInput?: ElementRef<HTMLInputElement>;
 
   readonly value = input<number>(0);
@@ -193,6 +196,9 @@ export class RollingCounterComponent implements OnDestroy {
 
   private emitDelta(delta: number): void {
     const next = Math.max(0, Math.floor(this.value()) + delta);
+    if (next !== Math.floor(this.value())) {
+      this.sound.play(delta > 0 ? 'counter.increment' : 'counter.decrement');
+    }
     this.valueChange.emit(next);
   }
 }

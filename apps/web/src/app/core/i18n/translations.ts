@@ -35,6 +35,12 @@ export interface TranslationDictionary {
     surfaceStyleGlass: string;
     surfaceStyleSolid: string;
     surfaceStyleHint: string;
+    soundLabel: string;
+    soundHint: string;
+    soundVolumeLabel: string;
+    soundPreviewBtn: string;
+    soundOn: string;
+    soundOff: string;
     glassIntensityLabel: string;
     glassPresetSolid: string;
     glassPresetBalanced: string;
@@ -412,6 +418,8 @@ export interface TranslationDictionary {
     profileManualSoon: string;
     profileConnected: string;
     profileOffline: string;
+    profileSoundOn: string;
+    profileSoundOff: string;
     dailyPulse: string;
     pulseHabits: string;
     pulseStates: string;
@@ -507,6 +515,12 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       surfaceStyleSolid: 'Sólido',
       surfaceStyleHint:
         'Vidrio esmerilado minimalista con translucidez nativa. Respeta la accesibilidad del sistema.',
+      soundLabel: 'Sonidos de interfaz',
+      soundHint: 'Micro-sonidos sintetizados localmente para acciones, logros y navegación.',
+      soundVolumeLabel: 'Volumen',
+      soundPreviewBtn: 'Probar',
+      soundOn: 'Activos',
+      soundOff: 'Silenciados',
       glassIntensityLabel: 'Liquid Glass',
       glassPresetSolid: 'Sólido',
       glassPresetBalanced: 'Equilibrado',
@@ -884,6 +898,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       profileManualSoon: 'Manual de instrucciones (próximamente)',
       profileConnected: 'IPC conectado',
       profileOffline: '100% local',
+      profileSoundOn: 'Sonidos activos',
+      profileSoundOff: 'Sonidos silenciados',
       dailyPulse: 'Pulso del día',
       pulseHabits: 'Hábitos',
       pulseStates: 'Estados',
@@ -977,6 +993,12 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       surfaceStyleSolid: 'Solid',
       surfaceStyleHint:
         'Minimal frosted obsidian glass with native translucency. Respects system accessibility.',
+      soundLabel: 'Interface sounds',
+      soundHint: 'Locally synthesized micro-sounds for actions, milestones and navigation.',
+      soundVolumeLabel: 'Volume',
+      soundPreviewBtn: 'Test',
+      soundOn: 'On',
+      soundOff: 'Muted',
       glassIntensityLabel: 'Liquid Glass',
       glassPresetSolid: 'Solid',
       glassPresetBalanced: 'Balanced',
@@ -1354,6 +1376,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       profileManualSoon: 'Instruction manual (coming soon)',
       profileConnected: 'IPC connected',
       profileOffline: '100% local',
+      profileSoundOn: 'Sounds on',
+      profileSoundOff: 'Sounds muted',
       dailyPulse: 'Daily pulse',
       pulseHabits: 'Habits',
       pulseStates: 'States',

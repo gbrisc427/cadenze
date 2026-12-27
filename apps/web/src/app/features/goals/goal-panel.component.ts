@@ -10,6 +10,7 @@ import { GOAL_GATEWAY } from '../../core/gateways/goal.gateway';
 import { HABIT_GATEWAY } from '../../core/gateways/habit.gateway';
 import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
 import { GoalCardComponent } from './goal-card.component';
 import { GoalDeleteModalComponent } from './goal-delete-modal.component';
@@ -110,6 +111,7 @@ export class GoalPanelComponent implements OnInit {
   private readonly habitGateway = inject(HABIT_GATEWAY);
   private readonly stateGateway = inject(STATE_GATEWAY);
   readonly i18n = inject(I18nService);
+  private readonly sound = inject(SoundEffectsService);
 
   readonly todayDate = input.required<string>();
   readonly catalogChanged = output<void>();
@@ -196,6 +198,7 @@ export class GoalPanelComponent implements OnInit {
       this.formError.set(null);
       if (payload.mode === 'create') {
         await this.goalGateway.create(payload.data);
+        this.sound.play('entity.create');
       } else {
         await this.goalGateway.update(payload.data);
       }
@@ -203,6 +206,7 @@ export class GoalPanelComponent implements OnInit {
       await this.loadData();
       this.catalogChanged.emit();
     } catch (err) {
+      this.sound.play('action.error');
       this.formError.set(this.formatError(err));
     }
   }
@@ -214,12 +218,19 @@ export class GoalPanelComponent implements OnInit {
   }): Promise<void> {
     try {
       this.errorMessage.set(null);
+      const prevStatus = this.goals().find((g) => g.goal.id === event.goalId)?.goal.status;
       const updated = await this.goalGateway.toggleMilestone(event);
+      if (updated.goal.status === 'COMPLETED' && prevStatus !== 'COMPLETED') {
+        this.sound.play('goal.completed');
+      } else {
+        this.sound.play(event.completed ? 'goal.milestoneCheck' : 'goal.milestoneUncheck');
+      }
       this.goals.update((list) =>
         list.map((item) => (item.goal.id === updated.goal.id ? updated : item)),
       );
       this.pulseChanged.emit();
     } catch (err) {
+      this.sound.play('action.error');
       this.errorMessage.set(this.formatError(err));
     }
   }
@@ -228,11 +239,17 @@ export class GoalPanelComponent implements OnInit {
     try {
       this.errorMessage.set(null);
       const updated = await this.goalGateway.transitionStatus(event);
+      if (updated.goal.status === 'COMPLETED') {
+        this.sound.play('goal.completed');
+      } else {
+        this.sound.play('ui.select');
+      }
       this.goals.update((list) =>
         list.map((item) => (item.goal.id === updated.goal.id ? updated : item)),
       );
       this.catalogChanged.emit();
     } catch (err) {
+      this.sound.play('action.error');
       this.errorMessage.set(this.formatError(err));
     }
   }
@@ -245,6 +262,7 @@ export class GoalPanelComponent implements OnInit {
     try {
       this.errorMessage.set(null);
       await this.goalGateway.delete({ id: goalId });
+      this.sound.play('entity.delete');
       this.pendingDeleteGoal.set(null);
       this.goals.update((list) => list.filter((g) => g.goal.id !== goalId));
       this.pulseChanged.emit();

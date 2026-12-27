@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import type { AppPingResponse, Language } from '@cadenze/shared';
 import { APP_GATEWAY } from '../../core/gateways/app.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 import { VaultStoreService } from '../../core/services/vault-store.service';
 
 @Component({
@@ -130,6 +131,7 @@ import { VaultStoreService } from '../../core/services/vault-store.service';
 export class WelcomeComponent implements OnInit {
   private readonly appGateway = inject(APP_GATEWAY);
   private readonly router = inject(Router);
+  private readonly sound = inject(SoundEffectsService);
   readonly vaultStore = inject(VaultStoreService);
   readonly i18n = inject(I18nService);
 
@@ -143,6 +145,7 @@ export class WelcomeComponent implements OnInit {
   }
 
   setLanguage(lang: Language): void {
+    this.sound.play('ui.select');
     this.i18n.setLanguage(lang);
   }
 
@@ -154,9 +157,10 @@ export class WelcomeComponent implements OnInit {
 
     await this.vaultStore.createVault(
       selectedPath,
-      this.username().trim() || 'Gabriel',
+      this.username().trim() || 'User',
       this.i18n.language(),
     );
+    this.sound.play('vault.boot');
     await this.router.navigate(['/dashboard']);
   }
 
@@ -167,6 +171,7 @@ export class WelcomeComponent implements OnInit {
     }
 
     await this.vaultStore.openVault(selectedPath);
+    this.sound.play('vault.boot');
     await this.router.navigate(['/dashboard']);
   }
 }

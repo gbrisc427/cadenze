@@ -20,6 +20,9 @@ export type SurfaceStyle = z.infer<typeof SurfaceStyleSchema>;
 export const GlassIntensitySchema = z.number().int().min(0).max(100);
 export const DEFAULT_GLASS_INTENSITY = 70;
 
+export const SoundVolumeSchema = z.number().int().min(0).max(100);
+export const DEFAULT_SOUND_VOLUME = 65;
+
 export const AccentColorSchema = z.string().regex(/^#[0-9A-Fa-f]{6}$/);
 
 export const UserConfigSchema = z.object({
@@ -31,6 +34,8 @@ export const UserConfigSchema = z.object({
   accentColor: AccentColorSchema.default(BRAND_COLORS.accentDefault),
   sectionSeparator: z.string().min(1).max(120).default(DEFAULT_SECTION_SEPARATOR),
   journalFont: JournalFontSchema.default('sans'),
+  soundEffectsEnabled: z.boolean().default(true),
+  soundVolume: SoundVolumeSchema.default(DEFAULT_SOUND_VOLUME),
   onboardingCompleted: z.boolean().default(false),
   analyticsDashboard: AnalyticsDashboardConfigSchema.default(DEFAULT_ANALYTICS_DASHBOARD_CONFIG),
   habitsHeatmapFilter: HabitGlobalHeatmapFilterSchema.default('WEEK'),
@@ -52,6 +57,8 @@ export const UserConfigUpdateSchema = z.object({
   accentColor: AccentColorSchema.optional(),
   sectionSeparator: z.string().min(1).max(120).optional(),
   journalFont: JournalFontSchema.optional(),
+  soundEffectsEnabled: z.boolean().optional(),
+  soundVolume: SoundVolumeSchema.optional(),
   analyticsDashboard: AnalyticsDashboardConfigSchema.optional(),
   habitsHeatmapFilter: HabitGlobalHeatmapFilterSchema.optional(),
   habitsSortMode: HabitSortModeSchema.optional(),
@@ -80,6 +87,8 @@ export function createDefaultUserConfig(
       | 'accentColor'
       | 'sectionSeparator'
       | 'journalFont'
+      | 'soundEffectsEnabled'
+      | 'soundVolume'
       | 'onboardingCompleted'
     >
   > = {},
@@ -96,6 +105,8 @@ export function createDefaultUserConfig(
     accentColor: overrides.accentColor ?? BRAND_COLORS.accentDefault,
     sectionSeparator: overrides.sectionSeparator ?? DEFAULT_SECTION_SEPARATOR,
     journalFont: overrides.journalFont ?? 'sans',
+    soundEffectsEnabled: overrides.soundEffectsEnabled ?? true,
+    soundVolume: overrides.soundVolume ?? DEFAULT_SOUND_VOLUME,
     onboardingCompleted: overrides.onboardingCompleted ?? false,
     updatedAt: now.toISOString(),
   });

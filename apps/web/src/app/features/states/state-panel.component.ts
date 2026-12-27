@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import type { StateDayItem, StateDefinition } from '@cadenze/shared';
 import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
 import { StateDeleteModalComponent } from './state-delete-modal.component';
@@ -127,6 +128,7 @@ import { StateRowComponent } from './state-row.component';
 export class StatePanelComponent implements OnInit {
   private readonly stateGateway = inject(STATE_GATEWAY);
   readonly i18n = inject(I18nService);
+  private readonly sound = inject(SoundEffectsService);
 
   readonly date = input.required<string>();
   readonly todayDate = input.required<string>();
@@ -223,12 +225,14 @@ export class StatePanelComponent implements OnInit {
           decimalPlaces: payload.decimalPlaces,
           unit: payload.unit,
         });
+        this.sound.play('entity.create');
       }
 
       this.closeFormModal();
       await this.reloadAll();
       this.catalogChanged.emit();
     } catch (err) {
+      this.sound.play('action.error');
       const message = err instanceof Error ? err.message : 'Error al guardar el estado.';
       this.formError.set(message);
     } finally {
@@ -244,9 +248,11 @@ export class StatePanelComponent implements OnInit {
         date: this.selectedDate(),
         value,
       });
+      this.sound.play(value === null ? 'state.clear' : 'state.record');
       this.items.set(result.items);
       this.pulseChanged.emit();
     } catch (err) {
+      this.sound.play('action.error');
       const message = err instanceof Error ? err.message : '';
       this.errorMessage.set(
         message.includes('INVALID_STATE_VALUE')
@@ -258,6 +264,7 @@ export class StatePanelComponent implements OnInit {
 
   async onArchiveState(stateId: string): Promise<void> {
     await this.stateGateway.archive({ id: stateId });
+    this.sound.play('entity.delete');
     this.pendingDeleteState.set(null);
     await this.reloadAll();
     this.catalogChanged.emit();
@@ -265,6 +272,7 @@ export class StatePanelComponent implements OnInit {
 
   async onDeleteStateForever(stateId: string): Promise<void> {
     await this.stateGateway.delete({ id: stateId });
+    this.sound.play('entity.delete');
     this.pendingDeleteState.set(null);
     await this.reloadAll();
     this.catalogChanged.emit();

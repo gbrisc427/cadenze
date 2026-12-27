@@ -5,6 +5,7 @@ import type { Language } from '@cadenze/shared';
 import { APP_GATEWAY } from './core/gateways/app.gateway';
 import { I18nService } from './core/i18n/i18n.service';
 import { KeyboardShortcutsService } from './core/services/keyboard-shortcuts.service';
+import { SoundEffectsService } from './core/services/sound-effects.service';
 import { ThemeAccentService } from './core/services/theme-accent.service';
 import { UserConfigStoreService } from './core/services/user-config-store.service';
 import { VaultStoreService } from './core/services/vault-store.service';
@@ -12,6 +13,7 @@ import { CommandPaletteComponent } from './shared/ui/command-palette.component';
 import { LineIconComponent } from './shared/ui/line-icon.component';
 import { ProfilePopoverComponent } from './shared/ui/profile-popover.component';
 import { ShortcutsModalComponent } from './shared/ui/shortcuts-modal.component';
+import { UserAvatarComponent } from './shared/ui/user-avatar.component';
 
 @Component({
   selector: 'app-root',
@@ -23,6 +25,7 @@ import { ShortcutsModalComponent } from './shared/ui/shortcuts-modal.component';
     ProfilePopoverComponent,
     CommandPaletteComponent,
     ShortcutsModalComponent,
+    UserAvatarComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -31,6 +34,7 @@ export class App implements OnInit {
   private readonly router = inject(Router);
   private readonly appGateway = inject(APP_GATEWAY);
   private readonly themeAccent = inject(ThemeAccentService);
+  private readonly sound = inject(SoundEffectsService);
   readonly i18n = inject(I18nService);
   readonly vaultStore = inject(VaultStoreService);
   readonly userConfigStore = inject(UserConfigStoreService);
@@ -64,6 +68,9 @@ export class App implements OnInit {
     this.router.events
       .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
       .subscribe((event) => {
+        if (event.urlAfterRedirects !== this.currentUrl()) {
+          this.sound.play('ui.navigate');
+        }
         this.currentUrl.set(event.urlAfterRedirects);
       });
   }
@@ -85,7 +92,28 @@ export class App implements OnInit {
     this.shortcuts.handleKeydown(event);
   }
 
+  toggleProfilePopover(): void {
+    const next = !this.profilePopoverOpen();
+    this.profilePopoverOpen.set(next);
+    if (next) {
+      this.sound.play('ui.panelOpen');
+    }
+  }
+
+  async toggleSoundEffects(): Promise<void> {
+    const current = this.userConfigStore.config()?.soundEffectsEnabled ?? true;
+    const next = !current;
+    this.sound.setEnabled(next);
+    if (next) {
+      this.sound.preview();
+    }
+    if (this.vaultStore.hasVault()) {
+      await this.userConfigStore.update({ soundEffectsEnabled: next });
+    }
+  }
+
   async switchLanguage(language: Language): Promise<void> {
+    this.sound.play('ui.select');
     this.i18n.setLanguage(language);
     if (this.vaultStore.hasVault()) {
       await this.userConfigStore.update({ language });
@@ -93,6 +121,7 @@ export class App implements OnInit {
   }
 
   async switchAccent(accentColor: string): Promise<void> {
+    this.sound.play('ui.select');
     if (this.vaultStore.hasVault()) {
       await this.userConfigStore.update({ accentColor });
     }

@@ -1,4 +1,5 @@
 import { Component, OnDestroy, inject, input, output, signal } from '@angular/core';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 import type { TodoChecklistItem } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
@@ -176,6 +177,7 @@ function generateTodoId(): string {
 })
 export class TodoChecklistWidgetComponent implements OnDestroy {
   readonly i18n = inject(I18nService);
+  private readonly sound = inject(SoundEffectsService);
 
   readonly items = input<ReadonlyArray<TodoChecklistItem>>([]);
   readonly rowSpan = input<number>(3);
@@ -202,6 +204,7 @@ export class TodoChecklistWidgetComponent implements OnDestroy {
       createdAt: new Date().toISOString(),
     };
     this.draftText.set('');
+    this.sound.play('entity.create');
     this.itemsChange.emit([...this.items(), nextItem]);
   }
 
@@ -217,9 +220,11 @@ export class TodoChecklistWidgetComponent implements OnDestroy {
         next.delete(id);
         return next;
       });
+      this.sound.play('habit.uncheck');
       return;
     }
 
+    this.sound.play('todo.complete');
     this.pendingRemovalIds.update((prev) => {
       const next = new Set(prev);
       next.add(id);

@@ -164,11 +164,11 @@
         @if (userConfigStore.config(); as cfg) {
           <button
             type="button"
-            (click)="profilePopoverOpen.set(!profilePopoverOpen())"
+            (click)="toggleProfilePopover()"
             [attr.aria-label]="cfg.username"
-            class="group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--surface-aux)] font-mono text-xs font-bold uppercase text-[var(--text-primary)] shadow-[inset_0_1px_0_rgba(238,227,225,0.22),0_4px_12px_-4px_rgba(0,0,0,0.6)] transition-transform hover:scale-105"
+            class="group relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-105"
           >
-            {{ cfg.username.slice(0, 1) }}
+            <app-user-avatar [username]="cfg.username" size="sm" />
             <span
               class="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--bg-rail)]"
               [style.background-color]="isDesktopBridge() ? 'var(--accent-color)' : 'rgba(238,227,225,0.3)'"
@@ -191,8 +191,10 @@
     [accentColor]="cfg.accentColor"
     [language]="i18n.language()"
     [connected]="isDesktopBridge()"
+    [soundEnabled]="cfg.soundEffectsEnabled"
     (selectAccent)="switchAccent($event)"
     (selectLanguage)="switchLanguage($event)"
+    (toggleSound)="toggleSoundEffects()"
     (openSettings)="openSettingsFromPopover()"
     (openShortcuts)="openShortcutsFromPopover()"
     (openManual)="openManualFromPopover()"

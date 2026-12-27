@@ -3,11 +3,12 @@ import { PRESET_ACCENT_COLORS, type Language } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts.service';
 import { LineIconComponent } from './line-icon.component';
+import { UserAvatarComponent } from './user-avatar.component';
 
 @Component({
   selector: 'app-profile-popover',
   standalone: true,
-  imports: [LineIconComponent],
+  imports: [LineIconComponent, UserAvatarComponent],
   template: `
     <div class="fixed inset-0 z-40" (click)="close.emit()"></div>
     <div
@@ -15,11 +16,7 @@ import { LineIconComponent } from './line-icon.component';
       (click)="$event.stopPropagation()"
     >
       <div class="flex items-center gap-3 border-b border-[var(--border-subtle)] pb-3">
-        <div
-          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface-aux)] font-mono text-sm font-bold uppercase text-[var(--text-primary)]"
-        >
-          {{ username().slice(0, 1) || 'C' }}
-        </div>
+        <app-user-avatar [username]="username()" size="md" />
         <div class="min-w-0 flex-1">
           <p class="truncate text-sm font-semibold text-[var(--text-primary)]">
             {{ username() }}
@@ -84,6 +81,18 @@ import { LineIconComponent } from './line-icon.component';
           >
             <app-line-icon name="book" [size]="16" />
           </button>
+
+          <button
+            type="button"
+            data-testid="profile-sound-toggle"
+            (click)="toggleSound.emit()"
+            [title]="soundEnabled() ? i18n.t().ui.profileSoundOn : i18n.t().ui.profileSoundOff"
+            [attr.aria-label]="soundEnabled() ? i18n.t().ui.profileSoundOn : i18n.t().ui.profileSoundOff"
+            [class.text-[var(--accent-color)]]="soundEnabled()"
+            class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+          >
+            <app-line-icon [name]="soundEnabled() ? 'volume-on' : 'volume-off'" [size]="16" />
+          </button>
         </div>
 
         <button
@@ -108,12 +117,14 @@ export class ProfilePopoverComponent {
   readonly accentColor = input<string>('#78A6C2');
   readonly language = input<Language>('es');
   readonly connected = input<boolean>(true);
+  readonly soundEnabled = input<boolean>(true);
 
   readonly selectAccent = output<string>();
   readonly selectLanguage = output<Language>();
   readonly openSettings = output<void>();
   readonly openShortcuts = output<void>();
   readonly openManual = output<void>();
+  readonly toggleSound = output<void>();
   readonly close = output<void>();
 
   readonly accentPresets = PRESET_ACCENT_COLORS;

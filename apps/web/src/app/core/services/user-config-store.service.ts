@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import type { UserConfig, UserConfigUpdate } from '@cadenze/shared';
 import { USER_CONFIG_GATEWAY } from '../gateways/user-config.gateway';
 import { I18nService } from '../i18n/i18n.service';
+import { SoundEffectsService } from './sound-effects.service';
 import { ThemeAccentService } from './theme-accent.service';
 
 @Injectable({ providedIn: 'root' })
@@ -9,6 +10,7 @@ export class UserConfigStoreService {
   private readonly gateway = inject(USER_CONFIG_GATEWAY);
   private readonly i18n = inject(I18nService);
   private readonly themeAccent = inject(ThemeAccentService);
+  private readonly soundEffects = inject(SoundEffectsService);
 
   private readonly configSignal = signal<UserConfig | null>(null);
   private readonly savingSignal = signal(false);
@@ -30,6 +32,7 @@ export class UserConfigStoreService {
       this.themeAccent.setSurfaceStyle('glass');
     }
     this.themeAccent.setJournalFont(config.journalFont);
+    this.soundEffects.configure(config.soundEffectsEnabled, config.soundVolume);
   }
 
   async load(): Promise<UserConfig> {

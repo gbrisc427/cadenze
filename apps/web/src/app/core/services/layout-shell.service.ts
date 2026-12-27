@@ -1,4 +1,5 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
+import { SoundEffectsService } from './sound-effects.service';
 
 /**
  * Estado reactivo global del layout del shell (sidebars, paleta de comandos y modal de atajos).
@@ -6,6 +7,8 @@ import { Injectable, signal } from '@angular/core';
  */
 @Injectable({ providedIn: 'root' })
 export class LayoutShellService {
+  private readonly sound = inject(SoundEffectsService);
+
   readonly commandPaletteOpen = signal(false);
   readonly shortcutsModalOpen = signal(false);
   readonly leftSidebarOpen = signal(true);
@@ -17,6 +20,7 @@ export class LayoutShellService {
   openCommandPalette(): void {
     this.shortcutsModalOpen.set(false);
     this.commandPaletteOpen.set(true);
+    this.sound.play('ui.panelOpen');
   }
 
   closeCommandPalette(): void {
@@ -33,7 +37,11 @@ export class LayoutShellService {
 
   toggleShortcutsModal(): void {
     this.commandPaletteOpen.set(false);
-    this.shortcutsModalOpen.update((v) => !v);
+    const next = !this.shortcutsModalOpen();
+    this.shortcutsModalOpen.set(next);
+    if (next) {
+      this.sound.play('ui.modalOpen');
+    }
   }
 
   closeShortcutsModal(): void {
@@ -43,11 +51,13 @@ export class LayoutShellService {
   toggleLeftSidebar(): void {
     this.leftSidebarOpen.update((v) => !v);
     this.toggleLeftSidebarTick.update((n) => n + 1);
+    this.sound.play('ui.panelOpen');
   }
 
   toggleRightInspector(): void {
     this.rightInspectorOpen.update((v) => !v);
     this.toggleRightInspectorTick.update((n) => n + 1);
+    this.sound.play('ui.panelOpen');
   }
 
   triggerNewJournalSection(): void {

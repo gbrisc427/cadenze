@@ -1,4 +1,5 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, inject, input, output } from '@angular/core';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 
 export interface SegmentedTabItem {
   id: string;
@@ -34,7 +35,7 @@ export interface SegmentedTabItem {
           type="button"
           role="tab"
           [attr.aria-selected]="tab.id === activeId()"
-          (click)="selectTab.emit(tab.id)"
+          (click)="onSelectTab(tab.id)"
           class="relative z-10 flex cursor-pointer items-center justify-center gap-1.5 rounded-lg font-semibold uppercase outline-none transition-colors duration-[220ms] focus-visible:ring-2 focus-visible:ring-[var(--accent-color)]"
           [class.px-2]="size() === 'sm'"
           [class.py-1.5]="size() === 'sm'"
@@ -58,6 +59,8 @@ export interface SegmentedTabItem {
   `,
 })
 export class SegmentedTabsComponent {
+  private readonly sound = inject(SoundEffectsService);
+
   readonly tabs = input<ReadonlyArray<SegmentedTabItem>>([]);
   readonly activeId = input<string>('');
   readonly size = input<'sm' | 'md'>('md');
@@ -70,6 +73,13 @@ export class SegmentedTabsComponent {
     const idx = this.tabs().findIndex((t) => t.id === this.activeId());
     return idx >= 0 ? idx : 0;
   });
+
+  onSelectTab(id: string): void {
+    if (id !== this.activeId()) {
+      this.sound.play('ui.select');
+    }
+    this.selectTab.emit(id);
+  }
 
   onPointerDown(event: PointerEvent): void {
     this.dragStartX = event.clientX;
@@ -88,6 +98,7 @@ export class SegmentedTabsComponent {
     const nextIdx = dx < 0 ? Math.min(list.length - 1, current + 1) : Math.max(0, current - 1);
     const next = list[nextIdx];
     if (next && next.id !== this.activeId()) {
+      this.sound.play('ui.select');
       this.selectTab.emit(next.id);
     }
   }

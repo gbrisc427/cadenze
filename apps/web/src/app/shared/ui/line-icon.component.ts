@@ -28,7 +28,9 @@ export type LineIconName =
   | 'panel-left'
   | 'panel-right'
   | 'keyboard'
-  | 'book';
+  | 'book'
+  | 'volume-on'
+  | 'volume-off';
 
 /**
  * Iconos minimalistas de trazado inspirados en `icon-sets.iconify.design/line-md`
@@ -244,6 +246,16 @@ export type LineIconName =
         @case ('book') {
           <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z" />
           <path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2.5V5.5Z" />
+        }
+        @case ('volume-on') {
+          <path d="M11 5L6 9H3v6h3l5 4V5Z" />
+          <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+          <path d="M18.5 5.5a9 9 0 0 1 0 13" />
+        }
+        @case ('volume-off') {
+          <path d="M11 5L6 9H3v6h3l5 4V5Z" />
+          <path d="M22 9l-6 6" />
+          <path d="M16 9l6 6" />
         }
       }
     </svg>

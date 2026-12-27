@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import type { HabitDayItem, HabitDefinition } from '@cadenze/shared';
 import { HABIT_GATEWAY } from '../../core/gateways/habit.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
 import { HabitDeleteModalComponent } from './habit-delete-modal.component';
 import {
@@ -161,6 +162,7 @@ import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
 export class HabitPanelComponent implements OnInit {
   private readonly habitGateway = inject(HABIT_GATEWAY);
   readonly i18n = inject(I18nService);
+  private readonly sound = inject(SoundEffectsService);
 
   readonly date = input.required<string>();
   readonly todayDate = input.required<string>();
@@ -260,12 +262,14 @@ export class HabitPanelComponent implements OnInit {
           targetThreshold: payload.targetThreshold,
           unit: payload.unit,
         });
+        this.sound.play('entity.create');
       }
 
       this.closeFormModal();
       await this.reloadAll();
       this.catalogChanged.emit();
     } catch (err) {
+      this.sound.play('action.error');
       const message = err instanceof Error ? err.message : 'Error al guardar el hábito.';
       this.formError.set(message);
     } finally {
@@ -280,23 +284,30 @@ export class HabitPanelComponent implements OnInit {
       date: this.selectedDate(),
       completed,
     });
+    this.sound.play(completed ? 'habit.complete' : 'habit.uncheck');
     this.items.set(result.items);
     this.pulseChanged.emit();
   }
 
   async onLogDiscrete(habitId: string, value: number): Promise<void> {
     this.errorMessage.set(null);
+    const prevCompleted = this.items().find((i) => i.habit.id === habitId)?.entry?.completed ?? false;
     const result = await this.habitGateway.logDay({
       habitId,
       date: this.selectedDate(),
       value,
     });
+    const nextCompleted = result.items.find((i) => i.habit.id === habitId)?.entry?.completed ?? false;
+    if (nextCompleted && !prevCompleted) {
+      this.sound.play('habit.complete');
+    }
     this.items.set(result.items);
     this.pulseChanged.emit();
   }
 
   async onArchiveHabit(habitId: string): Promise<void> {
     await this.habitGateway.archive({ id: habitId });
+    this.sound.play('entity.delete');
     this.pendingDeleteHabit.set(null);
     await this.reloadAll();
     this.catalogChanged.emit();
@@ -304,6 +315,7 @@ export class HabitPanelComponent implements OnInit {
 
   async onDeleteHabitForever(habitId: string): Promise<void> {
     await this.habitGateway.delete({ id: habitId });
+    this.sound.play('entity.delete');
     this.pendingDeleteHabit.set(null);
     await this.reloadAll();
     this.catalogChanged.emit();

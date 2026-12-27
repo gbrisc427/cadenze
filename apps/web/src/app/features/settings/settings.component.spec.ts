@@ -103,6 +103,11 @@ describe('SettingsComponent (TF-I1-03)', () => {
     expect(storedConfig.glassIntensity).toBe(70);
     expect(document.documentElement.dataset['surface']).toBe('glass');
     expect(document.documentElement.style.getPropertyValue('--glass-level')).toBe('0.70');
+
+    await component.toggleSoundEffects();
+    expect(storedConfig.soundEffectsEnabled).toBe(false);
+    await component.commitSoundVolume(40);
+    expect(storedConfig.soundVolume).toBe(40);
   });
 
   it('adjusts glassIntensity progressively via slider DOM events and survives legacy IPC responses', async () => {

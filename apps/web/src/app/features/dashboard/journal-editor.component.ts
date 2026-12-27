@@ -24,6 +24,7 @@ import { Subject, Subscription, debounceTime, distinctUntilChanged } from 'rxjs'
 import { JOURNAL_GATEWAY } from '../../core/gateways/journal.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { MarkdownPreviewService } from '../../core/services/markdown-preview.service';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { VaultStoreService } from '../../core/services/vault-store.service';
 import {
@@ -273,6 +274,7 @@ type PendingAction =
 export class JournalEditorComponent implements OnInit, OnDestroy {
   private readonly journalGateway = inject(JOURNAL_GATEWAY);
   private readonly markdownPreview = inject(MarkdownPreviewService);
+  private readonly sound = inject(SoundEffectsService);
   private readonly userConfigStore = inject(UserConfigStoreService);
   private readonly vaultStore = inject(VaultStoreService);
   readonly i18n = inject(I18nService);
@@ -477,6 +479,7 @@ export class JournalEditorComponent implements OnInit, OnDestroy {
     nextUnlocked.add(this.currentDate());
     this.unlockedPastDates.set(nextUnlocked);
     this.pendingPastAction.set(null);
+    this.sound.play('journal.unlockPast');
 
     if (action.type === 'editBlock') {
       this.activateBlock(action.index);
@@ -579,6 +582,7 @@ export class JournalEditorComponent implements OnInit, OnDestroy {
       referenceDate: this.currentDate(),
     });
     if (!result.canceled && result.outputPath) {
+      this.sound.play('journal.export');
       this.exportNotice.set(
         `${this.i18n.t().journal.exportedNotice} (${result.exportedFiles}): ${result.outputPath}`,
       );
@@ -644,6 +648,7 @@ export class JournalEditorComponent implements OnInit, OnDestroy {
     this.wasRefactored.set(result.wasRefactored);
     this.saveStatus.set('saved');
     this.isDirty = false;
+    this.sound.play('journal.addSection');
     this.datesChanged.emit();
     this.activateBlock(parsedBlocks.length - 1);
   }
@@ -665,6 +670,7 @@ export class JournalEditorComponent implements OnInit, OnDestroy {
     this.sections.set(result.sections);
     this.saveStatus.set('saved');
     this.isDirty = false;
+    this.sound.play('entity.delete');
     this.datesChanged.emit();
   }
 

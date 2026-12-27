@@ -31,6 +31,8 @@ describe('ConfigFsAdapter & UserConfig use-cases', () => {
     expect(readBack?.glassIntensity).toBe(70);
     expect(readBack?.language).toBe('es');
     expect(readBack?.sectionSeparator).toBe(DEFAULT_SECTION_SEPARATOR);
+    expect(readBack?.soundEffectsEnabled).toBe(true);
+    expect(readBack?.soundVolume).toBe(65);
   });
 
   it('updates user preferences partially and rejects invalid accent colors', async () => {
@@ -87,6 +89,18 @@ describe('ConfigFsAdapter & UserConfig use-cases', () => {
 
     await expect(
       updateUserConfig({ glassIntensity: 101 }, appStatePort, configPort),
+    ).rejects.toThrow();
+
+    const muted = await updateUserConfig(
+      { soundEffectsEnabled: false, soundVolume: 30 },
+      appStatePort,
+      configPort,
+    );
+    expect(muted.soundEffectsEnabled).toBe(false);
+    expect(muted.soundVolume).toBe(30);
+
+    await expect(
+      updateUserConfig({ soundVolume: 120 }, appStatePort, configPort),
     ).rejects.toThrow();
   });
 });
