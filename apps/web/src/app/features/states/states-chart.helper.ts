@@ -1,35 +1,21 @@
-import type {
-  StateAnalyticsPoint,
-  StateChartRange,
-  StateDayItem,
-  StateGlobalChartFilter,
-  StateMonthlyStats,
-  StateSortMode,
+import {
+  addDaysUtc,
+  computeStateValueStats,
+  getDaysInMonthUtc as sharedGetDaysInMonthUtc,
+  getMondayOfWeekUtc,
+  pad2,
+  type StateAnalyticsPoint,
+  type StateChartRange,
+  type StateDayItem,
+  type StateGlobalChartFilter,
+  type StateMonthlyStats,
+  type StateSortMode,
 } from '@cadenze/shared';
 
-function pad2(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-export function addDaysUtc(dateKey: string, delta: number): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1));
-  dt.setUTCDate(dt.getUTCDate() + delta);
-  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
-}
+export { addDaysUtc, getMondayOfWeekUtc };
 
 export function getDaysInMonthUtc(year: number, monthIndex1Based: number): number {
-  return new Date(Date.UTC(year, monthIndex1Based, 0)).getUTCDate();
-}
-
-/**
- * Returns the Monday (ISO week start) of the week containing `dateKey`.
- */
-export function getMondayOfWeekUtc(dateKey: string): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1));
-  const offsetFromMonday = (dt.getUTCDay() + 6) % 7;
-  return addDaysUtc(dateKey, -offsetFromMonday);
+  return sharedGetDaysInMonthUtc(year, monthIndex1Based - 1);
 }
 
 /**
@@ -87,33 +73,10 @@ export function computeStatePeriodStats(
   points: ReadonlyArray<StateAnalyticsPoint>,
   decimalPlaces = 0,
 ): StateMonthlyStats {
-  const validValues = points
-    .map((pt) => pt.value)
-    .filter((v): v is number => v !== null && Number.isFinite(v));
-
-  if (validValues.length === 0) {
-    return {
-      recordedDays: 0,
-      average: null,
-      min: null,
-      max: null,
-    };
-  }
-
-  const places = Math.max(0, Math.min(4, decimalPlaces));
-  const valueFactor = 10 ** places;
-  const avgFactor = 10 ** Math.max(1, places);
-
-  const sum = validValues.reduce((acc, v) => acc + v, 0);
-  const min = Math.min(...validValues);
-  const max = Math.max(...validValues);
-
-  return {
-    recordedDays: validValues.length,
-    average: Math.round((sum / validValues.length) * avgFactor) / avgFactor,
-    min: Math.round(min * valueFactor) / valueFactor,
-    max: Math.round(max * valueFactor) / valueFactor,
-  };
+  const validValues = points.map((pt) =>
+    pt.value !== null && Number.isFinite(pt.value) ? pt.value : null,
+  );
+  return computeStateValueStats(validValues, Math.max(0, Math.min(4, decimalPlaces)));
 }
 
 /**
@@ -212,40 +175,4 @@ export function sortStateItems(
       return a.item.state.name.localeCompare(b.item.state.name);
     })
     .map((entry) => entry.item);
-}
-
-/**
- * Reorders `draggedId` to `targetId`'s position within active state IDs.
- */
-export function reorderStateIds(
-  allActiveIds: ReadonlyArray<string>,
-  fullCustomOrder: ReadonlyArray<string>,
-  draggedId: string,
-  targetId: string,
-): string[] {
-  const activeSet = new Set(allActiveIds);
-  const seen = new Set<string>();
-  const baseOrder: string[] = [];
-
-  for (const id of fullCustomOrder) {
-    if (activeSet.has(id) && !seen.has(id)) {
-      baseOrder.push(id);
-      seen.add(id);
-    }
-  }
-  for (const id of allActiveIds) {
-    if (!seen.has(id)) {
-      baseOrder.push(id);
-      seen.add(id);
-    }
-  }
-
-  if (draggedId === targetId) return baseOrder;
-  const fromIdx = baseOrder.indexOf(draggedId);
-  const toIdx = baseOrder.indexOf(targetId);
-  if (fromIdx === -1 || toIdx === -1) return baseOrder;
-
-  const [moved] = baseOrder.splice(fromIdx, 1);
-  baseOrder.splice(toIdx, 0, moved!);
-  return baseOrder;
 }

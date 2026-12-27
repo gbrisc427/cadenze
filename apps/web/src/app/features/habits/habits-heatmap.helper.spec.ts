@@ -9,7 +9,6 @@ import {
   computeCollectiveLevel,
   computeCollectiveStreak,
   computeHabitPeriodMetrics,
-  reorderHabitIds,
   resolveEffectiveHeatmapRange,
   sortHabitItems,
 } from './habits-heatmap.helper';
@@ -216,16 +215,6 @@ describe('habits-heatmap.helper', () => {
     expect(sortHabitItems(items, 'COVERAGE_ASC', [], coverage).map((i) => i.habit.id)).toEqual(['c', 'a', 'b']);
     // Habit 'b' not in custom order -> appended at the end
     expect(sortHabitItems(items, 'CUSTOM', ['c', 'a'], coverage).map((i) => i.habit.id)).toEqual(['c', 'a', 'b']);
-  });
-
-  it('reorders visible habit IDs while preserving hidden habits positions', () => {
-    const all = ['a', 'b', 'c', 'd'];
-    // Suppose 'b' is hidden by a filter, visible are ['a', 'c', 'd']
-    const movedForward = reorderHabitIds(all, ['a', 'c', 'd'], ['a', 'b', 'c', 'd'], 'a', 'd');
-    expect(movedForward).toEqual(['c', 'b', 'd', 'a']);
-
-    const movedBackward = reorderHabitIds(all, ['a', 'c', 'd'], ['a', 'b', 'c', 'd'], 'd', 'a');
-    expect(movedBackward).toEqual(['d', 'b', 'a', 'c']);
   });
 
   it('counts WEEKLY and MONTHLY habits as completed across their entire elapsed period in collective heatmap', () => {

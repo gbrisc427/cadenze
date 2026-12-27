@@ -77,7 +77,7 @@ import { WakeSliderComponent } from '../../shared/ui/wake-slider.component';
           <button
             type="button"
             (click)="edit.emit()"
-            title="Edit"
+            [title]="i18n.t().states.editState"
             class="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
           >
             <app-line-icon name="edit" [size]="13" />
@@ -86,7 +86,7 @@ import { WakeSliderComponent } from '../../shared/ui/wake-slider.component';
             type="button"
             data-testid="state-remove-btn"
             (click)="remove.emit()"
-            title="Archive / Delete"
+            [title]="i18n.t().states.archiveAction"
             class="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
           >
             <app-line-icon name="trash" [size]="13" />

@@ -324,12 +324,9 @@ export class JournalEditorComponent implements OnInit, OnDestroy {
 
   readonly charCount = computed(() => this.rawMarkdown().length);
 
-  readonly vaultDisplayName = computed(() => {
-    const path = this.vaultStore.vaultPath();
-    if (!path) return this.i18n.t().journal.vaultLabel;
-    const parts = path.split(/[/\\]/).filter(Boolean);
-    return parts[parts.length - 1] ?? path;
-  });
+  readonly vaultDisplayName = computed(
+    () => this.vaultStore.vaultName() || this.i18n.t().journal.vaultLabel,
+  );
 
   private readonly autosave$ = new Subject<string>();
   private autosaveSub?: Subscription;

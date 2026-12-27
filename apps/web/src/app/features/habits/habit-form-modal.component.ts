@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import type {
   HabitDefinition,
@@ -7,6 +8,7 @@ import type {
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
+import { ModalDialogComponent } from '../../shared/ui/modal-dialog.component';
 import { clampHeatmapRangeForRecurrence } from './habits-heatmap.helper';
 
 export interface HabitFormPayload {
@@ -22,14 +24,20 @@ export interface HabitFormPayload {
 @Component({
   selector: 'app-habit-form-modal',
   standalone: true,
-  imports: [FloatingInputComponent],
+  imports: [NgTemplateOutlet, FloatingInputComponent, ModalDialogComponent],
   template: `
-    @if (inline()) {
+    <ng-template #formBody>
       <form
         novalidate
-        class="space-y-3.5 pt-1"
+        [class]="inline() ? 'space-y-3.5 pt-1' : 'space-y-4'"
         (submit)="$event.preventDefault(); onSubmit()"
       >
+        @if (!inline()) {
+          <h3 class="text-sm font-bold text-[var(--text-primary)]">
+            {{ habit() ? i18n.t().habits.editHabit : i18n.t().habits.newHabit }}
+          </h3>
+        }
+
         <app-floating-input
           [label]="i18n.t().habits.nameLabel"
           [value]="name()"
@@ -37,13 +45,13 @@ export interface HabitFormPayload {
           (valueChange)="name.set($event)"
         />
 
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-2 gap-3">
           <label class="block space-y-1">
             <span class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().habits.modalityLabel }}</span>
             <select
               [value]="modality()"
               (change)="setModality(readValue($event))"
-              class="glass-input w-full rounded-lg px-2 py-2 text-xs text-[var(--text-primary)] outline-none"
+              class="glass-input w-full rounded-lg px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
             >
               <option value="BOOLEAN">{{ i18n.t().habits.booleanOption }}</option>
               <option value="DISCRETE">{{ i18n.t().habits.discreteOption }}</option>
@@ -55,7 +63,7 @@ export interface HabitFormPayload {
             <select
               [value]="recurrence()"
               (change)="setRecurrence(readValue($event))"
-              class="glass-input w-full rounded-lg px-2 py-2 text-xs text-[var(--text-primary)] outline-none"
+              class="glass-input w-full rounded-lg px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
             >
               <option value="DAILY">{{ i18n.t().habits.dailyOption }}</option>
               <option value="WEEKLY">{{ i18n.t().habits.weeklyOption }}</option>
@@ -65,7 +73,7 @@ export interface HabitFormPayload {
         </div>
 
         @if (modality() === 'DISCRETE') {
-          <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <div class="grid grid-cols-2 gap-3 pt-1">
             <app-floating-input
               [label]="thresholdLabelForRecurrence()"
               type="number"
@@ -84,8 +92,24 @@ export interface HabitFormPayload {
           </div>
         }
 
+        @if (!inline() && habit()) {
+          <label class="block space-y-1">
+            <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.heatmapRangeLabel }}</span>
+            <select
+              data-testid="habit-heatmap-range-select"
+              [value]="heatmapRange()"
+              (change)="setHeatmapRange(readValue($event))"
+              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+            >
+              <option value="WEEK" [disabled]="recurrence() !== 'DAILY'">{{ i18n.t().habits.rangeWeek }}</option>
+              <option value="MONTH" [disabled]="recurrence() === 'MONTHLY'">{{ i18n.t().habits.rangeMonth }}</option>
+              <option value="YEAR">{{ i18n.t().habits.rangeYear }}</option>
+            </select>
+          </label>
+        }
+
         @if (error() || externalError()) {
-          <p class="rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]">
+          <p class="rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-1.5 text-[11px] text-[var(--text-primary)]">
             {{ error() || externalError() }}
           </p>
         }
@@ -94,7 +118,7 @@ export interface HabitFormPayload {
           <button
             type="button"
             (click)="cancel.emit()"
-            class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] px-3.5 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           >
             {{ i18n.t().habits.cancel }}
           </button>
@@ -108,116 +132,14 @@ export interface HabitFormPayload {
           </button>
         </div>
       </form>
+    </ng-template>
+
+    @if (inline()) {
+      <ng-container *ngTemplateOutlet="formBody" />
     } @else {
-      <div
-        class="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-        (click)="cancel.emit()"
-      >
-        <form
-          novalidate
-          class="glass-modal animate-popover w-full max-w-md space-y-4 rounded-2xl p-5"
-          (click)="$event.stopPropagation()"
-          (submit)="$event.preventDefault(); onSubmit()"
-        >
-          <h3 class="text-sm font-bold text-[var(--text-primary)]">
-            {{ habit() ? i18n.t().habits.editHabit : i18n.t().habits.newHabit }}
-          </h3>
-
-          <app-floating-input
-            [label]="i18n.t().habits.nameLabel"
-            [value]="name()"
-            [placeholder]="i18n.t().habits.namePlaceholder"
-            (valueChange)="name.set($event)"
-          />
-
-          <div class="grid grid-cols-2 gap-3">
-            <label class="block space-y-1">
-              <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.modalityLabel }}</span>
-              <select
-                [value]="modality()"
-                (change)="setModality(readValue($event))"
-                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-              >
-                <option value="BOOLEAN">{{ i18n.t().habits.booleanOption }}</option>
-                <option value="DISCRETE">{{ i18n.t().habits.discreteOption }}</option>
-              </select>
-            </label>
-
-            <label class="block space-y-1">
-              <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.recurrenceLabel }}</span>
-              <select
-                [value]="recurrence()"
-                (change)="setRecurrence(readValue($event))"
-                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-              >
-                <option value="DAILY">{{ i18n.t().habits.dailyOption }}</option>
-                <option value="WEEKLY">{{ i18n.t().habits.weeklyOption }}</option>
-                <option value="MONTHLY">{{ i18n.t().habits.monthlyOption }}</option>
-              </select>
-            </label>
-          </div>
-
-          @if (modality() === 'DISCRETE') {
-            <div class="grid grid-cols-2 gap-3 pt-1">
-              <app-floating-input
-                [label]="thresholdLabelForRecurrence()"
-                type="number"
-                [min]="1"
-                [monoValue]="true"
-                [value]="targetThreshold()"
-                (valueChange)="targetThreshold.set($event)"
-              />
-
-              <app-floating-input
-                [label]="i18n.t().habits.unitLabel"
-                [value]="unit()"
-                [placeholder]="i18n.t().habits.unitPlaceholder"
-                (valueChange)="unit.set($event)"
-              />
-            </div>
-          }
-
-          @if (habit()) {
-            <label class="block space-y-1">
-              <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().habits.heatmapRangeLabel }}</span>
-              <select
-                data-testid="habit-heatmap-range-select"
-                [value]="heatmapRange()"
-                (change)="setHeatmapRange(readValue($event))"
-                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-              >
-                <option value="WEEK" [disabled]="recurrence() !== 'DAILY'">{{ i18n.t().habits.rangeWeek }}</option>
-                <option value="MONTH" [disabled]="recurrence() === 'MONTHLY'">{{ i18n.t().habits.rangeMonth }}</option>
-                <option value="YEAR">{{ i18n.t().habits.rangeYear }}</option>
-              </select>
-            </label>
-          }
-
-          @if (error() || externalError()) {
-            <p class="rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-1.5 text-[11px] text-[var(--text-primary)]">
-              {{ error() || externalError() }}
-            </p>
-          }
-
-          <div class="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
-              (click)="cancel.emit()"
-              class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] px-3.5 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-            >
-              {{ i18n.t().habits.cancel }}
-            </button>
-            <button
-              type="submit"
-              [disabled]="saving()"
-              style="background-color: var(--accent-color); color: var(--bg-primary)"
-              class="cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-bold hover:opacity-90 disabled:opacity-50"
-            >
-              {{ i18n.t().habits.save }}
-            </button>
-          </div>
-        </form>
-      </div>
+      <app-modal-dialog maxWidthClass="max-w-md" (backdropClick)="cancel.emit()">
+        <ng-container *ngTemplateOutlet="formBody" />
+      </app-modal-dialog>
     }
   `,
 })

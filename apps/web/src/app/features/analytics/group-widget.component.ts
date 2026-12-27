@@ -8,32 +8,9 @@ import type {
   StateDayItem,
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
-import { LineIconComponent, type LineIconName } from '../../shared/ui/line-icon.component';
-
-interface ResolvedMemberView {
-  key: string;
-  entityType: 'habit' | 'state' | 'goal';
-  entityId: string;
-  icon: LineIconName;
-  name: string;
-  metricText: string;
-  progressPct: number;
-  isDoneToday: boolean;
-  isHabitBool: boolean;
-  isHabitDiscrete: boolean;
-  habitCompleted: boolean;
-  habitValue: number;
-  habitThreshold: number;
-  stateValue: number | null;
-  stateMin: number;
-  stateMax: number;
-  stateStep: number;
-  stateDecimals: number;
-  goalNextMilestoneId: string | null;
-}
-
-const RING_RADIUS = 13;
-const RING_CIRC = 2 * Math.PI * RING_RADIUS;
+import { LineIconComponent } from '../../shared/ui/line-icon.component';
+import { ProgressRingComponent } from '../../shared/ui/progress-ring.component';
+import { resolveGroupMembers, type ResolvedGroupMemberView } from './group-members.helper';
 
 /**
  * Conjuntos editoriales cohesionados (sin sub-tarjetas recargadas ni scroll interno):
@@ -43,7 +20,7 @@ const RING_CIRC = 2 * Math.PI * RING_RADIUS;
 @Component({
   selector: 'app-group-widget',
   standalone: true,
-  imports: [LineIconComponent],
+  imports: [LineIconComponent, ProgressRingComponent],
   host: { class: '@container flex min-h-0 flex-1 flex-col overflow-hidden' },
   template: `
     @if (resolvedMembers().length === 0) {
@@ -55,21 +32,11 @@ const RING_CIRC = 2 * Math.PI * RING_RADIUS;
       <div class="flex min-h-0 flex-1 flex-col justify-between gap-2.5 overflow-hidden">
         <div class="flex shrink-0 items-center gap-3">
           <div class="relative flex h-9 w-9 shrink-0 items-center justify-center">
-            <svg viewBox="0 0 34 34" class="h-9 w-9 -rotate-90">
-              <circle cx="17" cy="17" [attr.r]="ringRadius" fill="none" stroke="rgba(238,227,225,0.12)" stroke-width="3.5" />
-              <circle
-                cx="17"
-                cy="17"
-                [attr.r]="ringRadius"
-                fill="none"
-                stroke="var(--accent-color)"
-                stroke-width="3.5"
-                stroke-linecap="round"
-                [attr.stroke-dasharray]="ringCirc"
-                [attr.stroke-dashoffset]="ringDashOffset()"
-                class="transition-[stroke-dashoffset] duration-300"
-              />
-            </svg>
+            <app-progress-ring
+              [progress]="aggregatePercent()"
+              [size]="34"
+              [strokeWidth]="3.5"
+            />
             <span class="absolute font-mono text-[9px] font-bold text-[var(--text-primary)]">
               {{ aggregatePercent() }}%
             </span>
@@ -231,8 +198,6 @@ const RING_CIRC = 2 * Math.PI * RING_RADIUS;
 export class GroupWidgetComponent {
   readonly i18n = inject(I18nService);
   protected readonly Math = Math;
-  readonly ringRadius = RING_RADIUS;
-  readonly ringCirc = RING_CIRC;
 
   readonly mode = input<'summary' | 'actions'>('summary');
   readonly members = input<ReadonlyArray<AnalyticsGroupMember>>([]);
@@ -253,112 +218,16 @@ export class GroupWidgetComponent {
     completed: boolean;
   }>();
 
-  readonly resolvedMembers = computed((): ResolvedMemberView[] => {
-    const habitDayMap = new Map(this.habitDays().map((h) => [h.habit.id, h]));
-    const habitSummaryMap = new Map(this.habitSummaries().map((h) => [h.habit.id, h]));
-    const stateDayMap = new Map(this.stateDays().map((s) => [s.state.id, s]));
-    const stateSeriesMap = new Map(this.stateSeries().map((s) => [s.state.id, s]));
-    const goalMap = new Map(this.goals().map((g) => [g.goal.id, g]));
-
-    const views: ResolvedMemberView[] = [];
-    for (const member of this.members()) {
-      if (member.entityType === 'habit') {
-        const day = habitDayMap.get(member.entityId);
-        const summary = habitSummaryMap.get(member.entityId);
-        const def = day?.habit ?? summary?.habit;
-        if (!def) continue;
-        const completed = day?.periodProgress?.completed ?? day?.entry?.completed ?? false;
-        const val =
-          def.recurrence !== 'DAILY'
-            ? (day?.periodProgress?.currentValue ?? day?.entry?.value ?? 0)
-            : (day?.entry?.value ?? 0);
-        const threshold = def.targetThreshold || 1;
-        const pct = def.modality === 'BOOLEAN'
-          ? (completed ? 100 : 0)
-          : Math.min(100, Math.round((val / threshold) * 100));
-        views.push({
-          key: `habit:${def.id}`,
-          entityType: 'habit',
-          entityId: def.id,
-          icon: 'habits',
-          name: def.name,
-          metricText: def.modality === 'BOOLEAN'
-            ? (completed ? '✓' : `${summary?.currentStreak ?? 0}d`)
-            : `${val}/${threshold}`,
-          progressPct: pct,
-          isDoneToday: completed,
-          isHabitBool: def.modality === 'BOOLEAN',
-          isHabitDiscrete: def.modality === 'DISCRETE',
-          habitCompleted: completed,
-          habitValue: val,
-          habitThreshold: threshold,
-          stateValue: null,
-          stateMin: 0,
-          stateMax: 10,
-          stateStep: 1,
-          stateDecimals: 0,
-          goalNextMilestoneId: null,
-        });
-      } else if (member.entityType === 'state') {
-        const day = stateDayMap.get(member.entityId);
-        const series = stateSeriesMap.get(member.entityId);
-        const def = day?.state ?? series?.state;
-        if (!def) continue;
-        const value = day?.entry?.value ?? null;
-        const decimals = Math.max(0, Math.min(4, def.decimalPlaces ?? 0));
-        const step = 1 / 10 ** decimals;
-        const span = Math.max(0.0001, def.maxScale - def.minScale);
-        const pct = value === null ? 0 : Math.max(0, Math.min(100, Math.round(((value - def.minScale) / span) * 100)));
-        views.push({
-          key: `state:${def.id}`,
-          entityType: 'state',
-          entityId: def.id,
-          icon: 'states',
-          name: def.name,
-          metricText: value === null ? '—' : value.toFixed(decimals),
-          progressPct: pct,
-          isDoneToday: value !== null,
-          isHabitBool: false,
-          isHabitDiscrete: false,
-          habitCompleted: false,
-          habitValue: 0,
-          habitThreshold: 1,
-          stateValue: value,
-          stateMin: def.minScale,
-          stateMax: def.maxScale,
-          stateStep: step,
-          stateDecimals: decimals,
-          goalNextMilestoneId: null,
-        });
-      } else {
-        const g = goalMap.get(member.entityId);
-        if (!g) continue;
-        const nextMs = g.goal.milestones.find((ms) => !ms.completed) ?? null;
-        views.push({
-          key: `goal:${g.goal.id}`,
-          entityType: 'goal',
-          entityId: g.goal.id,
-          icon: 'goals',
-          name: g.goal.title,
-          metricText: `${Math.round(g.overallProgress)}%`,
-          progressPct: Math.round(g.overallProgress),
-          isDoneToday: g.overallProgress >= 100,
-          isHabitBool: false,
-          isHabitDiscrete: false,
-          habitCompleted: false,
-          habitValue: 0,
-          habitThreshold: 1,
-          stateValue: null,
-          stateMin: 0,
-          stateMax: 10,
-          stateStep: 1,
-          stateDecimals: 0,
-          goalNextMilestoneId: nextMs?.id ?? null,
-        });
-      }
-    }
-    return views;
-  });
+  readonly resolvedMembers = computed((): ResolvedGroupMemberView[] =>
+    resolveGroupMembers({
+      members: this.members(),
+      habitDays: this.habitDays(),
+      habitSummaries: this.habitSummaries(),
+      stateDays: this.stateDays(),
+      stateSeries: this.stateSeries(),
+      goals: this.goals(),
+    }),
+  );
 
   readonly doneCount = computed(() =>
     this.resolvedMembers().filter((m) => m.isDoneToday).length,
@@ -369,11 +238,6 @@ export class GroupWidgetComponent {
     if (list.length === 0) return 0;
     const sum = list.reduce((acc, m) => acc + m.progressPct, 0);
     return Math.round(sum / list.length);
-  });
-
-  readonly ringDashOffset = computed(() => {
-    const pct = Math.max(0, Math.min(100, this.aggregatePercent()));
-    return RING_CIRC * (1 - pct / 100);
   });
 
   readonly maxVisible = computed(() => {
@@ -395,7 +259,7 @@ export class GroupWidgetComponent {
     Math.max(0, this.resolvedMembers().length - this.maxVisible()),
   );
 
-  stepState(member: ResolvedMemberView, dir: -1 | 1): void {
+  stepState(member: ResolvedGroupMemberView, dir: -1 | 1): void {
     const base = member.stateValue ?? Math.round((member.stateMin + member.stateMax) / 2);
     const factor = 10 ** member.stateDecimals;
     const next = Math.max(

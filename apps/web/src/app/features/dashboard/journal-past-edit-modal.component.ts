@@ -1,19 +1,18 @@
 import { Component, inject, input, output } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { ModalDialogComponent } from '../../shared/ui/modal-dialog.component';
 
 @Component({
   selector: 'app-journal-past-edit-modal',
   standalone: true,
+  imports: [ModalDialogComponent],
   template: `
-    <div
-      data-testid="past-edit-modal"
-      class="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-      (click)="cancel.emit()"
+    <app-modal-dialog
+      testId="past-edit-modal"
+      maxWidthClass="max-w-md"
+      (backdropClick)="cancel.emit()"
     >
-      <div
-        class="glass-modal animate-popover w-full max-w-md space-y-4 rounded-2xl p-6"
-        (click)="$event.stopPropagation()"
-      >
+      <div class="space-y-4">
         <div class="space-y-1.5">
           <div class="font-mono text-[11px] uppercase tracking-wider text-amber-300/90">
             {{ date() }} · {{ i18n.t().journal.readOnlyBadge }}
@@ -46,7 +45,7 @@ import { I18nService } from '../../core/i18n/i18n.service';
           </button>
         </div>
       </div>
-    </div>
+    </app-modal-dialog>
   `,
 })
 export class JournalPastEditModalComponent {

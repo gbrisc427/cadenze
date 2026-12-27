@@ -57,6 +57,7 @@ export class PointerReorderController {
     currentVisibleIds: ReadonlyArray<string>,
     containerEl: HTMLElement | null | undefined,
     onCommit: (nextVisibleOrder: string[]) => void,
+    hooks?: { onDragStart?: () => void; onDragEnd?: (changed: boolean) => void },
   ): void {
     if (event.button !== 0 || !containerEl) return;
 
@@ -80,6 +81,7 @@ export class PointerReorderController {
         started = true;
         this.draggingId.set(id);
         this.liveOrder.set([...initialOrder]);
+        hooks?.onDragStart?.();
         prevUserSelect = document.body.style.userSelect;
         prevCursor = document.body.style.cursor;
         document.body.style.userSelect = 'none';
@@ -122,11 +124,17 @@ export class PointerReorderController {
 
       this.destroy();
 
-      if (
+      const changed = Boolean(
         wasStarted &&
-        finalOrder &&
-        finalOrder.some((value, idx) => value !== initialOrder[idx])
-      ) {
+          finalOrder &&
+          finalOrder.some((value, idx) => value !== initialOrder[idx]),
+      );
+
+      if (wasStarted) {
+        hooks?.onDragEnd?.(changed);
+      }
+
+      if (changed && finalOrder) {
         onCommit(finalOrder);
       }
     };

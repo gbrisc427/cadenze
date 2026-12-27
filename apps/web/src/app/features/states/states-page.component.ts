@@ -1,15 +1,17 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
-import type {
-  StateAnalyticsSeries,
-  StateChartRange,
-  StateDayItem,
-  StateDefinition,
-  StateGlobalChartFilter,
-  StateSortMode,
+import {
+  formatLocalDateKey,
+  type StateAnalyticsSeries,
+  type StateChartRange,
+  type StateDayItem,
+  type StateDefinition,
+  type StateGlobalChartFilter,
+  type StateSortMode,
 } from '@cadenze/shared';
 import { ANALYTICS_GATEWAY } from '../../core/gateways/analytics.gateway';
 import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 import { FilterSelectComponent, type FilterSelectOption } from '../../shared/ui/filter-select.component';
@@ -26,10 +28,6 @@ import {
   resolveEffectiveStateChartRange,
   sortStateItems,
 } from './states-chart.helper';
-
-function formatDateKey(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 @Component({
   selector: 'app-states-page',
@@ -226,9 +224,10 @@ export class StatesPageComponent implements OnInit, OnDestroy {
   private readonly analyticsGateway = inject(ANALYTICS_GATEWAY);
   private readonly userConfigStore = inject(UserConfigStoreService);
   readonly i18n = inject(I18nService);
+  private readonly sound = inject(SoundEffectsService);
   readonly reorder = new PointerReorderController();
 
-  readonly todayDate = formatDateKey(new Date());
+  readonly todayDate = formatLocalDateKey(new Date());
   readonly selectedDate = signal(this.todayDate);
 
   readonly items = signal<StateDayItem[]>([]);
@@ -378,9 +377,19 @@ export class StatesPageComponent implements OnInit, OnDestroy {
 
   onCardPointerDown(event: PointerEvent, stateId: string): void {
     const visibleIds = this.sortedItems().map((i) => i.state.id);
-    this.reorder.start(event, stateId, visibleIds, this.statesListRef?.nativeElement, (nextVisible) => {
-      void this.commitStateOrder(nextVisible);
-    });
+    this.reorder.start(
+      event,
+      stateId,
+      visibleIds,
+      this.statesListRef?.nativeElement,
+      (nextVisible) => {
+        void this.commitStateOrder(nextVisible);
+      },
+      {
+        onDragStart: () => this.sound.play('drag.start'),
+        onDragEnd: () => this.sound.play('drag.drop'),
+      },
+    );
   }
 
   private async commitStateOrder(reorderedVisibleIds: string[]): Promise<void> {
@@ -427,8 +436,10 @@ export class StatesPageComponent implements OnInit, OnDestroy {
         value,
       });
       this.items.set(result.items);
+      this.sound.play(value === null ? 'state.clear' : 'state.record');
       await this.loadAnalytics();
     } catch (err) {
+      this.sound.play('action.error');
       const msg = err instanceof Error ? err.message : '';
       this.errorMessage.set(
         msg.includes('INVALID_STATE_VALUE')
@@ -480,10 +491,12 @@ export class StatesPageComponent implements OnInit, OnDestroy {
           decimalPlaces: payload.decimalPlaces,
           unit: payload.unit,
         });
+        this.sound.play('entity.create');
       }
       this.closeFormModal();
       await this.reloadAll();
     } catch (err) {
+      this.sound.play('action.error');
       this.formError.set(err instanceof Error ? err.message : String(err));
     } finally {
       this.formSaving.set(false);
@@ -492,12 +505,14 @@ export class StatesPageComponent implements OnInit, OnDestroy {
 
   async onArchiveState(stateId: string): Promise<void> {
     await this.stateGateway.archive({ id: stateId });
+    this.sound.play('entity.delete');
     this.pendingDeleteState.set(null);
     await this.reloadAll();
   }
 
   async onDeleteStateForever(stateId: string): Promise<void> {
     await this.stateGateway.delete({ id: stateId });
+    this.sound.play('entity.delete');
     this.pendingDeleteState.set(null);
     await this.reloadAll();
   }

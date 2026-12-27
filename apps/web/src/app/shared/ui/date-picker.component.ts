@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 import { LineIconComponent } from './line-icon.component';
 
 interface CalendarDayCell {
@@ -250,6 +251,7 @@ function addDaysUtc(dateKey: string, delta: number): string {
 })
 export class DatePickerComponent {
   private readonly elementRef = inject(ElementRef<HTMLElement>);
+  private readonly sound = inject(SoundEffectsService);
   readonly i18n = inject(I18nService);
 
   readonly value = input<string>('');
@@ -364,22 +366,26 @@ export class DatePickerComponent {
     const dt = new Date(Date.UTC(this.viewYear(), this.viewMonth() + delta, 1));
     this.viewYear.set(dt.getUTCFullYear());
     this.viewMonth.set(dt.getUTCMonth());
+    this.sound.play('ui.select');
   }
 
   selectMonth(monthIndex: number): void {
     this.viewMonth.set(monthIndex);
     this.mode.set('days');
+    this.sound.play('ui.select');
   }
 
   stepDay(delta: number): void {
     const base = this.value() || this.todayDate;
     const next = addDaysUtc(base, delta);
     if (this.isDateDisabled(next)) return;
+    this.sound.play('ui.select');
     this.valueChange.emit(next);
   }
 
   selectDate(date: string): void {
     if (this.isDateDisabled(date)) return;
+    this.sound.play('ui.select');
     this.valueChange.emit(date);
     this.open.set(false);
   }

@@ -3,8 +3,8 @@ import type { GoalStatus } from '../schemas/goal.schema';
 /** Mapa de transiciones permitidas en la máquina de 4 estados de Metas (RF-MET-03). */
 export const ALLOWED_GOAL_TRANSITIONS: Record<GoalStatus, ReadonlyArray<GoalStatus>> = {
   DRAFT: ['ACTIVE', 'ABANDONED'],
-  ACTIVE: ['COMPLETED', 'ABANDONED', 'DRAFT'],
-  COMPLETED: ['ACTIVE', 'DRAFT'],
+  ACTIVE: ['DRAFT', 'ABANDONED'],
+  COMPLETED: ['DRAFT'],
   ABANDONED: ['ACTIVE', 'DRAFT'],
 };
 

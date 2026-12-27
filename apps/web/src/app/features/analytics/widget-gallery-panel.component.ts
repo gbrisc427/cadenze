@@ -1,9 +1,11 @@
 import { Component, HostListener, computed, inject, input, output, signal } from '@angular/core';
 import type { AnalyticsWidgetChartType } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { UiPreferencesStorageService } from '../../core/services/ui-preferences-storage.service';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
 import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
 import { getWidgetSpec } from './analytics-widget-specs';
+import { ORDERED_WIDGET_TYPES, getWidgetTypeLabel } from './analytics-widget.registry';
 
 const MIN_GALLERY_WIDTH = 340;
 const MAX_GALLERY_WIDTH = 560;
@@ -11,14 +13,6 @@ const GALLERY_WIDTH_STORAGE_KEY = 'cadenze:analytics-gallery-width';
 
 function clampGalleryWidth(width: number): number {
   return Math.max(MIN_GALLERY_WIDTH, Math.min(MAX_GALLERY_WIDTH, Math.round(width)));
-}
-
-function loadInitialGalleryWidth(): number {
-  if (typeof localStorage === 'undefined') {
-    return MIN_GALLERY_WIDTH;
-  }
-  const raw = Number(localStorage.getItem(GALLERY_WIDTH_STORAGE_KEY));
-  return Number.isFinite(raw) && raw > 0 ? clampGalleryWidth(raw) : MIN_GALLERY_WIDTH;
 }
 
 type GalleryFilter = 'all' | 'interactive' | 'readonly';
@@ -29,21 +23,6 @@ interface GalleryEntry {
   sizeLabel: string;
   interactive: boolean;
 }
-
-const ORDERED_TYPES: ReadonlyArray<AnalyticsWidgetChartType> = [
-  'todo',
-  'rings',
-  'kpi',
-  'bar',
-  'heatmap',
-  'area',
-  'stacked-bar',
-  'goal-card',
-  'habit-card',
-  'state-card',
-  'group-summary',
-  'group-actions',
-];
 
 /**
  * Galeria lateral derecha desplegable para arrastrar los 10 widgets
@@ -291,7 +270,11 @@ export class WidgetGalleryPanelComponent {
   readonly close = output<void>();
 
   readonly filter = signal<GalleryFilter>('all');
-  readonly panelWidth = signal<number>(loadInitialGalleryWidth());
+  private readonly storage = inject(UiPreferencesStorageService);
+
+  readonly panelWidth = signal<number>(
+    clampGalleryWidth(this.storage.getNumber(GALLERY_WIDTH_STORAGE_KEY) ?? MIN_GALLERY_WIDTH),
+  );
   readonly isResizing = signal(false);
   readonly minGalleryWidth = MIN_GALLERY_WIDTH;
   readonly maxGalleryWidth = MAX_GALLERY_WIDTH;
@@ -307,27 +290,12 @@ export class WidgetGalleryPanelComponent {
   ]);
 
   readonly entries = computed((): GalleryEntry[] => {
-    const t = this.i18n.t().analytics;
-    const labels: Record<AnalyticsWidgetChartType, string> = {
-      todo: t.chartTodo,
-      rings: t.chartRings,
-      kpi: t.chartKpi,
-      bar: t.chartBar,
-      heatmap: t.chartHeatmap,
-      area: t.chartArea,
-      'stacked-bar': t.chartStacked,
-      'goal-card': t.chartGoalCard,
-      'habit-card': t.chartHabitCard,
-      'state-card': t.chartStateCard,
-      'group-summary': t.chartGroupSummary,
-      'group-actions': t.chartGroupActions,
-    };
-
-    return ORDERED_TYPES.map((chartType) => {
+    const dict = this.i18n.t();
+    return ORDERED_WIDGET_TYPES.map((chartType) => {
       const spec = getWidgetSpec(chartType);
       return {
         chartType,
-        label: labels[chartType],
+        label: getWidgetTypeLabel(chartType, dict),
         sizeLabel: `${spec.defaultSize.colSpan}×${spec.defaultSize.rowSpan}`,
         interactive: spec.interactive,
       };
@@ -363,9 +331,7 @@ export class WidgetGalleryPanelComponent {
 
   resetWidth(): void {
     this.panelWidth.set(MIN_GALLERY_WIDTH);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(GALLERY_WIDTH_STORAGE_KEY, String(MIN_GALLERY_WIDTH));
-    }
+    this.storage.setItem(GALLERY_WIDTH_STORAGE_KEY, String(MIN_GALLERY_WIDTH));
   }
 
   @HostListener('window:pointermove', ['$event'])
@@ -380,8 +346,6 @@ export class WidgetGalleryPanelComponent {
   onWindowPointerUp(): void {
     if (!this.isResizing()) return;
     this.isResizing.set(false);
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(GALLERY_WIDTH_STORAGE_KEY, String(this.panelWidth()));
-    }
+    this.storage.setItem(GALLERY_WIDTH_STORAGE_KEY, String(this.panelWidth()));
   }
 }

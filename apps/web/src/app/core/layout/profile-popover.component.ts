@@ -1,9 +1,9 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { PRESET_ACCENT_COLORS, type Language } from '@cadenze/shared';
-import { I18nService } from '../../core/i18n/i18n.service';
-import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts.service';
-import { LineIconComponent } from './line-icon.component';
-import { UserAvatarComponent } from './user-avatar.component';
+import { I18nService } from '../i18n/i18n.service';
+import { KeyboardShortcutsService } from '../services/keyboard-shortcuts.service';
+import { LineIconComponent } from '../../shared/ui/line-icon.component';
+import { UserAvatarComponent } from '../../shared/ui/user-avatar.component';
 
 @Component({
   selector: 'app-profile-popover',

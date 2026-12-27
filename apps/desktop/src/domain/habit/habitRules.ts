@@ -1,12 +1,23 @@
-import type {
-  HabitDayEntry,
-  HabitDefinition,
-  HabitMonthlyBucket,
-  HabitMonthlyStats,
-  HabitPeriodProgress,
-  HabitRecurrence,
-  HabitStreakUnit,
+import {
+  addDaysUtc,
+  assertDateNotFuture,
+  getDaysInMonthFromKey,
+  getIsoWeekKeyUtc,
+  getMondayOfWeekUtc,
+  pad2,
+  type HabitDayEntry,
+  type HabitDefinition,
+  type HabitMonthlyBucket,
+  type HabitMonthlyStats,
+  type HabitPeriodProgress,
+  type HabitRecurrence,
 } from '@cadenze/shared';
+import {
+  HABIT_RECURRENCE_STRATEGIES,
+  type HabitPeriodBounds,
+} from './habitRecurrenceStrategies';
+
+export { addDaysUtc, getIsoWeekKeyUtc, getMondayOfWeekUtc, type HabitPeriodBounds };
 
 export interface HabitLogInput {
   completed?: boolean;
@@ -18,78 +29,11 @@ export interface HabitDateEntryInput {
   value: number;
 }
 
-export interface HabitPeriodBounds {
-  periodKey: string;
-  periodStart: string;
-  periodEnd: string;
-  streakUnit: HabitStreakUnit;
-}
-
-function pad2(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-export function addDaysUtc(dateKey: string, delta: number): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1));
-  dt.setUTCDate(dt.getUTCDate() + delta);
-  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
-}
-
-export function getMondayOfWeekUtc(dateKey: string): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1));
-  const offsetFromMonday = (dt.getUTCDay() + 6) % 7;
-  return addDaysUtc(dateKey, -offsetFromMonday);
-}
-
-/**
- * Devuelve la clave ISO `YYYY-Www` usando la regla del jueves para transiciones de anio.
- */
-export function getIsoWeekKeyUtc(dateKey: string): string {
-  const monday = getMondayOfWeekUtc(dateKey);
-  const thursdayKey = addDaysUtc(monday, 3);
-  const [ty, tm, td] = thursdayKey.split('-').map(Number);
-  const thursday = new Date(Date.UTC(ty ?? 2026, (tm ?? 1) - 1, td ?? 1));
-  const jan4 = new Date(Date.UTC(ty ?? 2026, 0, 4));
-  const jan4MondayOffset = (jan4.getUTCDay() + 6) % 7;
-  const week1Monday = new Date(jan4.getTime() - jan4MondayOffset * 86_400_000);
-  const diffDays = Math.round((thursday.getTime() - week1Monday.getTime()) / 86_400_000);
-  const weekNum = Math.floor(diffDays / 7) + 1;
-  return `${ty}-W${pad2(weekNum)}`;
-}
-
 export function getPeriodBoundsUtc(
   recurrence: HabitRecurrence,
   date: string,
 ): HabitPeriodBounds {
-  if (recurrence === 'DAILY') {
-    return {
-      periodKey: date,
-      periodStart: date,
-      periodEnd: date,
-      streakUnit: 'd',
-    };
-  }
-
-  if (recurrence === 'WEEKLY') {
-    const monday = getMondayOfWeekUtc(date);
-    return {
-      periodKey: getIsoWeekKeyUtc(date),
-      periodStart: monday,
-      periodEnd: addDaysUtc(monday, 6),
-      streakUnit: 'w',
-    };
-  }
-
-  const month = date.slice(0, 7);
-  const days = getDaysInMonth(month);
-  return {
-    periodKey: month,
-    periodStart: `${month}-01`,
-    periodEnd: `${month}-${pad2(days)}`,
-    streakUnit: 'm',
-  };
+  return HABIT_RECURRENCE_STRATEGIES[recurrence].getPeriodBoundsUtc(date);
 }
 
 export function stepPeriodStartUtc(
@@ -97,15 +41,7 @@ export function stepPeriodStartUtc(
   periodStart: string,
   deltaPeriods: number,
 ): string {
-  if (recurrence === 'DAILY') {
-    return addDaysUtc(periodStart, deltaPeriods);
-  }
-  if (recurrence === 'WEEKLY') {
-    return addDaysUtc(periodStart, deltaPeriods * 7);
-  }
-  const [y, m] = periodStart.split('-').map(Number);
-  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1 + deltaPeriods, 1));
-  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-01`;
+  return HABIT_RECURRENCE_STRATEGIES[recurrence].stepPeriodStartUtc(periodStart, deltaPeriods);
 }
 
 export function computeHabitPeriodProgress(
@@ -315,9 +251,7 @@ export function emptyHabitMonthlyStats(): HabitMonthlyStats {
  * Bloquea cualquier registro de habitos en fechas futuras (`date > today`).
  */
 export function assertHabitDateNotFuture(date: string, today: string): void {
-  if (date > today) {
-    throw new Error(`FUTURE_LOG_FORBIDDEN: ${date}`);
-  }
+  assertDateNotFuture(date, today, 'FUTURE_LOG_FORBIDDEN');
 }
 
 export function normalizeHabitDayEntry(
@@ -348,17 +282,12 @@ export function normalizeHabitDayEntry(
   };
 }
 
-function getDaysInMonth(month: string): number {
-  const [y, m] = month.split('-').map(Number);
-  return new Date(Date.UTC(y ?? 2026, m ?? 1, 0)).getUTCDate();
-}
-
 function computeExpectedDaysInMonth(
   habit: HabitDefinition,
   month: string,
   today: string,
 ): number {
-  const daysInMonth = getDaysInMonth(month);
+  const daysInMonth = getDaysInMonthFromKey(month);
   const currentMonth = today.slice(0, 7);
   const elapsedDays =
     month === currentMonth ? Number(today.slice(8, 10)) : month < currentMonth ? daysInMonth : 0;
@@ -367,15 +296,10 @@ function computeExpectedDaysInMonth(
     return 0;
   }
 
-  if (habit.recurrence === 'DAILY') {
-    return elapsedDays;
-  }
-
-  if (habit.recurrence === 'WEEKLY') {
-    return Math.max(1, Math.min(elapsedDays, Math.ceil((habit.targetThreshold * elapsedDays) / 7)));
-  }
-
-  return Math.max(1, Math.round(habit.targetThreshold));
+  return HABIT_RECURRENCE_STRATEGIES[habit.recurrence].computeExpectedDaysInMonth(
+    habit,
+    elapsedDays,
+  );
 }
 
 function computeStreaks(
@@ -435,7 +359,7 @@ export function computeMonthlyHabitStats(
         : 0
       : Math.min(100, Math.round((completedDays / expected) * 1000) / 10);
 
-  const daysInMonth = getDaysInMonth(month);
+  const daysInMonth = getDaysInMonthFromKey(month);
   const currentMonth = today.slice(0, 7);
   const maxDayToConsider =
     month === currentMonth ? Number(today.slice(8, 10)) : month < currentMonth ? daysInMonth : 0;

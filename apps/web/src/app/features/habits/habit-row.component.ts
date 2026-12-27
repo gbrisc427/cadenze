@@ -51,7 +51,7 @@ import { RollingCounterComponent } from '../../shared/ui/rolling-counter.compone
               <button
                 type="button"
                 (click)="edit.emit()"
-                title="Edit"
+                [title]="i18n.t().habits.editHabit"
                 class="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
               >
                 <app-line-icon name="edit" [size]="13" />
@@ -60,7 +60,7 @@ import { RollingCounterComponent } from '../../shared/ui/rolling-counter.compone
                 type="button"
                 data-testid="habit-remove-btn"
                 (click)="remove.emit()"
-                title="Archive / Delete"
+                [title]="i18n.t().habits.archiveAction"
                 class="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
               >
                 <app-line-icon name="trash" [size]="13" />
@@ -103,7 +103,7 @@ import { RollingCounterComponent } from '../../shared/ui/rolling-counter.compone
                 <button
                   type="button"
                   (click)="edit.emit()"
-                  title="Edit"
+                  [title]="i18n.t().habits.editHabit"
                   class="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
                 >
                   <app-line-icon name="edit" [size]="13" />
@@ -112,7 +112,7 @@ import { RollingCounterComponent } from '../../shared/ui/rolling-counter.compone
                   type="button"
                   data-testid="habit-remove-btn"
                   (click)="remove.emit()"
-                  title="Archive / Delete"
+                  [title]="i18n.t().habits.archiveAction"
                   class="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
                 >
                   <app-line-icon name="trash" [size]="13" />

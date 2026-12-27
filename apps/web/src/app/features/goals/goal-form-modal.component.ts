@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import type {
   GoalComputationType,
@@ -13,6 +14,7 @@ import type {
 import { I18nService } from '../../core/i18n/i18n.service';
 import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
+import { ModalDialogComponent } from '../../shared/ui/modal-dialog.component';
 import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
 
 export type GoalFormSubmitPayload =
@@ -28,10 +30,20 @@ interface EditableMilestone {
 @Component({
   selector: 'app-goal-form-modal',
   standalone: true,
-  imports: [DatePickerComponent, FloatingInputComponent, SegmentedTabsComponent],
+  imports: [
+    NgTemplateOutlet,
+    DatePickerComponent,
+    FloatingInputComponent,
+    ModalDialogComponent,
+    SegmentedTabsComponent,
+  ],
   template: `
-    @if (inline()) {
-      <form novalidate (submit)="onSubmit($event)" class="space-y-3.5 pt-1">
+    <ng-template #formBody>
+      <form
+        novalidate
+        (submit)="onSubmit($event)"
+        [class]="inline() ? 'space-y-3.5 pt-1' : 'flex-1 space-y-4 overflow-y-auto px-5 py-4'"
+      >
         <app-floating-input
           [label]="i18n.t().goals.titleLabel"
           [value]="title()"
@@ -51,7 +63,7 @@ interface EditableMilestone {
         />
 
         <div>
-          <label class="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
+          <label class="mb-1 block text-xs text-[var(--text-muted)]">
             {{ i18n.t().goals.recurrenceLabel }}
           </label>
           <app-segmented-tabs
@@ -62,9 +74,9 @@ interface EditableMilestone {
           />
         </div>
 
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
+            <label class="mb-1 block text-xs text-[var(--text-muted)]">
               {{ i18n.t().goals.startDateLabel }}
             </label>
             <app-date-picker
@@ -79,7 +91,7 @@ interface EditableMilestone {
 
           @if (recurrence() === 'NONE') {
             <div>
-              <label class="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
+              <label class="mb-1 block text-xs text-[var(--text-muted)]">
                 {{ i18n.t().goals.deadlineLabel }} *
               </label>
               <app-date-picker
@@ -94,7 +106,7 @@ interface EditableMilestone {
             </div>
           } @else {
             <div class="flex flex-col justify-end">
-              <div class="glass-well flex h-[38px] items-center rounded-xl px-2.5 text-[10px] leading-tight text-[var(--text-muted)]">
+              <div class="glass-well flex h-[38px] items-center rounded-xl px-3 text-[11px] leading-tight text-[var(--text-muted)]">
                 {{ recurrenceHint() }}
               </div>
             </div>
@@ -102,7 +114,7 @@ interface EditableMilestone {
         </div>
 
         <div>
-          <label class="mb-1 block text-[11px] font-medium text-[var(--text-muted)]">
+          <label class="mb-1 block text-xs text-[var(--text-muted)]">
             {{ i18n.t().goals.computationLabel }}
           </label>
           <app-segmented-tabs
@@ -116,32 +128,36 @@ interface EditableMilestone {
         @if (computationType() === 'MILESTONES') {
           <div class="space-y-2.5">
             <div class="flex items-center justify-between">
-              <label class="text-[11px] font-medium text-[var(--text-muted)]">{{ i18n.t().goals.milestonesLabel }}</label>
+              <label class="text-xs text-[var(--text-muted)]">
+                {{ i18n.t().goals.milestonesLabel }}
+              </label>
               <button
                 type="button"
                 (click)="addMilestoneRow()"
-                class="cursor-pointer rounded px-2 py-0.5 text-[11px] font-bold text-[var(--accent-color)] hover:bg-[var(--accent-color)]/10"
+                class="cursor-pointer rounded px-2 py-0.5 text-[11px] font-medium text-[var(--accent-color)] hover:bg-[var(--accent-color)]/10"
               >
                 {{ i18n.t().goals.addMilestone }}
               </button>
             </div>
-            @for (m of milestones(); track $index) {
-              <div class="flex items-center gap-1.5">
-                <app-floating-input
-                  class="flex-1"
-                  [label]="i18n.t().goals.milestonePlaceholder"
-                  [value]="m.title"
-                  (valueChange)="updateMilestoneTitle($index, $event)"
-                />
-                <button
-                  type="button"
-                  (click)="removeMilestoneRow($index)"
-                  class="cursor-pointer rounded p-1 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-primary)] hover:text-[var(--text-primary)]"
-                >
-                  ✕
-                </button>
-              </div>
-            }
+            <div class="space-y-2.5">
+              @for (m of milestones(); track $index) {
+                <div class="flex items-center gap-1.5">
+                  <app-floating-input
+                    class="flex-1"
+                    [label]="i18n.t().goals.milestonePlaceholder"
+                    [value]="m.title"
+                    (valueChange)="updateMilestoneTitle($index, $event)"
+                  />
+                  <button
+                    type="button"
+                    (click)="removeMilestoneRow($index)"
+                    class="cursor-pointer rounded p-1 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+                  >
+                    ✕
+                  </button>
+                </div>
+              }
+            </div>
           </div>
         }
 
@@ -152,15 +168,22 @@ interface EditableMilestone {
                 {{ i18n.t().goals.noHabitsAvailable }}
               </p>
             } @else {
-              <select
-                [value]="linkedHabitId()"
-                (change)="linkedHabitId.set($any($event.target).value)"
-                class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent-color)] focus:outline-none"
-              >
-                @for (habit of habits(); track habit.id) {
-                  <option [value]="habit.id">{{ habit.name }}</option>
-                }
-              </select>
+              <div>
+                <label class="mb-1 block text-xs text-[var(--text-muted)]">
+                  {{ i18n.t().goals.linkedHabitLabel }}
+                </label>
+                <select
+                  [value]="linkedHabitId()"
+                  (change)="linkedHabitId.set($any($event.target).value)"
+                  class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent-color)] focus:outline-none"
+                >
+                  @for (habit of habits(); track habit.id) {
+                    <option [value]="habit.id">
+                      {{ habit.name }} ({{ habit.modality === 'BOOLEAN' ? 'Sí/No' : habit.unit || habit.targetThreshold }})
+                    </option>
+                  }
+                </select>
+              </div>
               <app-floating-input
                 [label]="i18n.t().goals.targetValueLabel"
                 type="number"
@@ -181,26 +204,38 @@ interface EditableMilestone {
                 {{ i18n.t().goals.noStatesAvailable }}
               </p>
             } @else {
-              <select
-                [value]="linkedStateId()"
-                (change)="linkedStateId.set($any($event.target).value)"
-                class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent-color)] focus:outline-none"
-              >
-                @for (state of states(); track state.id) {
-                  <option [value]="state.id">{{ state.name }} ({{ state.minScale }}–{{ state.maxScale }})</option>
-                }
-              </select>
-              <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="mb-1 block text-xs text-[var(--text-muted)]">
+                  {{ i18n.t().goals.linkedStateLabel }}
+                </label>
                 <select
-                  [value]="targetDirection()"
-                  (change)="targetDirection.set($any($event.target).value)"
-                  class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent-color)] focus:outline-none"
+                  [value]="linkedStateId()"
+                  (change)="linkedStateId.set($any($event.target).value)"
+                  class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent-color)] focus:outline-none"
                 >
-                  <option value="AT_LEAST">{{ i18n.t().goals.directionAtLeast }}</option>
-                  <option value="AT_MOST">{{ i18n.t().goals.directionAtMost }}</option>
+                  @for (state of states(); track state.id) {
+                    <option [value]="state.id">
+                      {{ state.name }} ({{ state.minScale }}–{{ state.maxScale }}{{ state.unit ? ' ' + state.unit : '' }})
+                    </option>
+                  }
                 </select>
+              </div>
+              <div class="grid grid-cols-2 items-end gap-3">
+                <div>
+                  <label class="mb-1 block text-xs text-[var(--text-muted)]">
+                    {{ i18n.t().goals.directionLabel }}
+                  </label>
+                  <select
+                    [value]="targetDirection()"
+                    (change)="targetDirection.set($any($event.target).value)"
+                    class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-color)] focus:outline-none"
+                  >
+                    <option value="AT_LEAST">{{ i18n.t().goals.directionAtLeast }}</option>
+                    <option value="AT_MOST">{{ i18n.t().goals.directionAtMost }}</option>
+                  </select>
+                </div>
                 <app-floating-input
-                  [label]="i18n.t().goals.targetValueLabel"
+                  [label]="i18n.t().goals.targetValueLabel + (selectedState() ? ' (' + selectedState()!.minScale + '–' + selectedState()!.maxScale + ')' : '')"
                   type="number"
                   [step]="selectedStateStep()"
                   [monoValue]="true"
@@ -213,16 +248,20 @@ interface EditableMilestone {
         }
 
         @if (displayError()) {
-          <p class="rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]">
+          <p class="rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]">
             {{ displayError() }}
           </p>
         }
 
-        <div class="flex justify-end gap-2 pt-1">
+        <div
+          [class]="inline()
+            ? 'flex justify-end gap-2 pt-1'
+            : 'flex justify-end gap-2 border-t-[1.5px] border-[var(--border-subtle)] pt-3'"
+        >
           <button
             type="button"
             (click)="cancel.emit()"
-            class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
           >
             {{ i18n.t().goals.cancel }}
           </button>
@@ -234,256 +273,26 @@ interface EditableMilestone {
           </button>
         </div>
       </form>
+    </ng-template>
+
+    @if (inline()) {
+      <ng-container *ngTemplateOutlet="formBody" />
     } @else {
-      <div
-        class="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-        (click)="cancel.emit()"
-      >
-        <div
-          class="glass-modal animate-popover flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl"
-          (click)="$event.stopPropagation()"
-        >
-          <div class="flex shrink-0 items-center justify-between border-b-[1.5px] border-[var(--border-subtle)] px-5 py-3.5">
-            <h3 class="text-sm font-bold text-[var(--text-primary)]">
-              {{ initialGoal() ? i18n.t().goals.editGoal : i18n.t().goals.newGoal }}
-            </h3>
-            <button
-              type="button"
-              (click)="cancel.emit()"
-              class="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-            >
-              ✕
-            </button>
-          </div>
-
-          <form novalidate (submit)="onSubmit($event)" class="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-            <app-floating-input
-              [label]="i18n.t().goals.titleLabel"
-              [value]="title()"
-              [placeholder]="i18n.t().goals.titlePlaceholder"
-              (valueChange)="title.set($event)"
-            />
-
-            <app-floating-input
-              [label]="i18n.t().goals.descriptionLabel"
-              [value]="description()"
-              [multiline]="true"
-              [rows]="3"
-              [maxLength]="maxDescriptionLength"
-              [showCounter]="true"
-              [placeholder]="i18n.t().goals.descriptionPlaceholder"
-              (valueChange)="onDescriptionInput($event)"
-            />
-
-            <div>
-              <label class="mb-1 block text-xs text-[var(--text-muted)]">
-                {{ i18n.t().goals.recurrenceLabel }}
-              </label>
-              <app-segmented-tabs
-                [tabs]="recurrenceTabs()"
-                [activeId]="recurrence()"
-                size="sm"
-                (selectTab)="onRecurrenceChange($event)"
-              />
-            </div>
-
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="mb-1 block text-xs text-[var(--text-muted)]">
-                  {{ i18n.t().goals.startDateLabel }}
-                </label>
-                <app-date-picker
-                  class="w-full"
-                  [value]="startDate()"
-                  [fullWidth]="true"
-                  align="left"
-                  testId="goal-start-date-picker"
-                  (valueChange)="startDate.set($event)"
-                />
-              </div>
-
-              @if (recurrence() === 'NONE') {
-                <div>
-                  <label class="mb-1 block text-xs text-[var(--text-muted)]">
-                    {{ i18n.t().goals.deadlineLabel }} *
-                  </label>
-                  <app-date-picker
-                    class="w-full"
-                    [value]="deadline()"
-                    [min]="startDate() || null"
-                    [fullWidth]="true"
-                    align="right"
-                    testId="goal-deadline-picker"
-                    (valueChange)="deadline.set($event)"
-                  />
-                </div>
-              } @else {
-                <div class="flex flex-col justify-end">
-                  <div class="glass-well flex h-[38px] items-center rounded-xl px-3 text-[11px] leading-tight text-[var(--text-muted)]">
-                    {{ recurrenceHint() }}
-                  </div>
-                </div>
-              }
-            </div>
-
-            <div>
-              <label class="mb-1 block text-xs text-[var(--text-muted)]">
-                {{ i18n.t().goals.computationLabel }}
-              </label>
-              <app-segmented-tabs
-                [tabs]="computationTabs()"
-                [activeId]="computationType()"
-                size="sm"
-                (selectTab)="onComputationTypeChange($event)"
-              />
-            </div>
-
-            @if (computationType() === 'MILESTONES') {
-              <div class="space-y-2.5">
-                <div class="flex items-center justify-between">
-                  <label class="text-xs text-[var(--text-muted)]">
-                    {{ i18n.t().goals.milestonesLabel }}
-                  </label>
-                  <button
-                    type="button"
-                    (click)="addMilestoneRow()"
-                    class="cursor-pointer rounded px-2 py-0.5 text-[11px] font-medium text-[var(--accent-color)] hover:bg-[var(--accent-color)]/10"
-                  >
-                    {{ i18n.t().goals.addMilestone }}
-                  </button>
-                </div>
-                <div class="space-y-2.5">
-                  @for (m of milestones(); track $index) {
-                    <div class="flex items-center gap-1.5">
-                      <app-floating-input
-                        class="flex-1"
-                        [label]="i18n.t().goals.milestonePlaceholder"
-                        [value]="m.title"
-                        (valueChange)="updateMilestoneTitle($index, $event)"
-                      />
-                      <button
-                        type="button"
-                        (click)="removeMilestoneRow($index)"
-                        class="cursor-pointer rounded p-1 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  }
-                </div>
-              </div>
-            }
-
-            @if (computationType() === 'HABIT_ACCUMULATION') {
-              <div class="space-y-3">
-                @if (habits().length === 0) {
-                  <p class="rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-muted)]">
-                    {{ i18n.t().goals.noHabitsAvailable }}
-                  </p>
-                } @else {
-                  <div>
-                    <label class="mb-1 block text-xs text-[var(--text-muted)]">
-                      {{ i18n.t().goals.linkedHabitLabel }}
-                    </label>
-                    <select
-                      [value]="linkedHabitId()"
-                      (change)="linkedHabitId.set($any($event.target).value)"
-                      class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent-color)] focus:outline-none"
-                    >
-                      @for (habit of habits(); track habit.id) {
-                        <option [value]="habit.id">
-                          {{ habit.name }} ({{ habit.modality === 'BOOLEAN' ? 'Sí/No' : habit.unit || habit.targetThreshold }})
-                        </option>
-                      }
-                    </select>
-                  </div>
-                  <app-floating-input
-                    [label]="i18n.t().goals.targetValueLabel"
-                    type="number"
-                    [min]="1"
-                    [step]="1"
-                    [monoValue]="true"
-                    [value]="targetMetricValue()"
-                    (valueChange)="targetMetricValue.set($event)"
-                  />
-                }
-              </div>
-            }
-
-            @if (computationType() === 'STATE_TRACKING') {
-              <div class="space-y-3">
-                @if (states().length === 0) {
-                  <p class="rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-2 text-xs text-[var(--text-muted)]">
-                    {{ i18n.t().goals.noStatesAvailable }}
-                  </p>
-                } @else {
-                  <div>
-                    <label class="mb-1 block text-xs text-[var(--text-muted)]">
-                      {{ i18n.t().goals.linkedStateLabel }}
-                    </label>
-                    <select
-                      [value]="linkedStateId()"
-                      (change)="linkedStateId.set($any($event.target).value)"
-                      class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent-color)] focus:outline-none"
-                    >
-                      @for (state of states(); track state.id) {
-                        <option [value]="state.id">
-                          {{ state.name }} ({{ state.minScale }}–{{ state.maxScale }}{{ state.unit ? ' ' + state.unit : '' }})
-                        </option>
-                      }
-                    </select>
-                  </div>
-                  <div class="grid grid-cols-2 items-end gap-3">
-                    <div>
-                      <label class="mb-1 block text-xs text-[var(--text-muted)]">
-                        {{ i18n.t().goals.directionLabel }}
-                      </label>
-                      <select
-                        [value]="targetDirection()"
-                        (change)="targetDirection.set($any($event.target).value)"
-                        class="w-full rounded-xl border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-color)] focus:outline-none"
-                      >
-                        <option value="AT_LEAST">{{ i18n.t().goals.directionAtLeast }}</option>
-                        <option value="AT_MOST">{{ i18n.t().goals.directionAtMost }}</option>
-                      </select>
-                    </div>
-                    <app-floating-input
-                      [label]="i18n.t().goals.targetValueLabel + (selectedState() ? ' (' + selectedState()!.minScale + '–' + selectedState()!.maxScale + ')' : '')"
-                      type="number"
-                      [step]="selectedStateStep()"
-                      [monoValue]="true"
-                      [value]="targetMetricValue()"
-                      (valueChange)="targetMetricValue.set($event)"
-                    />
-                  </div>
-                }
-              </div>
-            }
-
-            @if (displayError()) {
-              <p class="rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]">
-                {{ displayError() }}
-              </p>
-            }
-
-            <div class="flex justify-end gap-2 border-t-[1.5px] border-[var(--border-subtle)] pt-3">
-              <button
-                type="button"
-                (click)="cancel.emit()"
-                class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
-              >
-                {{ i18n.t().goals.cancel }}
-              </button>
-              <button
-                type="submit"
-                class="cursor-pointer rounded-lg bg-[var(--accent-color)] px-3.5 py-1.5 text-xs font-bold text-[var(--bg-primary)] hover:opacity-90"
-              >
-                {{ i18n.t().goals.save }}
-              </button>
-            </div>
-          </form>
+      <app-modal-dialog maxWidthClass="max-w-lg !p-0 flex max-h-[90vh] flex-col" (backdropClick)="cancel.emit()">
+        <div class="flex shrink-0 items-center justify-between border-b-[1.5px] border-[var(--border-subtle)] px-5 py-3.5">
+          <h3 class="text-sm font-bold text-[var(--text-primary)]">
+            {{ initialGoal() ? i18n.t().goals.editGoal : i18n.t().goals.newGoal }}
+          </h3>
+          <button
+            type="button"
+            (click)="cancel.emit()"
+            class="cursor-pointer rounded p-1 text-[var(--text-muted)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
+          >
+            ✕
+          </button>
         </div>
-      </div>
+        <ng-container *ngTemplateOutlet="formBody" />
+      </app-modal-dialog>
     }
   `,
 })

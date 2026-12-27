@@ -1,15 +1,17 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
-import type {
-  HabitAnalyticsSummary,
-  HabitDayItem,
-  HabitDefinition,
-  HabitGlobalHeatmapFilter,
-  HabitHeatmapRange,
-  HabitSortMode,
+import {
+  formatLocalDateKey,
+  type HabitAnalyticsSummary,
+  type HabitDayItem,
+  type HabitDefinition,
+  type HabitGlobalHeatmapFilter,
+  type HabitHeatmapRange,
+  type HabitSortMode,
 } from '@cadenze/shared';
 import { ANALYTICS_GATEWAY } from '../../core/gateways/analytics.gateway';
 import { HABIT_GATEWAY } from '../../core/gateways/habit.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { DatePickerComponent } from '../../shared/ui/date-picker.component';
 import { FilterSelectComponent, type FilterSelectOption } from '../../shared/ui/filter-select.component';
@@ -30,10 +32,6 @@ import {
 } from './habits-heatmap.helper';
 
 type HabitFilter = 'ALL' | 'BOOLEAN' | 'DISCRETE' | 'ARCHIVED';
-
-function formatDateKey(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 
 @Component({
   selector: 'app-habits-page',
@@ -216,9 +214,10 @@ export class HabitsPageComponent implements OnInit, OnDestroy {
   private readonly analyticsGateway = inject(ANALYTICS_GATEWAY);
   private readonly userConfigStore = inject(UserConfigStoreService);
   readonly i18n = inject(I18nService);
+  private readonly sound = inject(SoundEffectsService);
   readonly reorder = new PointerReorderController();
 
-  readonly todayDate = formatDateKey(new Date());
+  readonly todayDate = formatLocalDateKey(new Date());
   readonly selectedDate = signal(this.todayDate);
   readonly activeFilter = signal<HabitFilter>('ALL');
 
@@ -383,9 +382,19 @@ export class HabitsPageComponent implements OnInit, OnDestroy {
 
   onCardPointerDown(event: PointerEvent, habitId: string): void {
     const visibleIds = this.sortedItems().map((i) => i.habit.id);
-    this.reorder.start(event, habitId, visibleIds, this.habitsGridRef?.nativeElement, (nextVisible) => {
-      void this.commitHabitOrder(nextVisible);
-    });
+    this.reorder.start(
+      event,
+      habitId,
+      visibleIds,
+      this.habitsGridRef?.nativeElement,
+      (nextVisible) => {
+        void this.commitHabitOrder(nextVisible);
+      },
+      {
+        onDragStart: () => this.sound.play('drag.start'),
+        onDragEnd: () => this.sound.play('drag.drop'),
+      },
+    );
   }
 
   private async commitHabitOrder(reorderedVisibleIds: string[]): Promise<void> {
@@ -430,12 +439,18 @@ export class HabitsPageComponent implements OnInit, OnDestroy {
   async onToggleDayBoolean(habitId: string, date: string, completed: boolean): Promise<void> {
     this.errorMessage.set(null);
     await this.habitGateway.logDay({ habitId, date, completed });
+    this.sound.play(completed ? 'habit.complete' : 'habit.uncheck');
     await this.reloadAll();
   }
 
   async onLogDiscrete(habitId: string, date: string, value: number): Promise<void> {
     this.errorMessage.set(null);
-    await this.habitGateway.logDay({ habitId, date, value });
+    const prevCompleted = this.items().find((i) => i.habit.id === habitId)?.entry?.completed ?? false;
+    const res = await this.habitGateway.logDay({ habitId, date, value });
+    const nextCompleted = res.items.find((i) => i.habit.id === habitId)?.entry?.completed ?? false;
+    if (nextCompleted && !prevCompleted) {
+      this.sound.play('habit.complete');
+    }
     await this.reloadAll();
   }
 
@@ -481,10 +496,12 @@ export class HabitsPageComponent implements OnInit, OnDestroy {
           targetThreshold: payload.targetThreshold,
           unit: payload.unit,
         });
+        this.sound.play('entity.create');
       }
       this.closeFormModal();
       await this.reloadAll();
     } catch (err) {
+      this.sound.play('action.error');
       this.formError.set(err instanceof Error ? err.message : String(err));
     } finally {
       this.formSaving.set(false);
@@ -493,12 +510,14 @@ export class HabitsPageComponent implements OnInit, OnDestroy {
 
   async onArchiveHabit(habitId: string): Promise<void> {
     await this.habitGateway.archive({ id: habitId });
+    this.sound.play('entity.delete');
     this.pendingDeleteHabit.set(null);
     await this.reloadAll();
   }
 
   async onDeleteHabitForever(habitId: string): Promise<void> {
     await this.habitGateway.delete({ id: habitId });
+    this.sound.play('entity.delete');
     this.pendingDeleteHabit.set(null);
     await this.reloadAll();
   }

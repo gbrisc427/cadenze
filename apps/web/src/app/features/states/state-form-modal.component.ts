@@ -1,7 +1,9 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import type { StateChartRange, StateDefinition } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
+import { ModalDialogComponent } from '../../shared/ui/modal-dialog.component';
 
 export interface StateFormPayload {
   id?: string;
@@ -16,15 +18,21 @@ export interface StateFormPayload {
 @Component({
   selector: 'app-state-form-modal',
   standalone: true,
-  imports: [FloatingInputComponent],
+  imports: [NgTemplateOutlet, FloatingInputComponent, ModalDialogComponent],
   template: `
-    @if (inline()) {
+    <ng-template #formBody>
       <form
         novalidate
-        data-testid="state-form-modal"
-        class="space-y-3.5 pt-1"
+        [attr.data-testid]="inline() ? 'state-form-modal' : null"
+        [class]="inline() ? 'space-y-3.5 pt-1' : 'space-y-4'"
         (submit)="$event.preventDefault(); onSubmit()"
       >
+        @if (!inline()) {
+          <h3 class="text-sm font-bold text-[var(--text-primary)]">
+            {{ state() ? i18n.t().states.editState : i18n.t().states.newState }}
+          </h3>
+        }
+
         <app-floating-input
           [label]="i18n.t().states.nameLabel"
           testId="state-form-name"
@@ -33,7 +41,7 @@ export interface StateFormPayload {
           (valueChange)="name.set($event)"
         />
 
-        <div class="grid grid-cols-2 gap-2.5">
+        <div class="grid grid-cols-2 gap-3">
           <app-floating-input
             [label]="i18n.t().states.minScaleLabel"
             inputMode="decimal"
@@ -53,7 +61,7 @@ export interface StateFormPayload {
           />
         </div>
 
-        <div class="glass-well flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2">
+        <div class="glass-well flex flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-2.5">
           <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
             <input
               type="checkbox"
@@ -66,7 +74,7 @@ export interface StateFormPayload {
           </label>
 
           @if (allowDecimals()) {
-            <label class="flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+            <label class="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
               <span>{{ i18n.t().states.decimalPlacesLabel }}</span>
               <input
                 type="number"
@@ -76,7 +84,7 @@ export interface StateFormPayload {
                 data-testid="state-form-decimals"
                 [value]="decimalPlaces()"
                 (input)="decimalPlaces.set(readInputValue($event))"
-                class="w-12 rounded border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-center font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+                class="w-14 rounded border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1 text-center font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
               />
             </label>
           }
@@ -90,10 +98,26 @@ export interface StateFormPayload {
           (valueChange)="unit.set($event)"
         />
 
+        @if (!inline() && state()) {
+          <label class="block space-y-1">
+            <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().states.chartRangeLabel }}</span>
+            <select
+              data-testid="state-chart-range-select"
+              [value]="chartRange()"
+              (change)="setChartRange(readInputValue($event))"
+              class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
+            >
+              <option value="WEEK">{{ i18n.t().states.rangeWeek }}</option>
+              <option value="MONTH">{{ i18n.t().states.rangeMonth }}</option>
+              <option value="YEAR">{{ i18n.t().states.rangeYear }}</option>
+            </select>
+          </label>
+        }
+
         @if (error() || externalError()) {
           <p
             data-testid="state-form-error"
-            class="rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]"
+            class="rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-1.5 text-[11px] text-[var(--text-primary)]"
           >
             {{ error() || externalError() }}
           </p>
@@ -103,7 +127,7 @@ export interface StateFormPayload {
           <button
             type="button"
             (click)="cancel.emit()"
-            class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] px-3 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] px-3.5 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           >
             {{ i18n.t().states.cancel }}
           </button>
@@ -118,132 +142,14 @@ export interface StateFormPayload {
           </button>
         </div>
       </form>
+    </ng-template>
+
+    @if (inline()) {
+      <ng-container *ngTemplateOutlet="formBody" />
     } @else {
-      <div
-        data-testid="state-form-modal"
-        class="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-        (click)="cancel.emit()"
-      >
-        <form
-          novalidate
-          class="glass-modal animate-popover w-full max-w-md space-y-4 rounded-2xl p-5"
-          (click)="$event.stopPropagation()"
-          (submit)="$event.preventDefault(); onSubmit()"
-        >
-          <h3 class="text-sm font-bold text-[var(--text-primary)]">
-            {{ state() ? i18n.t().states.editState : i18n.t().states.newState }}
-          </h3>
-
-          <app-floating-input
-            [label]="i18n.t().states.nameLabel"
-            testId="state-form-name"
-            [value]="name()"
-            [placeholder]="i18n.t().states.namePlaceholder"
-            (valueChange)="name.set($event)"
-          />
-
-          <div class="grid grid-cols-2 gap-3">
-            <app-floating-input
-              [label]="i18n.t().states.minScaleLabel"
-              inputMode="decimal"
-              testId="state-form-min"
-              [monoValue]="true"
-              [value]="minScale()"
-              (valueChange)="minScale.set($event)"
-            />
-
-            <app-floating-input
-              [label]="i18n.t().states.maxScaleLabel"
-              inputMode="decimal"
-              testId="state-form-max"
-              [monoValue]="true"
-              [value]="maxScale()"
-              (valueChange)="maxScale.set($event)"
-            />
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 px-3 py-2.5">
-            <label class="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-primary)]">
-              <input
-                type="checkbox"
-                data-testid="state-form-allow-decimals"
-                [checked]="allowDecimals()"
-                (change)="onToggleDecimals($event)"
-                class="h-3.5 w-3.5 cursor-pointer accent-[var(--accent-color)]"
-              />
-              <span>{{ i18n.t().states.allowDecimalsLabel }}</span>
-            </label>
-
-            @if (allowDecimals()) {
-              <label class="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
-                <span>{{ i18n.t().states.decimalPlacesLabel }}</span>
-                <input
-                  type="number"
-                  min="1"
-                  max="4"
-                  step="1"
-                  data-testid="state-form-decimals"
-                  [value]="decimalPlaces()"
-                  (input)="decimalPlaces.set(readInputValue($event))"
-                  class="w-14 rounded border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1 text-center font-mono text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-                />
-              </label>
-            }
-          </div>
-
-          <app-floating-input
-            [label]="i18n.t().states.unitLabel"
-            testId="state-form-unit"
-            [value]="unit()"
-            [placeholder]="i18n.t().states.unitPlaceholder"
-            (valueChange)="unit.set($event)"
-          />
-
-          @if (state()) {
-            <label class="block space-y-1">
-              <span class="text-[11px] text-[var(--text-muted)]">{{ i18n.t().states.chartRangeLabel }}</span>
-              <select
-                data-testid="state-chart-range-select"
-                [value]="chartRange()"
-                (change)="setChartRange(readInputValue($event))"
-                class="w-full rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-2 text-xs text-[var(--text-primary)] outline-none focus:border-[var(--accent-color)]"
-              >
-                <option value="WEEK">{{ i18n.t().states.rangeWeek }}</option>
-                <option value="MONTH">{{ i18n.t().states.rangeMonth }}</option>
-                <option value="YEAR">{{ i18n.t().states.rangeYear }}</option>
-              </select>
-            </label>
-          }
-
-          @if (error() || externalError()) {
-            <p
-              data-testid="state-form-error"
-              class="rounded-lg border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-1.5 text-[11px] text-[var(--text-primary)]"
-            >
-              {{ error() || externalError() }}
-            </p>
-          }
-
-          <div class="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
-              (click)="cancel.emit()"
-              class="cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] px-3.5 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-            >
-              {{ i18n.t().states.cancel }}
-            </button>
-            <button
-              type="submit"
-              data-testid="state-form-submit"
-              [disabled]="saving()"
-              style="background-color: var(--accent-color); color: var(--bg-primary)"
-              class="cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-bold hover:opacity-90 disabled:opacity-50"
-            >
-              {{ i18n.t().states.save }}
-            </button>
-          </div>
-        </form>
-      </div>
+      <app-modal-dialog testId="state-form-modal" maxWidthClass="max-w-md" (backdropClick)="cancel.emit()">
+        <ng-container *ngTemplateOutlet="formBody" />
+      </app-modal-dialog>
     }
   `,
 })

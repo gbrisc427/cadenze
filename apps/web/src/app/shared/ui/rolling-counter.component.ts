@@ -10,8 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { SoundEffectsService } from '../../core/services/sound-effects.service';
-
-const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+import { RollingNumberComponent } from './rolling-number.component';
 
 /**
  * Contador tipo odometro inspirado en `bencho.dev/blocks/rolling-counter`:
@@ -21,6 +20,7 @@ const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 @Component({
   selector: 'app-rolling-counter',
   standalone: true,
+  imports: [RollingNumberComponent],
   template: `
     <div class="inline-flex items-center gap-2">
       <button
@@ -57,22 +57,11 @@ const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
           />
         } @else {
           <span
-            class="inline-flex h-5 overflow-hidden text-sm font-bold leading-5"
+            class="inline-flex h-5 items-center text-sm font-bold leading-5"
             [style.color]="reachedThreshold() ? 'var(--accent-color)' : 'var(--text-primary)'"
             data-testid="rolling-counter-value"
           >
-            @for (digit of digitColumns(); track $index) {
-              <span class="relative inline-block h-5 w-[0.62em] overflow-hidden">
-                <span
-                  class="flex flex-col transition-transform duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-                  [style.transform]="'translateY(-' + digit * 10 + '%)'"
-                >
-                  @for (d of digits; track d) {
-                    <span class="h-5 leading-5">{{ d }}</span>
-                  }
-                </span>
-              </span>
-            }
+            <app-rolling-number [value]="safeValue()" />
           </span>
         }
       </div>
@@ -107,7 +96,6 @@ export class RollingCounterComponent implements OnDestroy {
   readonly unit = input<string>('');
 
   readonly valueChange = output<number>();
-  readonly digits = DIGITS;
 
   readonly editing = signal(false);
   readonly draftValue = signal('');
@@ -117,13 +105,7 @@ export class RollingCounterComponent implements OnDestroy {
   private holdTriggered = false;
 
   readonly reachedThreshold = computed(() => this.value() >= Math.max(1, this.threshold()));
-
-  readonly digitColumns = computed(() => {
-    const safe = Math.max(0, Math.floor(this.value()));
-    return String(safe)
-      .split('')
-      .map((ch) => Number(ch) || 0);
-  });
+  readonly safeValue = computed(() => Math.max(0, Math.floor(this.value())));
 
   ngOnDestroy(): void {
     this.stopHold();

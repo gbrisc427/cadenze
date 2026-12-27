@@ -5,6 +5,7 @@ import type {
   HabitAnalyticsSummary,
   StateAnalyticsSeries,
 } from '@cadenze/shared';
+import { ModalDialogComponent } from '../../shared/ui/modal-dialog.component';
 import { AnalyticsWidgetEditFormComponent } from './analytics-widget-edit-form.component';
 
 /**
@@ -14,31 +15,24 @@ import { AnalyticsWidgetEditFormComponent } from './analytics-widget-edit-form.c
 @Component({
   selector: 'app-analytics-widget-edit-modal',
   standalone: true,
-  imports: [AnalyticsWidgetEditFormComponent],
+  imports: [ModalDialogComponent, AnalyticsWidgetEditFormComponent],
   template: `
-    <div
-      data-testid="widget-edit-modal"
-      class="glass-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-      (click)="commitAndClose()"
+    <app-modal-dialog
+      testId="widget-edit-modal"
+      maxWidthClass="max-w-md max-h-[85vh] flex flex-col overflow-hidden"
+      (backdropClick)="commitAndClose()"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        class="glass-modal animate-popover flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border-[var(--accent-color)] p-5"
-        (click)="$event.stopPropagation()"
-      >
-        <app-analytics-widget-edit-form
-          mode="modal"
-          [active]="true"
-          [widget]="widget()"
-          [habits]="habits()"
-          [states]="states()"
-          [goals]="goals()"
-          (commitClose)="commitClose.emit($event)"
-          (deleteWidget)="deleteWidget.emit($event)"
-        />
-      </div>
-    </div>
+      <app-analytics-widget-edit-form
+        mode="modal"
+        [active]="true"
+        [widget]="widget()"
+        [habits]="habits()"
+        [states]="states()"
+        [goals]="goals()"
+        (commitClose)="commitClose.emit($event)"
+        (deleteWidget)="deleteWidget.emit($event)"
+      />
+    </app-modal-dialog>
   `,
 })
 export class AnalyticsWidgetEditModalComponent {

@@ -1,19 +1,20 @@
 import { Component, ViewChild, computed, inject, input, output } from '@angular/core';
-import type {
-  AnalyticsGlobalFilter,
-  AnalyticsKpiMetric,
-  AnalyticsOverviewResult,
-  AnalyticsTimeRange,
-  AnalyticsWidgetConfig,
-  GoalStatus,
-  GoalWithProgress,
-  HabitAnalyticsSummary,
-  HabitDayItem,
-  HeatmapCell,
-  StateAnalyticsPoint,
-  StateAnalyticsSeries,
-  StateDayItem,
-  TodoChecklistItem,
+import {
+  formatLocalDateKey,
+  type AnalyticsGlobalFilter,
+  type AnalyticsKpiMetric,
+  type AnalyticsOverviewResult,
+  type AnalyticsTimeRange,
+  type AnalyticsWidgetConfig,
+  type GoalStatus,
+  type GoalWithProgress,
+  type HabitAnalyticsSummary,
+  type HabitDayItem,
+  type HeatmapCell,
+  type StateAnalyticsPoint,
+  type StateAnalyticsSeries,
+  type StateDayItem,
+  type TodoChecklistItem,
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { ActivityRingsComponent, type ActivityRingItem } from '../../shared/ui/activity-rings.component';
@@ -47,8 +48,7 @@ interface KpiView {
 }
 
 function formatTodayKey(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return formatLocalDateKey(new Date());
 }
 
 /**

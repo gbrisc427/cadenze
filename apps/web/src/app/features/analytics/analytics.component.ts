@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import {
   DEFAULT_ANALYTICS_DASHBOARD_CONFIG,
+  formatLocalDateKey,
   type AnalyticsDashboardConfig,
   type AnalyticsGlobalFilter,
   type AnalyticsOverviewResult,
@@ -32,7 +33,9 @@ import { GOAL_GATEWAY } from '../../core/gateways/goal.gateway';
 import { HABIT_GATEWAY } from '../../core/gateways/habit.gateway';
 import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { sanitizeAnalyticsDashboard } from './analytics-dashboard-sanitizer.helper';
 import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts.service';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { VaultStoreService } from '../../core/services/vault-store.service';
 import { FilterSelectComponent, type FilterSelectOption } from '../../shared/ui/filter-select.component';
@@ -50,6 +53,7 @@ import {
   type ResizeAxis,
 } from './analytics-grid.helper';
 import { AnalyticsWidgetCardComponent } from './analytics-widget-card.component';
+import { getWidgetTypeLabel } from './analytics-widget.registry';
 import { AnalyticsWidgetEditModalComponent } from './analytics-widget-edit-modal.component';
 import {
   getAllowedSizesForChart,
@@ -368,6 +372,7 @@ export class AnalyticsComponent implements OnInit {
   private readonly vaultStore = inject(VaultStoreService);
   readonly shortcuts = inject(KeyboardShortcutsService);
   readonly i18n = inject(I18nService);
+  private readonly sound = inject(SoundEffectsService);
 
   readonly gridRowHeight = GRID_ROW_HEIGHT;
   readonly activeTab = signal<AnalyticsTab>('overview');
@@ -529,6 +534,7 @@ export class AnalyticsComponent implements OnInit {
       await this.flushAndCloseFlippedWidget();
     }
     const target = this.placedWidgets().find((w) => w.id === id);
+    this.sound.play('ui.modalOpen');
     if (target && shouldEditWidgetInModal(target)) {
       this.modalEditWidgetId.set(id);
       return;
@@ -588,22 +594,7 @@ export class AnalyticsComponent implements OnInit {
 
   // ---------- Creacion desde galeria (arrastre o clic +) ----------
   private widgetLabelFor(chartType: AnalyticsWidgetChartType): string {
-    const t = this.i18n.t().analytics;
-    const labels: Record<AnalyticsWidgetChartType, string> = {
-      todo: t.chartTodo,
-      rings: t.chartRings,
-      kpi: t.chartKpi,
-      bar: t.chartBar,
-      heatmap: t.chartHeatmap,
-      area: t.chartArea,
-      'stacked-bar': t.chartStacked,
-      'goal-card': t.chartGoalCard,
-      'habit-card': t.chartHabitCard,
-      'state-card': t.chartStateCard,
-      'group-summary': t.chartGroupSummary,
-      'group-actions': t.chartGroupActions,
-    };
-    return labels[chartType];
+    return getWidgetTypeLabel(chartType, this.i18n.t());
   }
 
   private createPresetWidget(
@@ -663,6 +654,7 @@ export class AnalyticsComponent implements OnInit {
 
   onStartGalleryDrag(payload: { chartType: AnalyticsWidgetChartType; event: PointerEvent }): void {
     payload.event.preventDefault();
+    this.sound.play('drag.start');
     const defSize = getDefaultSizeForChart(payload.chartType);
     this.galleryDrag.set({
       chartType: payload.chartType,
@@ -725,6 +717,9 @@ export class AnalyticsComponent implements OnInit {
       : [...current, { ...widget, order: current.length }];
 
     const normalized = ensureWidgetPositions(nextList);
+    if (!exists) {
+      this.sound.play('entity.create');
+    }
     await this.persistDashboard({
       ...this.dashboardConfig(),
       widgets: normalized,
@@ -738,6 +733,7 @@ export class AnalyticsComponent implements OnInit {
     if (this.modalEditWidgetId() === id) {
       this.modalEditWidgetId.set(null);
     }
+    this.sound.play('entity.delete');
     const current = this.placedWidgets();
     const widgets = current
       .filter((w) => w.id !== id)
@@ -768,16 +764,24 @@ export class AnalyticsComponent implements OnInit {
       date: this.getTodayKey(),
       completed: event.completed,
     });
+    this.sound.play(event.completed ? 'habit.complete' : 'habit.uncheck');
     await this.loadAll();
   }
 
   async onChangeHabitValue(event: { habitId: string; value: number }): Promise<void> {
     if (!this.habitGateway) return;
-    await this.habitGateway.logDay({
+    const prevCompleted =
+      this.habitDays().find((i) => i.habit.id === event.habitId)?.entry?.completed ?? false;
+    const res = await this.habitGateway.logDay({
       habitId: event.habitId,
       date: this.getTodayKey(),
       value: event.value,
     });
+    const nextCompleted =
+      res.items.find((i) => i.habit.id === event.habitId)?.entry?.completed ?? false;
+    if (nextCompleted && !prevCompleted) {
+      this.sound.play('habit.complete');
+    }
     await this.loadAll();
   }
 
@@ -788,6 +792,7 @@ export class AnalyticsComponent implements OnInit {
       date: this.getTodayKey(),
       value: event.value,
     });
+    this.sound.play(event.value === null ? 'state.clear' : 'state.record');
     await this.loadAll();
   }
 
@@ -797,19 +802,25 @@ export class AnalyticsComponent implements OnInit {
     completed: boolean;
   }): Promise<void> {
     if (!this.goalGateway) return;
-    await this.goalGateway.toggleMilestone(event);
+    const prevStatus = this.goals().find((g) => g.goal.id === event.goalId)?.goal.status;
+    const updated = await this.goalGateway.toggleMilestone(event);
+    if (updated.goal.status === 'COMPLETED' && prevStatus !== 'COMPLETED') {
+      this.sound.play('goal.completed');
+    } else {
+      this.sound.play(event.completed ? 'goal.milestoneCheck' : 'goal.milestoneUncheck');
+    }
     await this.loadAll();
   }
 
   async onTransitionGoal(event: { id: string; nextStatus: GoalStatus }): Promise<void> {
     if (!this.goalGateway) return;
-    await this.goalGateway.transitionStatus(event);
+    const updated = await this.goalGateway.transitionStatus(event);
+    this.sound.play(updated.goal.status === 'COMPLETED' ? 'goal.completed' : 'ui.select');
     await this.loadAll();
   }
 
   private getTodayKey(): string {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return formatLocalDateKey(new Date());
   }
 
   async onResizeWidget(event: { id: string; colSpan: number; rowSpan: number; axis?: ResizeAxis }): Promise<void> {
@@ -862,6 +873,7 @@ export class AnalyticsComponent implements OnInit {
     if (!target) return;
 
     payload.event.preventDefault();
+    this.sound.play('drag.start');
     const colStep = this.measureColStep();
     const origin: GridRect = {
       colStart: target.colStart,
@@ -885,6 +897,8 @@ export class AnalyticsComponent implements OnInit {
   onStartResize(payload: { id: string; axis: ResizeAxis; event: PointerEvent }): void {
     const target = this.placedWidgets().find((w) => w.id === payload.id);
     if (!target) return;
+
+    this.sound.play('drag.start');
 
     const colStep = this.measureColStep();
     const origin: GridRect = {
@@ -976,6 +990,7 @@ export class AnalyticsComponent implements OnInit {
     if (gDrag) {
       this.galleryDrag.set(null);
       if (gDrag.rect) {
+        this.sound.play('drag.drop');
         const created = this.createPresetWidget(gDrag.chartType, {
           colStart: gDrag.rect.colStart,
           rowStart: gDrag.rect.rowStart,
@@ -1023,57 +1038,8 @@ export class AnalyticsComponent implements OnInit {
     return width > 0 ? (width + GRID_GAP) / GRID_COLUMNS : 180;
   }
 
-  private sanitizeDashboard(next: AnalyticsDashboardConfig): AnalyticsDashboardConfig {
-    const widgets: AnalyticsWidgetConfig[] = next.widgets.map((w, idx) => {
-      const clean: AnalyticsWidgetConfig = {
-        id: w.id,
-        title: w.title.trim().slice(0, 80) || 'Widget',
-        chartType: w.chartType,
-        entityType: w.entityType,
-        colSpan: Math.max(1, Math.min(6, Math.round(w.colSpan))),
-        rowSpan: Math.max(1, Math.min(6, Math.round(w.rowSpan))),
-        timeRange: w.timeRange,
-        order: Math.max(0, Math.round(Number.isFinite(w.order) ? w.order : idx)),
-      };
-      if (w.description && w.description.trim()) {
-        clean.description = w.description.trim().slice(0, 240);
-      }
-      if (w.entityId) {
-        clean.entityId = w.entityId;
-      }
-      if (typeof w.colStart === 'number' && Number.isFinite(w.colStart)) {
-        clean.colStart = Math.max(1, Math.min(6, Math.round(w.colStart)));
-      }
-      if (typeof w.rowStart === 'number' && Number.isFinite(w.rowStart)) {
-        clean.rowStart = Math.max(1, Math.min(50, Math.round(w.rowStart)));
-      }
-      if (Array.isArray(w.todoItems) && w.todoItems.length > 0) {
-        clean.todoItems = w.todoItems.map((item) => ({
-          id: item.id,
-          text: item.text.trim().slice(0, 160),
-          createdAt: item.createdAt,
-        }));
-      }
-      if (Array.isArray(w.groupMembers) && w.groupMembers.length > 0) {
-        clean.groupMembers = w.groupMembers.map((m) => ({
-          entityType: m.entityType,
-          entityId: m.entityId,
-        }));
-      }
-      if (w.kpiMetric) {
-        clean.kpiMetric = w.kpiMetric;
-      }
-      return clean;
-    });
-
-    return {
-      globalFilter: next.globalFilter,
-      widgets,
-    };
-  }
-
   private async persistDashboard(next: AnalyticsDashboardConfig): Promise<void> {
-    const sanitized = this.sanitizeDashboard(next);
+    const sanitized = sanitizeAnalyticsDashboard(next);
     this.localDashboard.set(sanitized);
     if (this.vaultStore.hasVault()) {
       try {

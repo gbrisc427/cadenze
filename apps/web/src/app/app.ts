@@ -9,10 +9,10 @@ import { SoundEffectsService } from './core/services/sound-effects.service';
 import { ThemeAccentService } from './core/services/theme-accent.service';
 import { UserConfigStoreService } from './core/services/user-config-store.service';
 import { VaultStoreService } from './core/services/vault-store.service';
-import { CommandPaletteComponent } from './shared/ui/command-palette.component';
+import { CommandPaletteComponent } from './core/layout/command-palette.component';
+import { ProfilePopoverComponent } from './core/layout/profile-popover.component';
+import { ShortcutsModalComponent } from './core/layout/shortcuts-modal.component';
 import { LineIconComponent } from './shared/ui/line-icon.component';
-import { ProfilePopoverComponent } from './shared/ui/profile-popover.component';
-import { ShortcutsModalComponent } from './shared/ui/shortcuts-modal.component';
 import { UserAvatarComponent } from './shared/ui/user-avatar.component';
 
 @Component({

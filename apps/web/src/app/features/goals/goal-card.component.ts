@@ -1,17 +1,21 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
-import type { GoalStatus, GoalWithProgress } from '@cadenze/shared';
+import {
+  daysBetweenDateKeys,
+  formatLocalDateKey,
+  getAllowedGoalTransitions,
+  type GoalStatus,
+  type GoalWithProgress,
+} from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LineIconComponent, type LineIconName } from '../../shared/ui/line-icon.component';
+import { ProgressRingComponent } from '../../shared/ui/progress-ring.component';
 import { RollingNumberComponent } from '../../shared/ui/rolling-number.component';
 import { complianceTextColor } from '../../shared/utils/telemetry-colors';
-
-const RING_RADIUS = 17;
-const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 @Component({
   selector: 'app-goal-card',
   standalone: true,
-  imports: [LineIconComponent, RollingNumberComponent],
+  imports: [LineIconComponent, ProgressRingComponent, RollingNumberComponent],
   host: { '[class]': 'fillHeight() ? "block h-full" : "block shrink-0"' },
   template: `
     <article
@@ -34,28 +38,12 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
         [class.items-center]="viewMode() !== 'board'"
       >
         <div class="relative flex h-11 w-11 shrink-0 items-center justify-center">
-          <svg viewBox="0 0 44 44" class="h-11 w-11 -rotate-90">
-            <circle
-              cx="22"
-              cy="22"
-              [attr.r]="ringRadius"
-              fill="none"
-              stroke="rgba(238,227,225,0.12)"
-              stroke-width="4.5"
-            />
-            <circle
-              cx="22"
-              cy="22"
-              [attr.r]="ringRadius"
-              fill="none"
-              [attr.stroke]="item().goal.status === 'ABANDONED' ? 'var(--text-primary)' : 'var(--accent-color)'"
-              stroke-width="4.5"
-              stroke-linecap="round"
-              [attr.stroke-dasharray]="ringCircumference"
-              [attr.stroke-dashoffset]="ringDashOffset()"
-              class="transition-[stroke-dashoffset] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-            />
-          </svg>
+          <app-progress-ring
+            [progress]="item().overallProgress"
+            [size]="44"
+            [strokeWidth]="4.5"
+            [color]="item().goal.status === 'ABANDONED' ? 'var(--text-primary)' : 'var(--accent-color)'"
+          />
           <span
             class="absolute font-mono text-[10px] font-bold"
             [style.color]="progressColor()"
@@ -372,8 +360,6 @@ export class GoalCardComponent {
 
   readonly menuOpen = signal(false);
   readonly expanded = signal(false);
-  readonly ringRadius = RING_RADIUS;
-  readonly ringCircumference = RING_CIRCUMFERENCE;
 
   readonly roundedProgress = computed(() => Math.round(this.item().overallProgress));
   readonly progressColor = computed(() => complianceTextColor(this.roundedProgress()));
@@ -388,11 +374,6 @@ export class GoalCardComponent {
     const maxSegments = 60;
     const filledCount = Math.round((Math.min(current, target) / target) * maxSegments);
     return Array.from({ length: maxSegments }, (_, i) => i < filledCount);
-  });
-
-  readonly ringDashOffset = computed(() => {
-    const pct = Math.max(0, Math.min(100, this.item().overallProgress));
-    return RING_CIRCUMFERENCE * (1 - pct / 100);
   });
 
   readonly computationIcon = computed((): LineIconName => {
@@ -437,12 +418,7 @@ export class GoalCardComponent {
   readonly daysRemaining = computed(() => {
     const due = this.effectiveDeadline();
     if (!due) return 0;
-    const [y, m, d] = due.split('-').map(Number);
-    if (!y || !m || !d) return 0;
-    const dueUtc = Date.UTC(y, m - 1, d);
-    const now = new Date();
-    const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-    return Math.round((dueUtc - todayUtc) / 86_400_000);
+    return daysBetweenDateKeys(formatLocalDateKey(new Date()), due);
   });
 
   readonly isOverdue = computed(
@@ -512,28 +488,21 @@ export class GoalCardComponent {
 
   readonly transitionActions = computed((): Array<{ nextStatus: GoalStatus; label: string }> => {
     const t = this.i18n.t().goals;
-    switch (this.item().goal.status) {
-      case 'DRAFT':
-        if (this.item().overallProgress >= 100) {
-          return [{ nextStatus: 'COMPLETED', label: t.completeAction }];
-        }
-        return [
-          { nextStatus: 'ACTIVE', label: t.activateAction },
-          { nextStatus: 'ABANDONED', label: t.abandonAction },
-        ];
-      case 'ACTIVE':
-        return [
-          { nextStatus: 'ABANDONED', label: t.abandonAction },
-          { nextStatus: 'DRAFT', label: t.toDraftAction },
-        ];
-      case 'COMPLETED':
-        return [{ nextStatus: 'DRAFT', label: t.toDraftAction }];
-      case 'ABANDONED':
-        return [
-          { nextStatus: 'ACTIVE', label: t.activateAction },
-          { nextStatus: 'DRAFT', label: t.toDraftAction },
-        ];
+    const status = this.item().goal.status;
+    if (status === 'DRAFT' && this.item().overallProgress >= 100) {
+      return [{ nextStatus: 'COMPLETED', label: t.completeAction }];
     }
+    const labelByStatus: Record<GoalStatus, string> = {
+      ACTIVE: t.activateAction,
+      COMPLETED: t.completeAction,
+      ABANDONED: t.abandonAction,
+      DRAFT: t.toDraftAction,
+    };
+    const allowed = [...getAllowedGoalTransitions(status)];
+    if (status === 'ACTIVE') {
+      allowed.sort((a, b) => (a === 'ABANDONED' ? -1 : b === 'ABANDONED' ? 1 : 0));
+    }
+    return allowed.map((nextStatus) => ({ nextStatus, label: labelByStatus[nextStatus] }));
   });
 
   readonly primaryAction = computed(() => this.transitionActions()[0] ?? null);

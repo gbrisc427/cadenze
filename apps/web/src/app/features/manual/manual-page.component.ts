@@ -1,18 +1,23 @@
 import { Component, ElementRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import type {
-  GoalStatus,
-  GoalWithProgress,
-  HabitAnalyticsSummary,
-  HabitDayItem,
-  HabitDefinition,
-  HeatmapCell,
-  StateAnalyticsSeries,
-  StateDayItem,
-  StateDefinition,
+import {
+  addDaysUtc,
+  formatLocalDateKey,
+  type GoalStatus,
+  type GoalWithProgress,
+  type HabitAnalyticsSummary,
+  type HabitDayItem,
+  type HabitDefinition,
+  type StateAnalyticsSeries,
+  type StateDayItem,
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts.service';
+import {
+  SHORTCUT_REGISTRY,
+  resolveShortcutKeysDisplay,
+  type ShortcutGroup as RegistryShortcutGroup,
+} from '../../core/services/shortcut-registry';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { ActivityRingsComponent, type ActivityRingItem } from '../../shared/ui/activity-rings.component';
 import { FloatingInputComponent } from '../../shared/ui/floating-input.component';
@@ -23,6 +28,15 @@ import { GoalCardComponent } from '../goals/goal-card.component';
 import { HabitCardComponent } from '../habits/habit-card.component';
 import { StateCardComponent } from '../states/state-card.component';
 import { MANUAL_CONTENT, type ManualSectionMeta } from './manual-content.data';
+import {
+  buildDemoBooleanHabit,
+  buildDemoBooleanHabitData,
+  buildDemoDiscreteHabit,
+  buildDemoDiscreteHabitData,
+  buildDemoGoalItems,
+  buildDemoRings,
+  buildDemoStateData,
+} from './manual-demo.fixtures';
 import { ManualSidebarComponent } from './manual-sidebar.component';
 
 interface ShortcutRow {
@@ -36,13 +50,8 @@ interface ShortcutGroupView {
   rows: ShortcutRow[];
 }
 
-function formatDateKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
 function shiftDateKey(base: Date, offsetDays: number): string {
-  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offsetDays);
-  return formatDateKey(d);
+  return addDaysUtc(formatLocalDateKey(base), offsetDays);
 }
 
 @Component({
@@ -894,7 +903,7 @@ export class ManualPageComponent {
   @ViewChild('scrollContainer') private scrollContainer?: ElementRef<HTMLDivElement>;
 
   private readonly now = new Date();
-  readonly todayKey = formatDateKey(this.now);
+  readonly todayKey = formatLocalDateKey(this.now);
   private readonly todayDay = this.now.getDate();
   private readonly deadlineAhead = shiftDateKey(this.now, 14);
   private readonly startBehind = shiftDateKey(this.now, -10);
@@ -921,154 +930,41 @@ export class ManualPageComponent {
   );
 
   // ---------- Diario: ActivityRings ----------
-  readonly demoRings = computed((): ActivityRingItem[] => {
-    const labels = this.content().pages.dashboard.ringLabels;
-    return [
-      { label: labels.habits, valueText: '4/5', percent: 80, color: 'var(--brand-series-1)' },
-      { label: labels.states, valueText: '3/4', percent: 75, color: 'var(--brand-series-2)' },
-      { label: labels.goals, valueText: '67%', percent: 67, color: 'var(--brand-series-3)' },
-    ];
-  });
+  readonly demoRings = computed((): ActivityRingItem[] =>
+    buildDemoRings(this.content().pages.dashboard.ringLabels),
+  );
 
   // ---------- Hábitos: HabitCardComponent reales ----------
-  private readonly demoBooleanHabit = computed((): HabitDefinition => ({
-    id: '00000000-0000-4000-8000-000000000001',
-    name: this.content().pages.habits.booleanHabitName,
-    modality: 'BOOLEAN',
-    recurrence: 'DAILY',
-    targetThreshold: 1,
-    heatmapRange: 'WEEK',
-    archived: false,
-    createdAt: this.createdIso,
-  }));
+  private readonly demoBooleanHabit = computed((): HabitDefinition =>
+    buildDemoBooleanHabit(this.content().pages.habits.booleanHabitName, this.createdIso),
+  );
 
-  readonly demoBooleanHabitItem = computed((): HabitDayItem => {
-    const completed = this.demoBooleanCompleted();
-    return {
-      habit: this.demoBooleanHabit(),
-      entry: { day: this.todayDay, completed, value: completed ? 1 : 0 },
-      monthlyStats: {
-        completedDays: completed ? 11 : 10,
-        totalVolume: completed ? 11 : 10,
-        adherenceRate: completed ? 82 : 74,
-        currentStreak: completed ? 5 : 4,
-        maxStreak: 9,
-      },
-    };
-  });
+  private readonly demoBooleanData = computed(() =>
+    buildDemoBooleanHabitData(this.demoBooleanHabit(), this.now, this.demoBooleanCompleted()),
+  );
+  readonly demoBooleanHabitItem = computed((): HabitDayItem => this.demoBooleanData().item);
+  readonly demoBooleanHabitSummary = computed((): HabitAnalyticsSummary => this.demoBooleanData().summary);
 
-  readonly demoBooleanHabitSummary = computed((): HabitAnalyticsSummary => {
-    const completed = this.demoBooleanCompleted();
-    const cells: HeatmapCell[] = [-6, -5, -4, -3, -2, -1, 0].map((offset) => {
-      const date = shiftDateKey(this.now, offset);
-      const isToday = offset === 0;
-      const done = isToday ? completed : offset !== -4;
-      return { date, completed: done, value: done ? 1 : 0, level: done ? 4 : 0 };
-    });
-    return {
-      habit: this.demoBooleanHabit(),
-      currentStreak: completed ? 5 : 4,
-      maxStreak: 9,
-      totalCompletedDays: cells.filter((c) => c.completed).length,
-      consistencyRate: completed ? 86 : 71,
-      monthlyHeatmap: cells,
-      annualHeatmap: cells,
-      allEntries: cells,
-    };
-  });
+  private readonly demoDiscreteHabit = computed((): HabitDefinition =>
+    buildDemoDiscreteHabit(
+      this.content().pages.habits.discreteHabitName,
+      this.content().pages.habits.discreteUnit,
+      this.createdIso,
+    ),
+  );
 
-  private readonly demoDiscreteHabit = computed((): HabitDefinition => ({
-    id: '00000000-0000-4000-8000-000000000002',
-    name: this.content().pages.habits.discreteHabitName,
-    modality: 'DISCRETE',
-    recurrence: 'DAILY',
-    targetThreshold: 8,
-    unit: this.content().pages.habits.discreteUnit,
-    heatmapRange: 'WEEK',
-    archived: false,
-    createdAt: this.createdIso,
-  }));
-
-  readonly demoDiscreteHabitItem = computed((): HabitDayItem => {
-    const val = Math.max(0, this.demoDiscreteValue());
-    const completed = val >= 8;
-    return {
-      habit: this.demoDiscreteHabit(),
-      entry: { day: this.todayDay, completed, value: val },
-      monthlyStats: {
-        completedDays: completed ? 7 : 6,
-        totalVolume: 48 + val,
-        adherenceRate: completed ? 78 : 65,
-        currentStreak: completed ? 3 : 2,
-        maxStreak: 6,
-      },
-    };
-  });
-
-  readonly demoDiscreteHabitSummary = computed((): HabitAnalyticsSummary => {
-    const todayVal = Math.max(0, this.demoDiscreteValue());
-    const historyValues = [8, 6, 9, 4, 8, 7, todayVal];
-    const cells: HeatmapCell[] = historyValues.map((value, idx) => {
-      const date = shiftDateKey(this.now, idx - 6);
-      const ratio = Math.min(1, value / 8);
-      const level = value === 0 ? 0 : Math.max(1, Math.min(4, Math.ceil(ratio * 4)));
-      return { date, completed: value >= 8, value, level };
-    });
-    return {
-      habit: this.demoDiscreteHabit(),
-      currentStreak: todayVal >= 8 ? 3 : 2,
-      maxStreak: 6,
-      totalCompletedDays: cells.filter((c) => c.completed).length,
-      consistencyRate: Math.round((cells.filter((c) => c.completed).length / cells.length) * 100),
-      monthlyHeatmap: cells,
-      annualHeatmap: cells,
-      allEntries: cells,
-    };
-  });
+  private readonly demoDiscreteData = computed(() =>
+    buildDemoDiscreteHabitData(this.demoDiscreteHabit(), this.now, this.demoDiscreteValue()),
+  );
+  readonly demoDiscreteHabitItem = computed((): HabitDayItem => this.demoDiscreteData().item);
+  readonly demoDiscreteHabitSummary = computed((): HabitAnalyticsSummary => this.demoDiscreteData().summary);
 
   // ---------- Estados: StateCardComponent real ----------
-  private readonly demoStateDef = computed((): StateDefinition => ({
-    id: '00000000-0000-4000-8000-000000000010',
-    name: this.content().pages.states.stateName,
-    minScale: 0,
-    maxScale: 10,
-    decimalPlaces: 1,
-    unit: 'pts',
-    chartRange: 'WEEK',
-    archived: false,
-    createdAt: this.createdIso,
-  }));
-
-  readonly demoStateSeries = computed((): StateAnalyticsSeries => {
-    const current = this.demoStateValue();
-    const rawValues: Array<number | null> = [8, 6.5, null, 7, 5.5, 8.5, current];
-    const points = rawValues.map((value, idx) => ({
-      date: shiftDateKey(this.now, idx - 6),
-      value,
-    }));
-    const numeric = rawValues.filter((v): v is number => v !== null);
-    const avg = numeric.length > 0 ? numeric.reduce((a, b) => a + b, 0) / numeric.length : null;
-    return {
-      state: this.demoStateDef(),
-      points,
-      overallStats: {
-        recordedDays: numeric.length,
-        average: avg !== null ? Math.round(avg * 10) / 10 : null,
-        min: numeric.length > 0 ? Math.min(...numeric) : null,
-        max: numeric.length > 0 ? Math.max(...numeric) : null,
-      },
-      linkedGoals: [],
-    };
-  });
-
-  readonly demoStateItem = computed((): StateDayItem => {
-    const val = this.demoStateValue();
-    return {
-      state: this.demoStateDef(),
-      entry: { day: this.todayDay, value: val },
-      monthlyStats: this.demoStateSeries().overallStats,
-    };
-  });
+  private readonly demoStateData = computed(() =>
+    buildDemoStateData(this.content().pages.states.stateName, this.createdIso, this.now, this.demoStateValue()),
+  );
+  readonly demoStateSeries = computed((): StateAnalyticsSeries => this.demoStateData().series);
+  readonly demoStateItem = computed((): StateDayItem => this.demoStateData().item);
 
   // ---------- Metas: GoalCardComponent reales ----------
   readonly goalDemoViewTabs = computed((): SegmentedTabItem[] => {
@@ -1079,152 +975,52 @@ export class ManualPageComponent {
     ];
   });
 
-  readonly demoGoalItems = computed((): GoalWithProgress[] => {
-    const sg = this.content().pages.goals.sampleGoals;
-    const flags = this.demoMilestoneFlags();
-    const doneCount = flags.filter(Boolean).length;
-    const milestonePct = Math.round((doneCount / Math.max(1, flags.length)) * 100);
-    const milestoneStatus: GoalStatus =
-      this.demoMilestoneStatus() === 'ABANDONED' || this.demoMilestoneStatus() === 'DRAFT'
-        ? this.demoMilestoneStatus()
-        : milestonePct >= 100
-          ? 'COMPLETED'
-          : 'ACTIVE';
-
-    return [
-      {
-        goal: {
-          id: '00000000-0000-4000-8000-000000000101',
-          title: sg.milestoneTitle,
-          description: sg.milestoneDesc,
-          status: milestoneStatus,
-          recurrence: 'NONE',
-          computationType: 'MILESTONES',
-          startDate: this.startBehind,
-          deadline: this.deadlineAhead,
-          milestones: sg.milestones.map((title, idx) => ({
-            id: `00000000-0000-4000-8000-00000000020${idx}`,
-            title,
-            completed: Boolean(flags[idx]),
-          })),
-          milestonePeriodCompletions: {},
-          targetDirection: 'AT_LEAST',
-          createdAt: this.createdIso,
-        },
-        overallProgress: milestonePct,
-        currentMetricValue: doneCount,
-        targetMetricValue: flags.length,
-        completedMilestones: doneCount,
-        totalMilestones: flags.length,
-        linkedEntityName: null,
-        linkedEntityUnit: null,
-      },
-      {
-        goal: {
-          id: '00000000-0000-4000-8000-000000000102',
-          title: sg.habitTitle,
-          description: sg.habitDesc,
-          status: this.demoHabitGoalStatus(),
-          recurrence: 'NONE',
-          computationType: 'HABIT_ACCUMULATION',
-          startDate: this.startBehind,
-          deadline: this.deadlineAhead,
-          milestones: [],
-          milestonePeriodCompletions: {},
-          linkedHabitId: '00000000-0000-4000-8000-000000000001',
-          targetMetricValue: 12,
-          targetDirection: 'AT_LEAST',
-          createdAt: this.createdIso,
-        },
-        overallProgress: 67,
-        currentMetricValue: 8,
-        targetMetricValue: 12,
-        completedMilestones: 0,
-        totalMilestones: 0,
-        linkedEntityName: sg.habitEntity,
-        linkedEntityUnit: '',
-      },
-      {
-        goal: {
-          id: '00000000-0000-4000-8000-000000000103',
-          title: sg.stateTitle,
-          description: sg.stateDesc,
-          status: this.demoStateGoalStatus(),
-          recurrence: 'NONE',
-          computationType: 'STATE_TRACKING',
-          startDate: this.startBehind,
-          deadline: this.deadlineAhead,
-          milestones: [],
-          milestonePeriodCompletions: {},
-          linkedStateId: '00000000-0000-4000-8000-000000000010',
-          targetMetricValue: 7.5,
-          targetDirection: 'AT_LEAST',
-          createdAt: this.createdIso,
-        },
-        overallProgress: 84,
-        currentMetricValue: 6.3,
-        targetMetricValue: 7.5,
-        completedMilestones: 0,
-        totalMilestones: 0,
-        linkedEntityName: sg.stateEntity,
-        linkedEntityUnit: 'pts',
-      },
-      {
-        goal: {
-          id: '00000000-0000-4000-8000-000000000104',
-          title: sg.abandonedTitle,
-          description: sg.abandonedDesc,
-          status: this.demoAbandonedGoalStatus(),
-          recurrence: 'NONE',
-          computationType: 'MILESTONES',
-          startDate: this.startBehind,
-          deadline: this.deadlineAhead,
-          milestones: [],
-          milestonePeriodCompletions: {},
-          targetDirection: 'AT_LEAST',
-          createdAt: this.createdIso,
-        },
-        overallProgress: 35,
-        currentMetricValue: 1,
-        targetMetricValue: 3,
-        completedMilestones: 1,
-        totalMilestones: 3,
-        linkedEntityName: null,
-        linkedEntityUnit: null,
-      },
-    ];
-  });
+  readonly demoGoalItems = computed((): GoalWithProgress[] =>
+    buildDemoGoalItems({
+      labels: this.content().pages.goals.sampleGoals,
+      milestoneFlags: this.demoMilestoneFlags(),
+      milestoneStatus: this.demoMilestoneStatus(),
+      habitGoalStatus: this.demoHabitGoalStatus(),
+      stateGoalStatus: this.demoStateGoalStatus(),
+      abandonedGoalStatus: this.demoAbandonedGoalStatus(),
+      startBehind: this.startBehind,
+      deadlineAhead: this.deadlineAhead,
+      createdIso: this.createdIso,
+    }),
+  );
 
   // ---------- Atajos ----------
   readonly shortcutGroups = computed((): ShortcutGroupView[] => {
     const mod = this.shortcuts.modKeyLabel;
     const t = this.i18n.t().ui;
+    const textById: Record<string, { label: string; desc: string }> = {
+      'nav-dashboard': { label: t.shortcutNavDashboard, desc: t.shortcutNavDashboardDesc },
+      'nav-habits': { label: t.shortcutNavHabits, desc: t.shortcutNavHabitsDesc },
+      'nav-states': { label: t.shortcutNavStates, desc: t.shortcutNavStatesDesc },
+      'nav-goals': { label: t.shortcutNavGoals, desc: t.shortcutNavGoalsDesc },
+      'nav-analytics': { label: t.shortcutNavAnalytics, desc: t.shortcutNavAnalyticsDesc },
+      'nav-manual': { label: t.shortcutNavManual, desc: t.shortcutNavManualDesc },
+      'nav-settings': { label: t.shortcutNavSettings, desc: t.shortcutNavSettingsDesc },
+      'new-section': { label: t.shortcutNewSection, desc: t.shortcutNewSectionDesc },
+      'toggle-left': { label: t.shortcutToggleLeft, desc: t.shortcutToggleLeftDesc },
+      'toggle-right': { label: t.shortcutToggleRight, desc: t.shortcutToggleRightDesc },
+      palette: { label: t.shortcutPalette, desc: t.shortcutPaletteDesc },
+      shortcuts: { label: t.shortcutHelp, desc: t.shortcutHelpDesc },
+    };
+
+    const rowsFor = (group: RegistryShortcutGroup): ShortcutRow[] =>
+      SHORTCUT_REGISTRY.filter((def) => def.group === group).map((def) => ({
+        ...(textById[def.id] ?? { label: def.id, desc: '' }),
+        keys: resolveShortcutKeysDisplay(def, mod).map((k) => (k === 'Shift' ? '⇧' : k)),
+      }));
+
     return [
-      {
-        title: t.shortcutsGroupNav,
-        rows: [
-          { label: t.shortcutNavDashboard, desc: t.shortcutNavDashboardDesc, keys: [mod, '1'] },
-          { label: t.shortcutNavHabits, desc: t.shortcutNavHabitsDesc, keys: [mod, '2'] },
-          { label: t.shortcutNavStates, desc: t.shortcutNavStatesDesc, keys: [mod, '3'] },
-          { label: t.shortcutNavGoals, desc: t.shortcutNavGoalsDesc, keys: [mod, '4'] },
-          { label: t.shortcutNavAnalytics, desc: t.shortcutNavAnalyticsDesc, keys: [mod, '5'] },
-          { label: t.shortcutNavManual, desc: t.shortcutNavManualDesc, keys: [mod, '6'] },
-          { label: t.shortcutNavSettings, desc: t.shortcutNavSettingsDesc, keys: [mod, ','] },
-        ],
-      },
-      {
-        title: t.shortcutsGroupJournal,
-        rows: [
-          { label: t.shortcutNewSection, desc: t.shortcutNewSectionDesc, keys: [mod, '⇧', 'N'] },
-          { label: t.shortcutToggleLeft, desc: t.shortcutToggleLeftDesc, keys: [mod, 'B'] },
-          { label: t.shortcutToggleRight, desc: t.shortcutToggleRightDesc, keys: [mod, 'I'] },
-        ],
-      },
+      { title: t.shortcutsGroupNav, rows: rowsFor('navigation') },
+      { title: t.shortcutsGroupJournal, rows: rowsFor('panels') },
       {
         title: t.shortcutsGroupSystem,
         rows: [
-          { label: t.shortcutPalette, desc: t.shortcutPaletteDesc, keys: [mod, 'K'] },
-          { label: t.shortcutHelp, desc: t.shortcutHelpDesc, keys: [mod, '/'] },
+          ...rowsFor('general'),
           { label: t.shortcutEscape, desc: t.shortcutEscapeDesc, keys: ['ESC'] },
         ],
       },

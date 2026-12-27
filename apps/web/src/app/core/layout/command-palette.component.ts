@@ -1,10 +1,11 @@
 import { Component, ElementRef, ViewChild, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { JOURNAL_GATEWAY } from '../../core/gateways/journal.gateway';
-import { I18nService } from '../../core/i18n/i18n.service';
-import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts.service';
-import { UserConfigStoreService } from '../../core/services/user-config-store.service';
-import { VaultStoreService } from '../../core/services/vault-store.service';
+import { JOURNAL_GATEWAY } from '../gateways/journal.gateway';
+import { I18nService } from '../i18n/i18n.service';
+import { KeyboardShortcutsService } from '../services/keyboard-shortcuts.service';
+import { UserConfigStoreService } from '../services/user-config-store.service';
+import { VaultStoreService } from '../services/vault-store.service';
+import { ModalDialogComponent } from '../../shared/ui/modal-dialog.component';
 
 interface PaletteItem {
   id: string;
@@ -18,64 +19,60 @@ interface PaletteItem {
 @Component({
   selector: 'app-command-palette',
   standalone: true,
+  imports: [ModalDialogComponent],
   template: `
     @if (shortcuts.commandPaletteOpen()) {
-      <div
-        class="glass-backdrop fixed inset-0 z-50 flex items-start justify-center px-4 pt-[14vh]"
-        (click)="shortcuts.closeCommandPalette()"
+      <app-modal-dialog
+        maxWidthClass="max-w-lg !p-0 overflow-hidden"
+        (backdropClick)="shortcuts.closeCommandPalette()"
       >
-        <div
-          class="glass-modal animate-popover w-full max-w-lg overflow-hidden rounded-2xl"
-          (click)="$event.stopPropagation()"
-        >
-          <div class="flex items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4 shrink-0 text-[var(--accent-color)]">
-              <circle cx="11" cy="11" r="7" />
-              <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
-            </svg>
-            <input
-              #searchInput
-              type="text"
-              [value]="query()"
-              (input)="onQueryInput($any($event.target).value)"
-              (keydown)="onInputKeydown($event)"
-              [placeholder]="i18n.t().ui.cmdPlaceholder"
-              class="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-            />
-            <span class="kbd-key shrink-0">ESC</span>
-          </div>
-
-          <div class="max-h-72 overflow-y-auto p-1.5">
-            @if (filteredItems().length === 0) {
-              <p class="px-3 py-6 text-center text-xs text-[var(--text-muted)]">
-                {{ i18n.t().ui.cmdEmpty }}
-              </p>
-            } @else {
-              @for (item of filteredItems(); track item.id; let idx = $index) {
-                <button
-                  type="button"
-                  (mouseenter)="activeIndex.set(idx)"
-                  (click)="execute(item)"
-                  [class.glass-nav-active]="idx === activeIndex()"
-                  class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors"
-                >
-                  <div class="min-w-0 flex-1">
-                    <p class="truncate text-xs font-medium text-[var(--text-primary)]">
-                      {{ item.label }}
-                    </p>
-                    <p class="truncate font-mono text-[10px] text-[var(--text-muted)]">
-                      {{ item.group }}@if (item.hint) { · {{ item.hint }}}
-                    </p>
-                  </div>
-                  @if (item.shortcut) {
-                    <span class="kbd-key shrink-0">{{ item.shortcut }}</span>
-                  }
-                </button>
-              }
-            }
-          </div>
+        <div class="flex items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4 shrink-0 text-[var(--accent-color)]">
+            <circle cx="11" cy="11" r="7" />
+            <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+          </svg>
+          <input
+            #searchInput
+            type="text"
+            [value]="query()"
+            (input)="onQueryInput($any($event.target).value)"
+            (keydown)="onInputKeydown($event)"
+            [placeholder]="i18n.t().ui.cmdPlaceholder"
+            class="w-full bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+          />
+          <span class="kbd-key shrink-0">ESC</span>
         </div>
-      </div>
+
+        <div class="max-h-72 overflow-y-auto p-1.5">
+          @if (filteredItems().length === 0) {
+            <p class="px-3 py-6 text-center text-xs text-[var(--text-muted)]">
+              {{ i18n.t().ui.cmdEmpty }}
+            </p>
+          } @else {
+            @for (item of filteredItems(); track item.id; let idx = $index) {
+              <button
+                type="button"
+                (mouseenter)="activeIndex.set(idx)"
+                (click)="execute(item)"
+                [class.glass-nav-active]="idx === activeIndex()"
+                class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors"
+              >
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-xs font-medium text-[var(--text-primary)]">
+                    {{ item.label }}
+                  </p>
+                  <p class="truncate font-mono text-[10px] text-[var(--text-muted)]">
+                    {{ item.group }}@if (item.hint) { · {{ item.hint }}}
+                  </p>
+                </div>
+                @if (item.shortcut) {
+                  <span class="kbd-key shrink-0">{{ item.shortcut }}</span>
+                }
+              </button>
+            }
+          }
+        </div>
+      </app-modal-dialog>
     }
   `,
 })

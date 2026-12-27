@@ -4,7 +4,6 @@ import {
   computeStatePeriodCoverage,
   computeStatePeriodStats,
   filterStatePointsForPeriod,
-  reorderStateIds,
   resolveEffectiveStateChartRange,
   sortStateItems,
 } from './states-chart.helper';
@@ -101,8 +100,5 @@ describe('states-chart.helper', () => {
     const averages = new Map<string, number | null>([['a', 0], ['b', null], ['c', 6.5]]);
     expect(sortStateItems(items, 'AVG_DESC', [], coverage, averages).map((i) => i.state.id)).toEqual(['c', 'a', 'b']);
     expect(sortStateItems(items, 'AVG_ASC', [], coverage, averages).map((i) => i.state.id)).toEqual(['a', 'c', 'b']);
-
-    expect(reorderStateIds(['a', 'b', 'c'], ['a', 'b', 'c'], 'a', 'c')).toEqual(['b', 'c', 'a']);
-    expect(reorderStateIds(['a', 'b', 'c'], ['a', 'b', 'c'], 'c', 'a')).toEqual(['c', 'a', 'b']);
   });
 });

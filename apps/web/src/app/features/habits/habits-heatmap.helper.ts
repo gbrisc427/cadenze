@@ -1,5 +1,9 @@
 import {
+  addDaysUtc,
   computeHabitIntensityLevel,
+  getDaysInMonthUtc as sharedGetDaysInMonthUtc,
+  getMondayOfWeekUtc,
+  pad2,
   type HabitAnalyticsSummary,
   type HabitDayItem,
   type HabitDefinition,
@@ -11,7 +15,7 @@ import {
 } from '@cadenze/shared';
 import { complianceTextColor } from '../../shared/utils/telemetry-colors';
 
-export { complianceTextColor };
+export { addDaysUtc, complianceTextColor, getMondayOfWeekUtc };
 
 const MONTHS_ES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -82,29 +86,8 @@ export interface HabitPeriodMetrics {
   recordedDays: number;
 }
 
-function pad2(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-export function addDaysUtc(dateKey: string, delta: number): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1));
-  dt.setUTCDate(dt.getUTCDate() + delta);
-  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
-}
-
 export function getDaysInMonthUtc(year: number, monthIndex1Based: number): number {
-  return new Date(Date.UTC(year, monthIndex1Based, 0)).getUTCDate();
-}
-
-/**
- * Returns the Monday (ISO week start) of the week containing `dateKey`.
- */
-export function getMondayOfWeekUtc(dateKey: string): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1));
-  const offsetFromMonday = (dt.getUTCDay() + 6) % 7;
-  return addDaysUtc(dateKey, -offsetFromMonday);
+  return sharedGetDaysInMonthUtc(year, monthIndex1Based - 1);
 }
 
 /**
@@ -888,51 +871,4 @@ export function sortHabitItems(
       return a.item.habit.name.localeCompare(b.item.habit.name);
     })
     .map((entry) => entry.item);
-}
-
-/**
- * Reorders `draggedId` to `targetId`'s position within `visibleIds` while preserving
- * the relative positions of active habits hidden by a tab filter.
- */
-export function reorderHabitIds(
-  allActiveIds: ReadonlyArray<string>,
-  visibleIds: ReadonlyArray<string>,
-  fullCustomOrder: ReadonlyArray<string>,
-  draggedId: string,
-  targetId: string,
-): string[] {
-  const activeSet = new Set(allActiveIds);
-  const seen = new Set<string>();
-  const baseOrder: string[] = [];
-
-  for (const id of fullCustomOrder) {
-    if (activeSet.has(id) && !seen.has(id)) {
-      baseOrder.push(id);
-      seen.add(id);
-    }
-  }
-  for (const id of allActiveIds) {
-    if (!seen.has(id)) {
-      baseOrder.push(id);
-      seen.add(id);
-    }
-  }
-
-  if (draggedId === targetId) return baseOrder;
-  const fromIdx = visibleIds.indexOf(draggedId);
-  const toIdx = visibleIds.indexOf(targetId);
-  if (fromIdx === -1 || toIdx === -1) return baseOrder;
-
-  const reorderedVisible = [...visibleIds];
-  const [moved] = reorderedVisible.splice(fromIdx, 1);
-  reorderedVisible.splice(toIdx, 0, moved!);
-
-  const visibleSet = new Set(visibleIds);
-  let visibleCursor = 0;
-  return baseOrder.map((id) => {
-    if (!visibleSet.has(id)) return id;
-    const next = reorderedVisible[visibleCursor]!;
-    visibleCursor += 1;
-    return next;
-  });
 }

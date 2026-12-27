@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import type { AnalyticsTimeRange, HeatmapCell } from '@cadenze/shared';
+import { formatLocalDateKey, type AnalyticsTimeRange, type HeatmapCell } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
 import {
   addDaysUtc,
@@ -10,8 +10,7 @@ import {
 } from '../habits/habits-heatmap.helper';
 
 function formatLocalTodayKey(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return formatLocalDateKey(new Date());
 }
 
 interface PositionedCell {

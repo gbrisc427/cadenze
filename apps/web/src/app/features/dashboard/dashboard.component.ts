@@ -1,10 +1,12 @@
 import { Component, HostListener, OnInit, ViewChild, computed, effect, inject, signal } from '@angular/core';
+import { formatLocalDateKey } from '@cadenze/shared';
 import { GOAL_GATEWAY } from '../../core/gateways/goal.gateway';
 import { HABIT_GATEWAY } from '../../core/gateways/habit.gateway';
 import { JOURNAL_GATEWAY } from '../../core/gateways/journal.gateway';
 import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { KeyboardShortcutsService } from '../../core/services/keyboard-shortcuts.service';
+import { UiPreferencesStorageService } from '../../core/services/ui-preferences-storage.service';
 import { ActivityRingsComponent, type ActivityRingItem } from '../../shared/ui/activity-rings.component';
 import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
 import { GoalPanelComponent } from '../goals/goal-panel.component';
@@ -23,19 +25,8 @@ function clampInspectorWidth(width: number): number {
   return Math.max(MIN_INSPECTOR_WIDTH, Math.min(MAX_INSPECTOR_WIDTH, Math.round(width)));
 }
 
-function loadInitialInspectorWidth(): number {
-  if (typeof localStorage === 'undefined') {
-    return MIN_INSPECTOR_WIDTH;
-  }
-  const raw = Number(localStorage.getItem(INSPECTOR_WIDTH_STORAGE_KEY));
-  return Number.isFinite(raw) && raw > 0 ? clampInspectorWidth(raw) : MIN_INSPECTOR_WIDTH;
-}
-
 function formatTodayDateKey(date: Date = new Date()): string {
-  const y = String(date.getFullYear());
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return formatLocalDateKey(date);
 }
 
 @Component({
@@ -162,12 +153,15 @@ export class DashboardComponent implements OnInit {
   private readonly goalGateway = inject(GOAL_GATEWAY);
   readonly i18n = inject(I18nService);
   readonly shortcuts = inject(KeyboardShortcutsService);
+  private readonly storage = inject(UiPreferencesStorageService);
 
   @ViewChild('editor') private editor?: JournalEditorComponent;
 
   readonly minInspectorWidth = MIN_INSPECTOR_WIDTH;
   readonly maxInspectorWidth = MAX_INSPECTOR_WIDTH;
-  readonly inspectorWidth = signal<number>(loadInitialInspectorWidth());
+  readonly inspectorWidth = signal<number>(
+    clampInspectorWidth(this.storage.getNumber(INSPECTOR_WIDTH_STORAGE_KEY) ?? MIN_INSPECTOR_WIDTH),
+  );
   readonly isResizingInspector = signal(false);
 
   private resizeStartX = 0;
@@ -343,8 +337,6 @@ export class DashboardComponent implements OnInit {
   }
 
   private persistInspectorWidth(width: number): void {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(INSPECTOR_WIDTH_STORAGE_KEY, String(width));
-    }
+    this.storage.setItem(INSPECTOR_WIDTH_STORAGE_KEY, String(width));
   }
 }

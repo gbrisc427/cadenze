@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import type { JournalSearchHit, JournalSearchMode } from '@cadenze/shared';
 import { JOURNAL_GATEWAY } from '../../core/gateways/journal.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
 
 interface MonthGroup {
@@ -297,6 +298,7 @@ const HOLD_DELETE_DURATION_MS = 1100;
 })
 export class JournalSidebarComponent implements OnDestroy {
   private readonly journalGateway = inject(JOURNAL_GATEWAY);
+  private readonly sound = inject(SoundEffectsService);
   readonly i18n = inject(I18nService);
 
   readonly dates = input.required<string[]>();
@@ -337,6 +339,7 @@ export class JournalSidebarComponent implements OnDestroy {
 
       if (pct >= 100) {
         this.cancelHoldDelete();
+        this.sound.play('entity.delete');
         this.deleteDate.emit(date);
         return;
       }

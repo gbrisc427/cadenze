@@ -1,17 +1,20 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
-import type {
-  GoalComputationType,
-  GoalDefinition,
-  GoalSortMode,
-  GoalStatus,
-  GoalWithProgress,
-  HabitDefinition,
-  StateDefinition,
+import {
+  formatLocalDateKey,
+  isGoalTransitionAllowed,
+  type GoalComputationType,
+  type GoalDefinition,
+  type GoalSortMode,
+  type GoalStatus,
+  type GoalWithProgress,
+  type HabitDefinition,
+  type StateDefinition,
 } from '@cadenze/shared';
 import { GOAL_GATEWAY } from '../../core/gateways/goal.gateway';
 import { HABIT_GATEWAY } from '../../core/gateways/habit.gateway';
 import { STATE_GATEWAY } from '../../core/gateways/state.gateway';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
 import { UserConfigStoreService } from '../../core/services/user-config-store.service';
 import { FilterSelectComponent, type FilterSelectOption } from '../../shared/ui/filter-select.component';
 import { LiquidCreateComponent } from '../../shared/ui/liquid-create.component';
@@ -22,17 +25,16 @@ import { GoalCollectiveSummaryComponent } from './goal-collective-summary.compon
 import { GoalDeleteModalComponent } from './goal-delete-modal.component';
 import { GoalFormModalComponent, type GoalFormSubmitPayload } from './goal-form-modal.component';
 import { sortGoalItems } from './goals-sort.helper';
+import { KanbanPointerDragController } from './kanban-pointer-drag.controller';
 
 type TypeFilter = 'ALL' | GoalComputationType;
 type StatusFilter = 'ALL' | GoalStatus;
 type ViewMode = 'board' | 'list';
 
 const STATUS_COLUMNS: GoalStatus[] = ['DRAFT', 'ACTIVE', 'COMPLETED', 'ABANDONED'];
-const INTERACTIVE_SELECTOR = 'input, button, select, textarea, a, [data-no-drag]';
 
 function todayKey(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return formatLocalDateKey(new Date());
 }
 
 @Component({
@@ -233,7 +235,9 @@ export class GoalsPageComponent implements OnInit, OnDestroy {
   private readonly stateGateway = inject(STATE_GATEWAY);
   private readonly userConfigStore = inject(UserConfigStoreService);
   readonly i18n = inject(I18nService);
+  private readonly sound = inject(SoundEffectsService);
   readonly listReorder = new PointerReorderController();
+  readonly boardDrag = new KanbanPointerDragController();
 
   readonly todayDate = todayKey();
   readonly columns = STATUS_COLUMNS;
@@ -252,9 +256,8 @@ export class GoalsPageComponent implements OnInit, OnDestroy {
   readonly formError = signal<string | null>(null);
   readonly errorMessage = signal<string | null>(null);
 
-  readonly boardDraggingId = signal<string | null>(null);
-  readonly dragOverStatus = signal<GoalStatus | null>(null);
-  private cleanupBoardDrag: (() => void) | null = null;
+  readonly boardDraggingId = this.boardDrag.draggingId;
+  readonly dragOverStatus = this.boardDrag.dragOverStatus;
 
   readonly sortMode = computed<GoalSortMode>(
     () => this.userConfigStore.config()?.goalsSortMode ?? 'CUSTOM',
@@ -438,161 +441,49 @@ export class GoalsPageComponent implements OnInit, OnDestroy {
 
   onListCardPointerDown(event: PointerEvent, goalId: string): void {
     const visibleIds = this.listFilteredGoals().map((g) => g.goal.id);
-    this.listReorder.start(event, goalId, visibleIds, this.goalsListRef?.nativeElement, (nextVisible) => {
-      void this.commitGoalOrder(nextVisible);
-    });
+    this.listReorder.start(
+      event,
+      goalId,
+      visibleIds,
+      this.goalsListRef?.nativeElement,
+      (nextVisible) => {
+        void this.commitGoalOrder(nextVisible);
+      },
+      {
+        onDragStart: () => this.sound.play('drag.start'),
+        onDragEnd: () => this.sound.play('drag.drop'),
+      },
+    );
   }
 
   isValidBoardTransition(item: GoalWithProgress, nextStatus: GoalStatus): boolean {
-    const current = item.goal.status;
-    if (current === nextStatus) return false;
-    switch (current) {
-      case 'DRAFT':
-        if (item.overallProgress >= 100) {
-          return nextStatus === 'COMPLETED';
-        }
-        return nextStatus === 'ACTIVE' || nextStatus === 'ABANDONED';
-      case 'ACTIVE':
-        return nextStatus === 'DRAFT' || nextStatus === 'ABANDONED';
-      case 'COMPLETED':
-        return nextStatus === 'DRAFT';
-      case 'ABANDONED':
-        return nextStatus === 'ACTIVE' || nextStatus === 'DRAFT';
-    }
+    if (item.goal.status === nextStatus) return false;
+    return isGoalTransitionAllowed(item.goal.status, nextStatus, item.overallProgress);
   }
 
   onBoardCardPointerDown(event: PointerEvent, item: GoalWithProgress): void {
-    const goal = item.goal;
-    if (event.button !== 0) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest(INTERACTIVE_SELECTOR)) return;
-
-    const boardEl = this.kanbanBoardRef?.nativeElement;
-    if (!boardEl) return;
-
-    this.stopBoardDrag();
-
-    const startX = event.clientX;
-    const startY = event.clientY;
-    let started = false;
-    let prevUserSelect = '';
-    let prevCursor = '';
-    let hoveredStatus: GoalStatus | null = null;
-    let hoveredGoalId: string | null = null;
-
-    const onMove = (e: PointerEvent): void => {
-      if (!started) {
-        if (Math.hypot(e.clientX - startX, e.clientY - startY) < 6) {
-          return;
-        }
-        started = true;
-        this.boardDraggingId.set(goal.id);
-        prevUserSelect = document.body.style.userSelect;
-        prevCursor = document.body.style.cursor;
-        document.body.style.userSelect = 'none';
-        document.body.style.cursor = 'grabbing';
-      }
-
-      hoveredStatus = null;
-      const columns = boardEl.querySelectorAll<HTMLElement>('[data-kanban-column]');
-      for (const col of Array.from(columns)) {
-        const rect = col.getBoundingClientRect();
-        if (
-          e.clientX >= rect.left &&
-          e.clientX <= rect.right &&
-          e.clientY >= rect.top &&
-          e.clientY <= rect.bottom
-        ) {
-          const raw = col.getAttribute('data-kanban-column');
-          if (raw === 'ACTIVE' || raw === 'DRAFT' || raw === 'COMPLETED' || raw === 'ABANDONED') {
-            hoveredStatus = raw;
-          }
-          break;
-        }
-      }
-      this.dragOverStatus.set(
-        hoveredStatus && this.isValidBoardTransition(item, hoveredStatus)
-          ? hoveredStatus
-          : null,
-      );
-
-      hoveredGoalId = null;
-      if (hoveredStatus === goal.status) {
-        const cards = boardEl.querySelectorAll<HTMLElement>(
-          `[data-board-goal-status="${goal.status}"]`,
-        );
-        for (const card of Array.from(cards)) {
-          const rect = card.getBoundingClientRect();
-          if (
-            e.clientX >= rect.left &&
-            e.clientX <= rect.right &&
-            e.clientY >= rect.top &&
-            e.clientY <= rect.bottom
-          ) {
-            hoveredGoalId = card.getAttribute('data-board-goal-id');
-            break;
-          }
-        }
-      }
-    };
-
-    const finish = (): void => {
-      const wasStarted = started;
-      const dropStatus = hoveredStatus;
-      const dropGoalId = hoveredGoalId;
-
-      if (started) {
-        document.body.style.userSelect = prevUserSelect;
-        document.body.style.cursor = prevCursor;
-      }
-      this.stopBoardDrag();
-
-      if (!wasStarted) return;
-
-      if (dropStatus && this.isValidBoardTransition(item, dropStatus)) {
-        void this.onTransitionStatus({ id: goal.id, nextStatus: dropStatus });
-        return;
-      }
-
-      if (dropStatus === goal.status && dropGoalId && dropGoalId !== goal.id) {
-        const columnIds = this.goalsByStatus(goal.status).map((g) => g.goal.id);
-        const fromIdx = columnIds.indexOf(goal.id);
-        const toIdx = columnIds.indexOf(dropGoalId);
-        if (fromIdx !== -1 && toIdx !== -1) {
-          const reordered = [...columnIds];
-          const [moved] = reordered.splice(fromIdx, 1);
-          reordered.splice(toIdx, 0, moved!);
-          void this.commitGoalOrder(reordered);
-        }
-      }
-    };
-
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', finish);
-    window.addEventListener('pointercancel', finish);
-
-    this.cleanupBoardDrag = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', finish);
-      window.removeEventListener('pointercancel', finish);
-      if (started) {
-        document.body.style.userSelect = prevUserSelect;
-        document.body.style.cursor = prevCursor;
-      }
-      this.boardDraggingId.set(null);
-      this.dragOverStatus.set(null);
-    };
+    this.boardDrag.start(event, item, this.kanbanBoardRef?.nativeElement, {
+      isValidTransition: (target, nextStatus) => this.isValidBoardTransition(target, nextStatus),
+      onDragStart: () => this.sound.play('drag.start'),
+      onDragEnd: () => this.sound.play('drag.drop'),
+      onMoveToStatus: (goalId, nextStatus) => {
+        void this.onTransitionStatus({ id: goalId, nextStatus });
+      },
+      onReorderWithinColumn: (status, draggedId, targetId) => {
+        const columnIds = this.goalsByStatus(status).map((g) => g.goal.id);
+        const fromIdx = columnIds.indexOf(draggedId);
+        const toIdx = columnIds.indexOf(targetId);
+        if (fromIdx === -1 || toIdx === -1) return;
+        const reordered = [...columnIds];
+        const [moved] = reordered.splice(fromIdx, 1);
+        reordered.splice(toIdx, 0, moved!);
+        void this.commitGoalOrder(reordered);
+      },
+    });
   }
 
   private stopBoardDrag(): void {
-    const fn = this.cleanupBoardDrag;
-    this.cleanupBoardDrag = null;
-    if (fn) {
-      fn();
-    } else {
-      this.boardDraggingId.set(null);
-      this.dragOverStatus.set(null);
-    }
+    this.boardDrag.destroy();
   }
 
   private async commitGoalOrder(reorderedVisibleIds: string[]): Promise<void> {
@@ -652,12 +543,14 @@ export class GoalsPageComponent implements OnInit, OnDestroy {
       this.formError.set(null);
       if (payload.mode === 'create') {
         await this.goalGateway.create(payload.data);
+        this.sound.play('entity.create');
       } else {
         await this.goalGateway.update(payload.data);
       }
       this.closeFormModal();
       await this.loadData();
     } catch (err) {
+      this.sound.play('action.error');
       this.formError.set(err instanceof Error ? err.message : String(err));
     }
   }
@@ -669,11 +562,18 @@ export class GoalsPageComponent implements OnInit, OnDestroy {
   }): Promise<void> {
     try {
       this.errorMessage.set(null);
+      const prevStatus = this.goals().find((g) => g.goal.id === event.goalId)?.goal.status;
       const updated = await this.goalGateway.toggleMilestone(event);
+      if (updated.goal.status === 'COMPLETED' && prevStatus !== 'COMPLETED') {
+        this.sound.play('goal.completed');
+      } else {
+        this.sound.play(event.completed ? 'goal.milestoneCheck' : 'goal.milestoneUncheck');
+      }
       this.goals.update((list) =>
         list.map((item) => (item.goal.id === updated.goal.id ? updated : item)),
       );
     } catch (err) {
+      this.sound.play('action.error');
       this.errorMessage.set(err instanceof Error ? err.message : String(err));
     }
   }
@@ -682,10 +582,12 @@ export class GoalsPageComponent implements OnInit, OnDestroy {
     try {
       this.errorMessage.set(null);
       const updated = await this.goalGateway.transitionStatus(event);
+      this.sound.play(updated.goal.status === 'COMPLETED' ? 'goal.completed' : 'ui.select');
       this.goals.update((list) =>
         list.map((item) => (item.goal.id === updated.goal.id ? updated : item)),
       );
     } catch (err) {
+      this.sound.play('action.error');
       this.errorMessage.set(err instanceof Error ? err.message : String(err));
     }
   }
@@ -694,9 +596,11 @@ export class GoalsPageComponent implements OnInit, OnDestroy {
     try {
       this.errorMessage.set(null);
       await this.goalGateway.delete({ id: goalId });
+      this.sound.play('entity.delete');
       this.pendingDeleteGoal.set(null);
       this.goals.update((list) => list.filter((g) => g.goal.id !== goalId));
     } catch (err) {
+      this.sound.play('action.error');
       this.errorMessage.set(err instanceof Error ? err.message : String(err));
     }
   }
