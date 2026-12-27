@@ -1,14 +1,15 @@
 import { Component, input, output } from '@angular/core';
+import { HoldButtonComponent } from './hold-button.component';
 import { ModalDialogComponent } from './modal-dialog.component';
 
 /**
- * Modal genérico de confirmación de borrado (con acción opcional de archivar),
- * reemplazando las 3 implementaciones duplicadas de hábitos, estados y metas.
+ * Modal genérico de confirmación de borrado (con acción opcional de archivar)
+ * y botón de pulsación sostenida (`<app-hold-button>`) para prevenir borrados accidentales.
  */
 @Component({
   selector: 'app-confirm-delete-modal',
   standalone: true,
-  imports: [ModalDialogComponent],
+  imports: [HoldButtonComponent, ModalDialogComponent],
   template: `
     <app-modal-dialog
       [testId]="testId()"
@@ -28,7 +29,7 @@ import { ModalDialogComponent } from './modal-dialog.component';
       <div class="mt-5 flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
-          class="rounded-md px-3 py-1.5 text-[12px] text-[rgba(238,227,225,0.65)] transition hover:text-[var(--text-primary)]"
+          class="cursor-pointer rounded-md px-3 py-1.5 text-[12px] text-[rgba(238,227,225,0.65)] transition hover:text-[var(--text-primary)]"
           (click)="cancel.emit()"
         >
           {{ cancelLabel() }}
@@ -36,19 +37,18 @@ import { ModalDialogComponent } from './modal-dialog.component';
         @if (archiveLabel()) {
           <button
             type="button"
-            class="glass-panel rounded-md px-3 py-1.5 text-[12px] font-medium text-[var(--text-primary)] transition hover:border-[var(--accent-color)]"
+            class="glass-panel cursor-pointer rounded-md px-3 py-1.5 text-[12px] font-medium text-[var(--text-primary)] transition hover:border-[var(--accent-color)]"
             (click)="archive.emit()"
           >
             {{ archiveLabel() }}
           </button>
         }
-        <button
-          type="button"
-          class="rounded-md border border-[rgba(224,108,117,0.45)] bg-[rgba(224,108,117,0.14)] px-3 py-1.5 text-[12px] font-medium text-[#e06c75] transition hover:bg-[rgba(224,108,117,0.22)]"
-          (click)="confirmDelete.emit()"
-        >
-          {{ deleteLabel() }}
-        </button>
+        <app-hold-button
+          [label]="deleteLabel()"
+          [durationMs]="holdDurationMs()"
+          testId="confirm-delete-hold-btn"
+          (confirmed)="confirmDelete.emit()"
+        />
       </div>
     </app-modal-dialog>
   `,
@@ -61,6 +61,7 @@ export class ConfirmDeleteModalComponent {
   readonly cancelLabel = input.required<string>();
   readonly deleteLabel = input.required<string>();
   readonly archiveLabel = input<string | null>(null);
+  readonly holdDurationMs = input<number>(1100);
 
   readonly cancel = output<void>();
   readonly archive = output<void>();

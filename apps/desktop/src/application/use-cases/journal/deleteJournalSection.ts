@@ -9,6 +9,7 @@ import {
   getTodayDateKey,
 } from '../../../domain/journal/journalDatePolicy';
 import type { AppStatePort, JournalStoragePort } from '../../ports';
+import { deleteJournalDay } from './deleteJournalDay';
 import { requireActiveVault, syncDayToDiskAndIndex } from './helpers';
 
 export async function deleteJournalSection(
@@ -23,5 +24,16 @@ export async function deleteJournalSection(
   const rawMarkdown = (await journalStorage.readRawDay(vaultRoot, request.date)) ?? '';
 
   const updatedMarkdown = removeSectionFromMarkdown(rawMarkdown, request.sectionIndex);
+  if (updatedMarkdown.trim().length === 0) {
+    await deleteJournalDay(request.date, appStatePort, journalStorage);
+    return {
+      date: request.date,
+      rawMarkdown: '',
+      sections: [],
+      exists: false,
+      wasRefactored: false,
+      updatedAt: null,
+    };
+  }
   return syncDayToDiskAndIndex(vaultRoot, request.date, updatedMarkdown, journalStorage, now);
 }

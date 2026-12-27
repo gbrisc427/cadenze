@@ -7,6 +7,7 @@ import { createDefaultUserConfig } from '@cadenze/shared';
 import type { FileExportPort, NativeDialogPort } from '../application/ports';
 import { addJournalSection } from '../application/use-cases/journal/addJournalSection';
 import { deleteJournalDay } from '../application/use-cases/journal/deleteJournalDay';
+import { deleteJournalSection } from '../application/use-cases/journal/deleteJournalSection';
 import { exportJournalMd } from '../application/use-cases/journal/exportJournalMd';
 import { exportJournalZip } from '../application/use-cases/journal/exportJournalZip';
 import { getJournalDay } from '../application/use-cases/journal/getJournalDay';
@@ -247,6 +248,41 @@ describe('Journal use cases & FS adapter (TF-I2-01..TF-I2-06)', () => {
     await expect(
       deleteJournalDay('../etc/passwd', appStatePort, journalStorage),
     ).rejects.toThrow();
+  });
+
+  it('deleteJournalSection deletes the file and monthly index entry when removing the last section', async () => {
+    const { vaultRoot, appStatePort, journalStorage } = await setupVault();
+
+    await saveJournalDay(
+      {
+        date: '2026-12-20',
+        rawMarkdown: '10:00 _____\n# Unica seccion\nContenido',
+        allowPastEdit: true,
+      },
+      appStatePort,
+      journalStorage,
+      new Date('2026-12-21T12:00:00'),
+    );
+
+    const res = await deleteJournalSection(
+      { date: '2026-12-20', sectionIndex: 0, allowPastEdit: true },
+      appStatePort,
+      journalStorage,
+      new Date('2026-12-21T12:00:00'),
+    );
+
+    expect(res).toEqual({
+      date: '2026-12-20',
+      rawMarkdown: '',
+      sections: [],
+      exists: false,
+      wasRefactored: false,
+      updatedAt: null,
+    });
+    expect(await journalStorage.readRawDay(vaultRoot, '2026-12-20')).toBeNull();
+    expect(await listJournalDates(appStatePort, journalStorage)).not.toContain('2026-12-20');
+    const index = await journalStorage.readMonthlyIndex(vaultRoot, '2026-12');
+    expect(index?.days['2026-12-20']).toBeUndefined();
   });
 
   it('listReferenceables filters archived habits/states and abandoned goals using aggregate ports', async () => {

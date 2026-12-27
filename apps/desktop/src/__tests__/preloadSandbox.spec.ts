@@ -38,4 +38,10 @@ describe('preload sandbox compatibility', () => {
       expect(IPC_CHANNELS[key as keyof typeof IPC_CHANNELS]).toBe(value);
     }
   });
+
+  it('wraps journal date arguments as { date } objects for IPC schema validation', async () => {
+    const source = await readFile(preloadPath, 'utf8');
+    expect(source).toMatch(/ipcRenderer\.invoke\(CHANNELS\.JOURNAL_GET_DAY,\s*\{\s*date\s*\}\)/);
+    expect(source).toMatch(/ipcRenderer\.invoke\(CHANNELS\.JOURNAL_DELETE_DAY,\s*\{\s*date\s*\}\)/);
+  });
 });

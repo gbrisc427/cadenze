@@ -15,7 +15,7 @@ import { ConfirmDeleteModalComponent } from '../../shared/ui/confirm-delete-moda
       [cancelLabel]="i18n.t().goals.cancel"
       [deleteLabel]="i18n.t().habits.deleteForeverAction"
       (cancel)="cancel.emit()"
-      (confirmDelete)="confirmDelete.emit()"
+      (confirmDelete)="deleteForever.emit()"
     />
   `,
 })
@@ -24,5 +24,5 @@ export class GoalDeleteModalComponent {
   readonly goal = input.required<GoalDefinition>();
 
   readonly cancel = output<void>();
-  readonly confirmDelete = output<void>();
+  readonly deleteForever = output<void>();
 }

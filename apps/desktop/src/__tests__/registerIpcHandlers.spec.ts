@@ -109,5 +109,16 @@ describe('registerIpcHandlers', () => {
     await expect(vaultOpen({}, { vaultPath: 'relative/path' })).rejects.toThrowError(
       /INVALID_VAULT_PATH/,
     );
+
+    const journalGetDay = handlers.get(IPC_CHANNELS.JOURNAL_GET_DAY)!;
+    await expect(journalGetDay({}, '2026-12-27')).rejects.toThrowError(/INVALID_IPC_PAYLOAD/);
+    await expect(journalGetDay({}, { date: '2026-12-27' })).resolves.toMatchObject({
+      date: '2026-12-27',
+    });
+
+    const journalDeleteDay = handlers.get(IPC_CHANNELS.JOURNAL_DELETE_DAY)!;
+    await expect(journalDeleteDay({}, '2026-12-27')).rejects.toThrowError(/INVALID_IPC_PAYLOAD/);
+    await expect(journalDeleteDay({}, { date: '2026-12-27' })).resolves.toBeUndefined();
+    expect(ports.journalStorage.deleteRawDay).toHaveBeenCalledWith('/mock/vault', '2026-12-27');
   });
 });

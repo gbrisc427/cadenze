@@ -102,14 +102,14 @@ const api: CadenzeApi = {
       ipcRenderer.invoke(CHANNELS.CONFIG_UPDATE, payload),
   },
   journal: {
-    getDay: (date: string) => ipcRenderer.invoke(CHANNELS.JOURNAL_GET_DAY, date),
+    getDay: (date: string) => ipcRenderer.invoke(CHANNELS.JOURNAL_GET_DAY, { date }),
     saveDay: (payload: JournalSaveRequest) =>
       ipcRenderer.invoke(CHANNELS.JOURNAL_SAVE_DAY, payload),
     addSection: (payload: JournalAddSectionRequest) =>
       ipcRenderer.invoke(CHANNELS.JOURNAL_ADD_SECTION, payload),
     deleteSection: (payload: JournalDeleteSectionRequest) =>
       ipcRenderer.invoke(CHANNELS.JOURNAL_DELETE_SECTION, payload),
-    deleteDay: (date: string) => ipcRenderer.invoke(CHANNELS.JOURNAL_DELETE_DAY, date),
+    deleteDay: (date: string) => ipcRenderer.invoke(CHANNELS.JOURNAL_DELETE_DAY, { date }),
     listDates: () => ipcRenderer.invoke(CHANNELS.JOURNAL_LIST_DATES),
     search: (payload: JournalSearchRequest) =>
       ipcRenderer.invoke(CHANNELS.JOURNAL_SEARCH, payload),

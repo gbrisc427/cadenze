@@ -286,10 +286,14 @@ export class DashboardComponent implements OnInit {
 
   async onDeleteDate(date: string): Promise<void> {
     const wasActive = this.activeDate() === date;
+    try {
+      await this.journalGateway.deleteDay(date);
+    } catch {
+      return;
+    }
     if (wasActive) {
       this.editor?.discardDate(date);
     }
-    await this.journalGateway.deleteDay(date);
     await this.refreshDates();
     if (wasActive) {
       if (date !== this.todayDate) {
