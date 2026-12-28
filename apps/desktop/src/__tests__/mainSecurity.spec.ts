@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   isAllowedExternalUrl,
@@ -31,13 +33,14 @@ describe('windowSecurity', () => {
 
   it('restricts window navigation to allowed dev origin or app index.html', () => {
     const devUrl = 'http://localhost:4200/';
-    const indexPath = '/opt/cadenze/web/index.html';
+    const indexPath = path.resolve('opt', 'cadenze', 'web', 'index.html');
+    const indexFileUrl = pathToFileURL(indexPath).href;
+    const otherFileUrl = pathToFileURL(path.resolve('other', 'secret.txt')).href;
 
     expect(isAllowedNavigationUrl('http://localhost:4200/goals', devUrl, indexPath)).toBe(true);
     expect(isAllowedNavigationUrl('https://evil.example', devUrl, indexPath)).toBe(false);
-    expect(isAllowedNavigationUrl('file:///opt/cadenze/web/index.html#habits', null, indexPath)).toBe(
-      true,
-    );
+    expect(isAllowedNavigationUrl(`${indexFileUrl}#habits`, null, indexPath)).toBe(true);
+    expect(isAllowedNavigationUrl(otherFileUrl, null, indexPath)).toBe(false);
     expect(isAllowedNavigationUrl('file:///etc/passwd', null, indexPath)).toBe(false);
   });
 });

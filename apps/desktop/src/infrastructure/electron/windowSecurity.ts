@@ -74,7 +74,12 @@ export function isAllowedNavigationUrl(
       return true;
     }
     const allowedFileUrl = pathToFileURL(allowedIndexHtmlPath).href;
-    return parsed.href.split('#')[0] === allowedFileUrl.split('#')[0];
+    const targetBase = parsed.href.split('#')[0] ?? '';
+    const allowedBase = allowedFileUrl.split('#')[0] ?? '';
+    if (process.platform === 'win32') {
+      return targetBase.toLowerCase() === allowedBase.toLowerCase();
+    }
+    return targetBase === allowedBase;
   }
 
   return false;
