@@ -1,5 +1,6 @@
 appId: com.cadenze.desktop
 productName: CADENZE
+electronVersion: 35.7.5
 directories:
   output: release
   buildResources: build
@@ -12,12 +13,12 @@ files:
       - "**/*"
 mac:
   category: public.app-category.productivity
-  icon: build/icon.png
+  icon: build/icon.icns
   identity: null
   target:
     - dmg
 win:
-  icon: build/icon.png
+  icon: build/icon.ico
   target:
     - target: nsis
       arch:
