@@ -88,7 +88,7 @@ El monorepo mantiene fronteras estrictas para permitir la extracción futura de 
 
 - **Rutas:** `/habits` y panel lateral en `/dashboard`.
 - **Tipologías:** booleano (hecho / no hecho) y contador discreto (incremento/decremento y edición directa con umbral mínimo configurable).
-- **Recurrencia:** diaria, semanal o mensual.
+- **Recurrencia:** diaria, semanal (lunes–domingo ISO) o mensual con progreso por periodo real (`HabitPeriodProgress`, unidad de racha `d` / `w` / `m`) y periodo de gracia para el ciclo activo.
 - **Política temporal:** registro retroactivo permitido; bloqueo estricto de fechas futuras (`date > today` rechazado en dominio).
 - **Ciclo de vida:** **archivar** (oculta del panel diario preservando el histórico en buckets) vs **borrar** (elimina definición y purga registros mensuales).
 - **Analítica:** porcentaje de cumplimiento según recurrencia, racha actual, racha máxima, total acumulado, media/mínimo/máximo (computando días sin registro como `0` en contadores) y mapas de calor mensuales/anuales.
@@ -105,7 +105,8 @@ El monorepo mantiene fronteras estrictas para permitir la extracción futura de 
 ### Metas (`RF-MET`)
 
 - **Rutas:** `/goals` y panel lateral en `/dashboard`.
-- **Modelo:** fecha límite obligatoria (`deadline`), fecha de inicio configurable (`startDate`) y descripción opcional.
+- **Modelo:** recurrencia configurable (`NONE`, `WEEKLY` lunes–domingo, `MONTHLY` mes calendario), fecha límite (`deadline`) **obligatoria** en metas puntuales (`NONE`) y **opcional** en metas recurrentes, fecha de inicio configurable (`startDate`) y descripción opcional.
+- **Evaluación recurrente:** cada ciclo se evalúa de forma independiente exponiendo `periodProgress` (`periodKey`, `periodStart`, `periodEnd`, `completed`, `currentStreak`, `completedPeriods`); los hitos completados por ciclo se almacenan en `milestonePeriodCompletions`.
 - **Máquina de 4 estados:** `DRAFT`, `ACTIVE`, `COMPLETED`, `ABANDONED`.
   - Transiciones válidas controladas por dominio (`goal-transitions.ts`) y sincronización automática bidireccional `ACTIVE ↔ COMPLETED` cuando el progreso alcanza o desciende del `100 %`.
 - **3 motores de cálculo:**
@@ -241,7 +242,7 @@ Todos los canales se declaran en `packages/shared/src/ipc/channels.ts` (`IPC_CHA
     ├── config.json                     # UserConfig (perfil, tema, idioma, separador, Bento Grid, órdenes)
     ├── habits.json                     # Catálogo de hábitos (activos y archivados)
     ├── states.json                     # Catálogo de estados personalizados (activos y archivados)
-    ├── goals.json                      # Metas, hitos embebidos y vínculos a hábitos/estados
+    ├── goals.json                      # Metas puntuales/recurrentes, hitos embebidos, milestonePeriodCompletions y vínculos
     ├── journal-index/
     │   └── YYYY-MM.json                # Índice mensual de secciones, encabezados y #etiquetas
     ├── habit-logs/
