@@ -5,7 +5,7 @@
   "description": "CADENZE Desktop Main Process (Electron + Node.js Hexagonal)",
   "main": "dist/main.js",
   "scripts": {
-    "dev": "npm run build && cross-env \"CADENZE_DEV_URL=http://localhost:4200/#/welcome\" electron .",
+    "dev": "npm run build && cross-env CADENZE_DEV_URL=http://localhost:4200 electron .",
     "start": "electron .",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
