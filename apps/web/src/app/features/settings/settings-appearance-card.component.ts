@@ -5,13 +5,14 @@ import {
   type Language,
 } from '@cadenze/shared';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { ColorPickerComponent } from '../../shared/ui/color-picker.component';
 import { LineIconComponent } from '../../shared/ui/line-icon.component';
 import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/segmented-tabs.component';
 
 @Component({
   selector: 'app-settings-appearance-card',
   standalone: true,
-  imports: [LineIconComponent, SegmentedTabsComponent],
+  imports: [ColorPickerComponent, LineIconComponent, SegmentedTabsComponent],
   template: `
     <article class="bento-card flex flex-col justify-between gap-5 p-5">
       <div class="space-y-4">
@@ -35,13 +36,11 @@ import { SegmentedTabsComponent, type SegmentedTabItem } from '../../shared/ui/s
               ></button>
             }
 
-            <input
-              type="color"
+            <app-color-picker
               [value]="accentColorDraft()"
-              (change)="selectAccentColor.emit($any($event.target).value)"
-              class="h-7 w-10 cursor-pointer rounded-lg border-[1.5px] border-[var(--border-subtle)] bg-transparent"
+              (colorInput)="accentColorInput.emit($event)"
+              (colorCommit)="selectAccentColor.emit($event)"
             />
-            <span class="font-mono text-xs text-[var(--text-muted)]">{{ accentColorDraft() }}</span>
           </div>
         </div>
 
@@ -216,6 +215,7 @@ export class SettingsAppearanceCardComponent {
   readonly soundVolume = input.required<number>();
   readonly modKeyLabel = input.required<string>();
 
+  readonly accentColorInput = output<string>();
   readonly selectAccentColor = output<string>();
   readonly glassIntensityInput = output<string | number>();
   readonly glassIntensityCommit = output<string | number>();

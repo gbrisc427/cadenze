@@ -74,6 +74,7 @@ import { SettingsProfileCardComponent } from './settings-profile-card.component'
             [soundEnabled]="soundEffects.enabled()"
             [soundVolume]="soundEffects.volume()"
             [modKeyLabel]="shortcuts.modKeyLabel"
+            (accentColorInput)="onAccentColorInput($event)"
             (selectAccentColor)="selectAccentColor($event)"
             (glassIntensityInput)="onGlassIntensityInput($event)"
             (glassIntensityCommit)="commitGlassIntensity($event)"
@@ -141,6 +142,11 @@ export class SettingsComponent implements OnInit {
     }
     await this.userConfigStore.update({ username: trimmed });
     this.flashSavedNotice();
+  }
+
+  onAccentColorInput(color: string): void {
+    this.accentColorDraft = color;
+    this.themeAccent.setAccentColor(color);
   }
 
   async selectAccentColor(color: string): Promise<void> {
