@@ -64,4 +64,16 @@ describe('App', () => {
     expect(compiled.querySelector('img[alt="CADENZE"]')).toBeNull();
     expect(compiled.textContent?.toLowerCase()).toContain('es');
   });
+
+  it('should hide active-vault chrome and left rail on /welcome', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    fixture.componentInstance.currentUrl.set('/welcome');
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('aside')).toBeNull();
+    expect(compiled.querySelector('[data-testid="topbar-search"]')).toBeNull();
+    expect(compiled.querySelector('[data-testid="topbar-toggle-left"]')).toBeNull();
+    expect(compiled.querySelector('[data-testid="topbar-toggle-right"]')).toBeNull();
+  });
 });

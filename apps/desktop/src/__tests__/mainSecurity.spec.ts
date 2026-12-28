@@ -11,6 +11,9 @@ describe('windowSecurity', () => {
     expect(resolveAllowedDevUrl('http://127.0.0.1:4200/dashboard', false)).toBe(
       'http://127.0.0.1:4200/dashboard',
     );
+    expect(resolveAllowedDevUrl('http://localhost:4200/#/welcome', false)).toBe(
+      'http://localhost:4200/#/welcome',
+    );
     expect(resolveAllowedDevUrl('http://localhost:4200', true)).toBeNull();
     expect(resolveAllowedDevUrl('https://evil.example', false)).toBeNull();
     expect(resolveAllowedDevUrl('https://localhost:4200', false)).toBeNull();

@@ -44,6 +44,11 @@ export class App implements OnInit {
   readonly isDesktopBridge = signal(false);
   readonly currentUrl = signal(this.router.url);
 
+  readonly isWelcomeRoute = computed(() => {
+    const url = this.currentUrl().split('?')[0] ?? '';
+    return url.startsWith('/welcome');
+  });
+
   readonly isDashboardRoute = computed(() => {
     const url = this.currentUrl().split('?')[0] ?? '';
     return url === '' || url === '/' || url.startsWith('/dashboard');

@@ -5,7 +5,7 @@
   >
     <!-- Left: macOS traffic lights clearance + Antigravity left panel toggle + vault name -->
     <div class="app-no-drag flex min-w-0 items-center gap-2 pl-[72px]">
-      @if (vaultStore.hasVault() && hasLeftSidebarRoute()) {
+      @if (!isWelcomeRoute() && vaultStore.hasVault() && hasLeftSidebarRoute()) {
         <button
           type="button"
           data-testid="topbar-toggle-left"
@@ -20,7 +20,7 @@
         </button>
       }
 
-      @if (vaultName()) {
+      @if (!isWelcomeRoute() && vaultName()) {
         <span class="hidden truncate font-mono text-[11px] font-medium text-[var(--text-muted)] sm:inline">
           {{ vaultName() }}
         </span>
@@ -28,21 +28,23 @@
     </div>
 
     <!-- Center: Global search / command palette trigger -->
-    <div class="app-no-drag flex flex-1 justify-center">
-      <button
-        type="button"
-        data-testid="topbar-search"
-        (click)="shortcuts.toggleCommandPalette()"
-        [attr.aria-label]="i18n.t().ui.shortcutPalette"
-        class="glass-control flex w-64 max-w-[36vw] cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-      >
-        <span class="flex min-w-0 items-center gap-2">
-          <app-line-icon name="search" [size]="13" />
-          <span class="truncate">{{ i18n.language() === 'en' ? 'Search...' : 'Buscar...' }}</span>
-        </span>
-        <span class="shrink-0 font-mono text-[10px] opacity-70">{{ shortcuts.modKeyLabel }}K</span>
-      </button>
-    </div>
+    @if (!isWelcomeRoute()) {
+      <div class="app-no-drag flex flex-1 justify-center">
+        <button
+          type="button"
+          data-testid="topbar-search"
+          (click)="shortcuts.toggleCommandPalette()"
+          [attr.aria-label]="i18n.t().ui.shortcutPalette"
+          class="glass-control flex w-64 max-w-[36vw] cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-1 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+        >
+          <span class="flex min-w-0 items-center gap-2">
+            <app-line-icon name="search" [size]="13" />
+            <span class="truncate">{{ i18n.language() === 'en' ? 'Search...' : 'Buscar...' }}</span>
+          </span>
+          <span class="shrink-0 font-mono text-[10px] opacity-70">{{ shortcuts.modKeyLabel }}K</span>
+        </button>
+      </div>
+    }
 
     <!-- Right: Language toggle, keyboard shortcuts, Antigravity right panel toggle -->
     <div class="app-no-drag flex shrink-0 items-center gap-1.5">
@@ -67,7 +69,7 @@
         <app-line-icon name="keyboard" [size]="15" />
       </button>
 
-      @if (vaultStore.hasVault() && hasRightPanelRoute()) {
+      @if (!isWelcomeRoute() && vaultStore.hasVault() && hasRightPanelRoute()) {
         <button
           type="button"
           data-testid="topbar-toggle-right"
@@ -86,9 +88,10 @@
 
   <div class="flex min-h-0 flex-1 overflow-hidden">
     <!-- Minimalist left rail: 5 dynamic line-md icons (active = lighter bg + filled accent icon) -->
-    <aside
-      class="relative z-30 flex h-full w-14 shrink-0 flex-col items-center justify-between bg-transparent py-3"
-    >
+    @if (!isWelcomeRoute()) {
+      <aside
+        class="relative z-30 flex h-full w-14 shrink-0 flex-col items-center justify-between bg-transparent py-3"
+      >
       <div class="flex flex-col items-center gap-2">
         @if (vaultStore.hasVault()) {
           <nav class="flex flex-col items-center gap-1.5" aria-label="Primary navigation">
@@ -176,7 +179,8 @@
           </button>
         }
       </div>
-    </aside>
+      </aside>
+    }
 
     <main class="h-full min-w-0 flex-1 overflow-hidden">
       <router-outlet />
