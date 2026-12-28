@@ -1,78 +1,155 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import type { AppPingResponse } from '@cadenze/shared';
-import { APP_GATEWAY } from '../../core/gateways/app.gateway';
+import { Router } from '@angular/router';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { SoundEffectsService } from '../../core/services/sound-effects.service';
+import { VaultStoreService } from '../../core/services/vault-store.service';
+import { AsciiBackdropComponent } from './ascii-backdrop.component';
+import { AsciiWakeLogoComponent } from './ascii-wake-logo.component';
 
 @Component({
   selector: 'app-welcome',
   standalone: true,
+  imports: [AsciiBackdropComponent, AsciiWakeLogoComponent],
+  host: { class: 'flex h-full min-w-0 flex-1 flex-col overflow-hidden' },
   template: `
-    <section class="mx-auto flex max-w-2xl flex-col items-center gap-6 py-12 text-center">
-      <img src="logo.svg" alt="CADENZE" class="h-20 w-20" />
+    <div
+      (pointermove)="onPointerMove($event)"
+      (pointerdown)="onBackdropPointerDown($event)"
+      (pointerleave)="backdropPointer.set(null)"
+      class="relative flex h-full w-full items-center justify-center overflow-y-auto bg-[var(--bg-primary)] px-6 py-8"
+    >
+      <app-ascii-backdrop [pointer]="backdropPointer()" [ripple]="backdropRipple()" />
 
-      <div class="space-y-2">
-        <h1 class="text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
-          CADENZE
-        </h1>
-        <p class="text-sm text-[var(--text-muted)]">
-          {{ i18n.t().welcome.subtitle }}
-        </p>
-      </div>
-
-      <div
-        class="w-full rounded-xl border border-[var(--surface-aux)] bg-[var(--bg-elevated)] p-5 text-left"
-      >
-        <div class="flex items-center justify-between gap-4">
-          <span class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
-            {{ i18n.t().welcome.ipcStatusLabel }}
-          </span>
-          @if (pingState(); as info) {
-            <span
-              class="rounded-full px-2.5 py-0.5 font-mono text-xs"
-              style="background-color: color-mix(in srgb, var(--accent-color) 18%, transparent); color: var(--accent-color)"
-            >
-              {{
-                info.platform === 'browser'
-                  ? i18n.t().welcome.ipcFallback
-                  : i18n.t().welcome.ipcConnected
-              }}
+      <section class="relative z-10 w-full max-w-xl space-y-6">
+        <div class="flex flex-col items-center gap-3 text-center">
+          <app-ascii-wake-logo (ripple)="onLogoRipple()" />
+          <div class="flex items-center gap-2">
+            <h1 class="text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+              CADENZE
+            </h1>
+            <span class="rounded-md bg-[var(--surface-aux)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--text-primary)]">
+              v0.1
             </span>
-          } @else {
-            <span class="font-mono text-xs text-[var(--text-muted)]">
-              {{ i18n.t().welcome.checkingIpc }}
-            </span>
-          }
+          </div>
         </div>
 
-        @if (pingState(); as info) {
-          <dl class="mt-4 grid grid-cols-2 gap-3 font-mono text-xs text-[var(--text-muted)]">
-            <div>
-              <dt class="opacity-70">platform</dt>
-              <dd class="text-[var(--text-primary)]">{{ info.platform }}</dd>
-            </div>
-            <div>
-              <dt class="opacity-70">electron / node</dt>
-              <dd class="text-[var(--text-primary)]">
-                {{ info.electronVersion }} / {{ info.nodeVersion }}
-              </dd>
-            </div>
-          </dl>
+        @if (vaultStore.missingPreviousPath(); as missingPath) {
+          <div class="rounded-2xl border-[1.5px] border-[var(--accent-color)] bg-[var(--bg-card)] p-4 text-xs text-[var(--text-primary)] backdrop-blur-md">
+            <p class="font-semibold">{{ i18n.t().welcome.missingVaultTitle }}</p>
+            <p class="mt-1 truncate font-mono text-[var(--accent-color)]">{{ missingPath }}</p>
+          </div>
         }
-      </div>
 
-      <p class="font-mono text-xs text-[var(--text-muted)]">
-        {{ i18n.t().welcome.vaultHint }}
-      </p>
-    </section>
+        @if (vaultStore.error(); as err) {
+          <div class="rounded-2xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-card)] p-3.5 text-xs text-[var(--text-primary)] backdrop-blur-md">
+            {{ err }}
+          </div>
+        }
+
+        <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <article class="bento-card flex flex-col justify-between gap-4 p-5">
+            <div class="space-y-3">
+              <h2 class="text-sm font-bold text-[var(--text-primary)]">
+                {{ i18n.t().welcome.createVaultBtn }}
+              </h2>
+              <input
+                type="text"
+                [value]="username()"
+                (input)="username.set($any($event.target).value)"
+                (keydown.enter)="onCreateVault()"
+                [placeholder]="i18n.t().welcome.usernamePlaceholder"
+                class="glass-input w-full rounded-xl px-3.5 py-2.5 text-sm font-medium text-[var(--text-primary)] outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              [disabled]="vaultStore.isLoading()"
+              (click)="onCreateVault()"
+              style="background-color: var(--accent-color); color: var(--bg-primary)"
+              class="w-full cursor-pointer rounded-xl px-4 py-2.5 text-xs font-bold transition-transform duration-[160ms] active:scale-[0.98] disabled:opacity-50"
+            >
+              {{ i18n.t().welcome.createVaultBtn }}
+            </button>
+          </article>
+
+          <article class="bento-card flex flex-col justify-between gap-4 p-5">
+            <div class="space-y-2">
+              <h2 class="text-sm font-bold text-[var(--text-primary)]">
+                {{ i18n.t().welcome.openVaultBtn }}
+              </h2>
+              <p class="font-mono text-xs text-[var(--text-muted)]">.cadenze/</p>
+            </div>
+
+            <button
+              type="button"
+              [disabled]="vaultStore.isLoading()"
+              (click)="onOpenVault()"
+              class="glass-control w-full cursor-pointer rounded-xl px-4 py-2.5 text-xs font-bold text-[var(--text-primary)] transition-all duration-[160ms] hover:border-[var(--accent-color)] active:scale-[0.98] disabled:opacity-50"
+            >
+              {{ i18n.t().welcome.openVaultBtn }}
+            </button>
+          </article>
+        </div>
+      </section>
+    </div>
   `,
 })
 export class WelcomeComponent implements OnInit {
-  private readonly appGateway = inject(APP_GATEWAY);
+  private readonly router = inject(Router);
+  private readonly sound = inject(SoundEffectsService);
+  readonly vaultStore = inject(VaultStoreService);
   readonly i18n = inject(I18nService);
-  readonly pingState = signal<AppPingResponse | null>(null);
+
+  readonly username = signal('');
+  readonly backdropPointer = signal<{ x: number; y: number } | null>(null);
+  readonly backdropRipple = signal<{ x: number; y: number; seq: number } | null>(null);
+  private rippleSeq = 0;
 
   async ngOnInit(): Promise<void> {
-    const response = await this.appGateway.ping();
-    this.pingState.set(response);
+    await this.vaultStore.ensureInitialized();
+  }
+
+  onPointerMove(event: PointerEvent): void {
+    this.backdropPointer.set({ x: event.clientX, y: event.clientY });
+  }
+
+  onBackdropPointerDown(event: PointerEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('button, input, article, app-ascii-wake-logo')) {
+      return;
+    }
+    this.rippleSeq += 1;
+    this.backdropRipple.set({ x: event.clientX, y: event.clientY, seq: this.rippleSeq });
+  }
+
+  onLogoRipple(): void {
+    this.sound.play('ui.select');
+  }
+
+  async onCreateVault(): Promise<void> {
+    const selectedPath = await this.vaultStore.selectFolder();
+    if (!selectedPath) {
+      return;
+    }
+
+    await this.vaultStore.createVault(
+      selectedPath,
+      this.username().trim() || 'User',
+      this.i18n.language(),
+    );
+    this.sound.play('vault.boot');
+    await this.router.navigate(['/dashboard']);
+  }
+
+  async onOpenVault(): Promise<void> {
+    const selectedPath = await this.vaultStore.selectFolder();
+    if (!selectedPath) {
+      return;
+    }
+
+    await this.vaultStore.openVault(selectedPath);
+    this.sound.play('vault.boot');
+    await this.router.navigate(['/dashboard']);
   }
 }
