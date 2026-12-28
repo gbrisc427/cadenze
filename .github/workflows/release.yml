@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             package-cmd: npm run package:mac
           - os: windows-latest
             package-cmd: npm run package:win
